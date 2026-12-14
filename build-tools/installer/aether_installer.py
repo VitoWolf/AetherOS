@@ -21,6 +21,11 @@ MEDIA = Path("/run/live/medium")
 KEYRING = Path("/usr/share/keyrings/aether-media-keyring.gpg")
 TARGET_MEDIA = "run/aether-install-media"
 TARGET_SOURCE = "etc/apt/aether-offline.list"
+AETHER_SOURCE = "etc/apt/sources.list.d/aether-release.sources"
+AETHER_REMOTE = "etc/aether-update/remote.json"
+AETHER_PUBLIC_KEY = "usr/share/keyrings/aether-release.gpg"
+AETHER_REPOSITORY_URL = "https://vitowolf.github.io/AetherOS"
+AETHER_REPOSITORY_FINGERPRINT = "1206944B41278832B3DF6568BA712D1AD1ABBC23"
 LIVE_PACKAGES = (
     "live-boot", "live-boot-initramfs-tools", "live-config", "live-config-systemd",
     "live-tools", "calamares", "calamares-settings-debian",
@@ -247,7 +252,75 @@ Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 """
 
 
+def verified_aether_source(root: Path) -> str | None:
+    """Retain only the image's complete, pinned public Aether enrollment.
+
+    Older images may contain none of these files. A partial enrollment or a
+    changed source/key is an error before repository cleanup, not a silently
+    retained third-party source or an apparently enrolled but inactive updater.
+    """
+    paths = [target(root, name) for name in (AETHER_SOURCE, AETHER_REMOTE, AETHER_PUBLIC_KEY)]
+    if not any(path.exists() for path in paths):
+        return None
+    if not all(path.is_file() for path in paths):
+        raise InstallerError("The image has an incomplete Aether repository enrollment")
+    contents = []
+    for path, limit in zip(paths, (16384, 16384, 1024 * 1024)):
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
+                    or info.st_mode & 0o022 or info.st_nlink != 1):
+                raise InstallerError("Unsafe Aether repository enrollment file: " + path.name)
+            value = stream.read(limit + 1)
+        if not value or len(value) > limit:
+            raise InstallerError("Invalid Aether repository enrollment file: " + path.name)
+        contents.append(value)
+    try:
+        remote = json.loads(contents[1])
+    except (ValueError, UnicodeError) as error:
+        raise InstallerError("Invalid Aether repository metadata") from error
+    if (not isinstance(remote, dict) or remote.get("channel") not in ("preview", "stable")
+            or remote != {"url": AETHER_REPOSITORY_URL, "channel": remote.get("channel"),
+                          "fingerprint": AETHER_REPOSITORY_FINGERPRINT}):
+        raise InstallerError("The image's Aether repository metadata does not match its pinned trust")
+    expected = ("Types: deb\nURIs: " + AETHER_REPOSITORY_URL
+                + "\nSuites: " + remote["channel"]
+                + "\nComponents: main\nArchitectures: amd64\n"
+                "Signed-By: /usr/share/keyrings/aether-release.gpg\n")
+    if contents[0] != expected.encode("utf-8"):
+        raise InstallerError("The image's Aether APT source differs from its verified enrollment")
+    runtime = target(root, "run")
+    runtime.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="aether-enrollment-", dir=runtime) as name:
+        directory = Path(name)
+        key = directory / "public.gpg"
+        key.write_bytes(contents[2])
+        output = command(["/usr/bin/gpg", "--batch", "--no-options", "--homedir", str(directory),
+                          "--with-colons", "--show-keys", str(key)], timeout=30).stdout
+    fingerprints = []
+    primary = False
+    primary_count = 0
+    invalid_key = False
+    for line in output.splitlines():
+        fields = line.split(":")
+        if fields[0] == "pub":
+            primary = True
+            primary_count += 1
+            invalid_key |= len(fields) > 1 and fields[1] in ("r", "e", "d")
+        elif fields[0] in ("sub", "sec", "ssb"):
+            primary = False
+            invalid_key |= fields[0] in ("sec", "ssb")
+        elif fields[0] == "fpr" and primary:
+            fingerprints.append(fields[9] if len(fields) > 9 else "")
+            primary = False
+    if invalid_key or primary_count != 1 or fingerprints != [AETHER_REPOSITORY_FINGERPRINT]:
+        raise InstallerError("The image's Aether public key does not match its pinned fingerprint")
+    return expected
+
+
 def finalize(root: Path, firmware: str, bootloader: dict | None) -> None:
+    aether_source = verified_aether_source(root)
     # Record the disk Calamares actually used, so future grub-pc upgrades know
     # the correct target. No disk is inferred from mount text or enumeration.
     if firmware != "efi" and bootloader and bootloader.get("installPath"):
@@ -274,6 +347,8 @@ def finalize(root: Path, firmware: str, bootloader: dict | None) -> None:
         old.unlink()
     write(root, "etc/apt/sources.list", "# Debian sources are configured in sources.list.d/debian.sources.\n")
     write(root, "etc/apt/sources.list.d/debian.sources", DEBIAN_SOURCES)
+    if aether_source is not None:
+        write(root, AETHER_SOURCE, aether_source)
     # These lists refer to a removable medium and must not advertise stale
     # offline packages after installation. No network refresh is attempted.
     lists = target(root, "var/lib/apt/lists")
@@ -284,6 +359,7 @@ def finalize(root: Path, firmware: str, bootloader: dict | None) -> None:
     write(root, "usr/share/aether/installation.json", json.dumps({
         "installer": "Calamares 3.3.14", "offline": True,
         "media_repository_signature_checked": True,
+        "aether_repository_preserved": aether_source is not None,
         "firmware": firmware, "physical_hardware_certified": False,
     }, indent=2) + "\n")
 

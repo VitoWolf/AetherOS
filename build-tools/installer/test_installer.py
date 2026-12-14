@@ -152,6 +152,108 @@ class InstallerGuards(unittest.TestCase):
             self.assertEqual(process.call_args.kwargs["env"], installer.ENV)
 
 
+class RepositoryFinalizationTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.original_fstat = os.fstat
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def root_owned(self, descriptor):
+        fields = list(self.original_fstat(descriptor))
+        fields[4] = 0
+        fields[5] = 0
+        return os.stat_result(fields)
+
+    def enrolled(self):
+        source = ("Types: deb\nURIs: https://vitowolf.github.io/AetherOS\n"
+                  "Suites: preview\nComponents: main\nArchitectures: amd64\n"
+                  "Signed-By: /usr/share/keyrings/aether-release.gpg\n")
+        remote = {"url": "https://vitowolf.github.io/AetherOS", "channel": "preview",
+                  "fingerprint": "1206944B41278832B3DF6568BA712D1AD1ABBC23"}
+        installer.write(self.root, installer.AETHER_SOURCE, source)
+        installer.write(self.root, installer.AETHER_REMOTE, json.dumps(remote) + "\n")
+        installer.write(self.root, installer.AETHER_PUBLIC_KEY, "public-key-fixture\n")
+        return source
+
+    def key_output(self, fingerprint=None):
+        fingerprint = fingerprint or installer.AETHER_REPOSITORY_FINGERPRINT
+        return subprocess.CompletedProcess([], 0, "pub:-:255:22:fixture::::::::\nfpr:::::::::"
+                                           + fingerprint + ":\n", "")
+
+    def test_finalize_preserves_verified_aether_source_and_removes_live_sources(self):
+        source = self.enrolled()
+        installer.write(self.root, "etc/apt/sources.list.d/live-fixture.sources", "Types: deb\nURIs: file:/run/live/medium\n")
+        installer.write(self.root, "etc/apt/sources.list.d/unrecognized.list", "deb https://unrecognized.invalid stable main\n")
+        installer.write(self.root, installer.TARGET_SOURCE, "temporary offline source\n")
+        original = {name: (self.root / name).read_bytes()
+                    for name in (installer.AETHER_REMOTE, installer.AETHER_PUBLIC_KEY)}
+        with mock.patch.object(installer.os, "fstat", side_effect=self.root_owned), \
+             mock.patch.object(installer, "command", return_value=self.key_output()) as command, \
+             mock.patch.object(installer, "chroot"):
+            installer.finalize(self.root, "efi", None)
+        self.assertEqual((self.root / installer.AETHER_SOURCE).read_text(), source)
+        self.assertEqual((self.root / "etc/apt/sources.list.d/debian.sources").read_text(), installer.DEBIAN_SOURCES)
+        self.assertEqual({path.name for path in (self.root / "etc/apt/sources.list.d").iterdir()},
+                         {"aether-release.sources", "debian.sources"})
+        self.assertFalse((self.root / installer.TARGET_SOURCE).exists())
+        for name, data in original.items():
+            self.assertEqual((self.root / name).read_bytes(), data)
+        self.assertTrue(json.loads((self.root / "usr/share/aether/installation.json").read_text())["aether_repository_preserved"])
+        self.assertIn("--show-keys", command.call_args.args[0])
+        self.assertNotIn("--import", command.call_args.args[0])
+
+    def test_mismatched_source_metadata_or_key_fails_before_repository_cleanup(self):
+        for scenario in ("source", "metadata", "key", "partial"):
+            with self.subTest(scenario=scenario):
+                self.enrolled()
+                path = self.root / installer.AETHER_SOURCE
+                if scenario == "source":
+                    path.write_text(path.read_text().replace("https://vitowolf.github.io/AetherOS", "https://unrecognized.invalid"))
+                elif scenario == "metadata":
+                    metadata = self.root / installer.AETHER_REMOTE
+                    metadata.write_text(metadata.read_text().replace("preview", "unrecognized"))
+                elif scenario == "partial":
+                    (self.root / installer.AETHER_PUBLIC_KEY).unlink()
+                before = path.read_bytes()
+                output = self.key_output("0" * 40) if scenario == "key" else self.key_output()
+                with mock.patch.object(installer.os, "fstat", side_effect=self.root_owned), \
+                     mock.patch.object(installer, "command", return_value=output), \
+                     mock.patch.object(installer, "unbind_media") as unbind:
+                    with self.assertRaises(installer.InstallerError):
+                        installer.finalize(self.root, "efi", None)
+                    unbind.assert_not_called()
+                self.assertEqual(path.read_bytes(), before)
+                self.assertFalse((self.root / "etc/apt/sources.list.d/debian.sources").exists())
+
+    def test_symlink_or_writable_enrollment_is_rejected(self):
+        self.enrolled()
+        source = self.root / installer.AETHER_SOURCE
+        original = source.with_name("original.source")
+        source.rename(original)
+        source.symlink_to(original)
+        with self.assertRaises(installer.InstallerError):
+            installer.verified_aether_source(self.root)
+        source.unlink()
+        original.rename(source)
+        source.chmod(0o666)
+        with mock.patch.object(installer.os, "fstat", side_effect=self.root_owned):
+            with self.assertRaises(installer.InstallerError):
+                installer.verified_aether_source(self.root)
+        self.assertTrue(source.is_file())
+
+    def test_images_without_aether_enrollment_keep_the_official_debian_path(self):
+        with mock.patch.object(installer, "command") as command, \
+             mock.patch.object(installer, "chroot"):
+            installer.finalize(self.root, "efi", None)
+        command.assert_not_called()
+        self.assertFalse((self.root / installer.AETHER_SOURCE).exists())
+        self.assertEqual((self.root / "etc/apt/sources.list.d/debian.sources").read_text(), installer.DEBIAN_SOURCES)
+        self.assertFalse(json.loads((self.root / "usr/share/aether/installation.json").read_text())["aether_repository_preserved"])
+
+
 class ConfigurationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

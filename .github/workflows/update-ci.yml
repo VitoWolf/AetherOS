@@ -30,6 +30,7 @@ jobs:
           python3 -m unittest discover -s system/tests -p 'test_*.py' -v
           python3 -m unittest discover -s desktop/tests -p 'test_*.py' -v
           python3 -m unittest discover -s updates -p 'test_*.py' -v
+          python3 -m unittest discover -s build-tools/installer -p 'test_*.py' -v
       - name: Build and verify coordinated upgrade
         run: bash build-tools/build-upgrade.sh dist/rc3 .build/native-rc3
       - uses: actions/upload-artifact@v4
