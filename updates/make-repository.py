@@ -16,7 +16,10 @@ for f in files:
     if not re.fullmatch(r"[A-Za-z0-9.+~_-]+\.deb",f.name):p.error("Bad package filename")
     arch=subprocess.check_output(["dpkg-deb","-f",str(f),"Architecture"],text=True).strip()
     if arch not in ("all","amd64"):p.error("Unsupported architecture")
-    shutil.copy2(f,pool/f.name)
+    target=pool/f.name
+    if target.exists() and hashlib.sha256(target.read_bytes()).digest()!=hashlib.sha256(f.read_bytes()).digest():
+        p.error('Immutable package version: '+f.name+' already exists with different content')
+    if not target.exists(): shutil.copy2(f,target)
 dist=root/"dists"/a.channel; index=dist/"main/binary-amd64";index.mkdir(parents=True,exist_ok=True)
 data=subprocess.check_output(["dpkg-scanpackages","--multiversion","pool/"+a.channel,"/dev/null"],cwd=root)
 (index/"Packages").write_bytes(data); (index/"Packages.gz").write_bytes(gzip.compress(data,mtime=0))
