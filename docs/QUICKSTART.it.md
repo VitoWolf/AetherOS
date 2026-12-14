@@ -1,4 +1,4 @@
-# Aether OS 1.0.0-rc.1
+# Aether OS 1.0.0-rc.3
 
 Immagine di prova per PC Intel/AMD a 64 bit, derivata da Debian 13.
 Non è una versione certificata Stable. Leggere il rapporto di collaudo
@@ -7,7 +7,7 @@ consegnato insieme alla ISO per distinguere i test eseguiti da quelli mancanti.
 ## Avvio dalla chiavetta
 
 1. Verificare SHA-256 usando il file di checksum allegato. Su Windows:
-   `Get-FileHash .\Aether-OS-1.0.0-rc.1-amd64.iso -Algorithm SHA256`
+   `Get-FileHash .\Aether-OS-1.0.0-rc.3-amd64.iso -Algorithm SHA256`
 2. Scrivere la ISO su una chiavetta vuota da almeno 8 GB con Rufus
    (https://rufus.ie/). Se viene richiesta la modalità, usare DD.
    La scrittura cancella la chiavetta selezionata: controllare il dispositivo.
@@ -28,11 +28,12 @@ non è certificato da questa build. Non usare l'immagine x86_64 su Apple Silicon
 
 - Dock flottante e barra superiore Aether; menu delle applicazioni disponibile.
 - Ricerca: Alt+Spazio. Panoramica di finestre e desktop: Meta+W.
-- Centro di controllo: icona Aether nel dock o `aether-control`.
+- Centro di controllo: icona Aether nel dock o `aether-control`; ricerca interna con Ctrl+K.
+- Centro rapido: icona Aether nella barra superiore; collegamenti alle impostazioni e alle app.
 - Impostazioni complete: Impostazioni di sistema KDE.
 - File e NAS: Dolphin; digitare `smb://indirizzo-del-nas` nella barra del percorso.
 - Musica locale: Elisa. Auralith non viene dichiarato portato su Linux.
-- Applicazioni e aggiornamenti: Discover, oppure la pagina Aggiornamenti.
+- Applicazioni: Discover. Aggiornamenti del sistema: Aether Update o la pagina Aggiornamenti.
 - Per cambiare l'aspetto usare la pagina Aspetto del centro di controllo.
 
 ## Energia e verifica del PC
@@ -62,9 +63,11 @@ Fare un backup prima di installare; il partizionamento può cancellare dati.
 Per la prima prova usare la sessione live oppure una macchina virtuale.
 I backup dei file si creano dalla pagina Archivio. Gli snapshot, quando
 disponibili su Btrfs, non sostituiscono un backup su un altro disco.
-Ripristino automatico e aggiornamenti del codice personalizzato Aether
-richiedono un canale di distribuzione e un collaudo separati; non sono
-garantiti dalla sola disponibilità degli aggiornamenti Debian.
+Gli aggiornamenti del codice Aether usano il repository Preview firmato già
+configurato nella ISO RC3. La disponibilità di una nuova versione richiede la
+sua pubblicazione firmata. Per aggiornare un sistema RC1/RC2 già installato,
+seguire [la guida RC3](RC3-UPGRADE.it.md). Gli snapshot Btrfs hanno una guida di
+recupero manuale; il rollback automatico dal menu di avvio resta non implementato.
 
 ## Sorgenti e licenze
 

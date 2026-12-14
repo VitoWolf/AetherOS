@@ -1,6 +1,6 @@
 # Aether OS: funzioni effettive e limiti
 
-**Versione: 1.0.0-rc.1.** Aether è una distribuzione derivata da Debian 13 per
+**Versione: 1.0.0-rc.3.** Aether è una distribuzione derivata da Debian 13 per
 PC x86-64, con un desktop personalizzato, un centro di controllo nativo e
 strumenti energetici originali. Questa versione è un rilascio candidato: la
 parola «Stable» non viene usata per anticipare il risultato del collaudo.
@@ -17,7 +17,7 @@ qualificata su ogni PC.
 |---|---|
 | Base del sistema | Debian GNU/Linux 13, pacchetti e kernel della distribuzione |
 | Sessione grafica | Plasma 6 e KWin; Wayland come esperienza principale, compatibilità dipendente dall'hardware |
-| Barra superiore | Disposizione Aether con menu, indicatori, centro di controllo e orologio senza secondi |
+| Barra superiore | Disposizione Aether con menu, indicatori, Quick Center caricato su richiesta e orologio senza secondi |
 | Dock | Pannello Plasma centrato, flottante, con icone delle applicazioni e gestione delle finestre aperte |
 | Vetro | Superfici SVG originali, trasparenze, bordi e sfocatura KWin; ripiego opaco quando gli effetti sono disattivati |
 | Temi | Chiaro, scuro e OLED, con tavolozze Aether coordinate |
@@ -36,8 +36,8 @@ o funzionale con macOS.
 
 ### Aether Island
 
-Il widget multimediale è scritto in QML per Aether. Mostra titolo, artista e
-copertina forniti dal lettore e offre pausa/ripresa, traccia precedente,
+Il widget multimediale è scritto in QML per Aether. Mostra titolo, artista, album e
+copertina forniti dal lettore; consente di scegliere fra più lettori MPRIS e offre pausa/ripresa, traccia precedente,
 successiva e apertura del lettore. Le capacità del programma multimediale
 determinano quali controlli sono disponibili.
 
@@ -55,11 +55,13 @@ seguenti.
 | Sezione | Funzioni |
 |---|---|
 | Panoramica | Modello del computer, CPU, sessione grafica, memoria reale, batteria e collegamenti alle applicazioni |
-| Centro di controllo | Interruttore Wi-Fi quando è presente un dispositivo wireless, volume e muto con WirePlumber, luminosità tramite PowerDevil se esposta, accesso ai pannelli di rete/Bluetooth/audio/schermi |
+| Centro di controllo | Interruttori Wi-Fi e Bluetooth tramite i servizi di sistema, volume e muto con WirePlumber, luminosità tramite PowerDevil se esposta, accesso ai pannelli nativi |
 | Energia | Quattro profili, dati della batteria, capacità, salute, scarica in watt, stima dell'autonomia e capacità di sospensione |
 | Monitor | CPU e RAM da `/proc`, grafici degli ultimi 60 campioni, processi ordinati per uso della CPU e memoria residente |
 | Archiviazione | Volumi montati, spazio disponibile, file, NAS/SMB, accesso alla gestione partizioni, backup delle cartelle e capacità degli snapshot |
-| Aggiornamenti | Elenco dei pacchetti aggiornabili nell'indice locale, aggiornamento online dell'indice e installazione manuale tramite APT |
+| Aggiornamenti | Versioni installate, preflight di spazio/batteria, aggiornamento APT, cronologia, indicazioni di riavvio e accesso ad Aether Update |
+| Ripristino | Snapshot Btrfs, rimozione verificata con conferma, pulizia della cache APT, cronologia e guida al recupero |
+| Gaming e compatibilità | Stato dei componenti e installazione su richiesta di Steam, Mesa 32 bit, VMware Tools e Flatpak |
 | Applicazioni | Catalogo dei programmi nativi presenti; i programmi non inclusi sono indicati e non hanno un pulsante di avvio attivo |
 | Aspetto | Tema chiaro/scuro/OLED, sfondo locale, accento dallo sfondo e preferenze degli effetti |
 | Sicurezza | Account corrente, preferenze di blocco salvate, stato Secure Boot se leggibile, protezione del kernel se esposta, accesso a utenti/password e blocco schermo |
@@ -193,9 +195,14 @@ online» aggiorna quell'indice. L'utente avvia l'installazione dei pacchetti e
 non viene richiesto un riavvio automatico. L'aggiornamento permanente è
 disabilitato nella sessione Live temporanea.
 
-**Non è presente un repository pubblico per le nuove release Aether o un
-servizio OTA proprietario.** Aggiornare i pacchetti Debian e passare a una nuova
-immagine Aether sono operazioni diverse in questo rilascio.
+Il repository pubblico Aether è disponibile su GitHub Pages con indici APT
+firmati. Il canale Preview distribuisce i componenti originali; RC3 coordina
+sei pacchetti con versioni esatte e aggiunge le dipendenze necessarie. La chiave
+di fiducia esistente viene conservata. La pubblicazione di una nuova release
+richiede la firma del manutentore: avere compilato il bundle non lo rende già
+disponibile online. Sono presenti anche un installer locale del bundle e un
+centro aggiornamenti Qt con avanzamento reale per fase, verifica delle versioni
+installate e riavvio esplicito, eventualmente programmabile.
 
 ## Backup, snapshot e recupero
 

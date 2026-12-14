@@ -1,6 +1,6 @@
 # Aether OS — design del desktop
 
-**Versione di lavoro: 1.0.0-rc.1.** La grafica è pensata per un uso quotidiano:
+**Versione di lavoro: 1.0.0-rc.3.** La grafica è pensata per un uso quotidiano:
 superfici ordinate, testo leggibile e colori coerenti. Il
 desktop usa Plasma 6.3 e KWin; Aether aggiunge un proprio tema, la disposizione
 dei pannelli, gli elementi grafici originali e i componenti descritti sotto.

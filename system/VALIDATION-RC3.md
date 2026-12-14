@@ -7,7 +7,7 @@ Component version: `1.0.0-rc.3`; Debian package version: `1.0.0~rc3`.
 
 | Check | Observed result |
 | --- | --- |
-| `python3 -m unittest discover -s system/tests` | **108 tests passed**, exit 0 |
+| `python3 -m unittest discover -s system/tests` | **113 tests passed**, exit 0 |
 | Python compilation of power, maintenance, diagnostics, both Debian maintainer scripts and local bundle installer | Passed |
 | `git diff --check -- system updates/install-upgrade.py` | Passed |
 | `/usr/bin/python3 -I system/aether_power.py status --json` | Exit 0, valid RC3 JSON, no stderr |
@@ -20,7 +20,7 @@ the host, reboot it, modify physical power policies, or install fixture packages
 
 ## Failure paths covered
 
-The suite includes the 53 previous checks and 55 RC3 checks. It exercises a real
+The suite includes the 53 previous checks and 60 RC3 checks. It exercises a real
 child process writing APT-protocol events on a dedicated inherited descriptor;
 ordinary package stdout cannot masquerade as progress. Nonzero child exits,
 timeouts, malformed/nonfinite percentages, symlinked logs and bounded records
@@ -45,6 +45,15 @@ Profile migration fixtures execute the actual self-contained preinst/postinst
 logic for all four profiles, including dpkg removal of the obsolete RC1 state
 file, fresh defaults, reconfiguration, interrupted retries, symlinks, writable
 state files and unsupported chrootless `DPKG_ROOT` invocations.
+
+The installed-system VM exposed a maintainer-script invocation bug: dpkg calls
+the installed script `aether-power.postinst`, rather than the temporary
+`postinst` name. The corrected scripts recognize both exact dpkg forms. Added
+regression tests use the actual invocation names without injecting the stage.
+Release migration tests also verify removal of the exact RC1 `99mmdebstrap`
+residue while retaining customized files, symlinks and unsafe writable files.
+The installed-system upgrade is repeated from the restored pre-upgrade baseline;
+its end-to-end results belong to the distribution validation report.
 
 The local-bundle tests build **six real minimal Debian packages**, inspect their
 metadata using `dpkg-deb`, verify hashes, reject changed/symlinked archives and

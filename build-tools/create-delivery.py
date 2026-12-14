@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a four-part, locally reassemblable Aether ISO delivery.
+"""Create a locally reassemblable Aether ISO delivery in bounded-size parts.
 
 Each part is at most 500 MiB. No archiver, network client or administrator
 privilege is needed by the generated Windows script. This generator never
@@ -35,7 +35,7 @@ if exist "%AETHER_PARTIAL%" goto :partial_exists
 if not exist "%SystemRoot%\System32\certutil.exe" goto :tools_missing
 if not exist "%SystemRoot%\System32\findstr.exe" goto :tools_missing
 
-echo Verifico le quattro parti. Attendere...
+echo Verifico le parti. Attendere...
 @@CHECKS@@
 echo.
 echo Ricompongo la ISO in un file temporaneo. Le parti restano intatte.
@@ -57,7 +57,7 @@ echo.
 echo ISO pronta e SHA-256 verificato:
 echo "%AETHER_OUTPUT%"
 echo SHA-256: @@HASH@@
-echo Le quattro parti non sono state eliminate.
+echo Le parti non sono state eliminate.
 popd
 pause
 exit /b 0
@@ -137,7 +137,7 @@ done
 exists "$aether_output" && fail "La ISO esiste gia e non verra sovrascritta: $aether_output"
 exists "$aether_partial" && fail "Il file temporaneo esiste gia e non verra sovrascritto: $aether_partial"
 
-printf 'Verifico le quattro parti. Attendere...\n'
+printf 'Verifico le parti. Attendere...\n'
 @@CHECKS@@
 printf '\nRicompongo la ISO. Le parti restano intatte...\n'
 umask 077
@@ -154,7 +154,7 @@ mv -n -T -- "$aether_partial" "$aether_output" || fail 'Rinomina non riuscita.'
 exists "$aether_partial" && fail 'La destinazione esiste: rinomina rifiutata.'
 [ -f "$aether_output" ] || fail 'La ISO finale non e disponibile.'
 printf '\nISO pronta e SHA-256 verificato: %s\n' "$aether_output"
-printf 'SHA-256: @@HASH@@\nLe quattro parti non sono state eliminate.\n'
+printf 'SHA-256: @@HASH@@\nLe parti non sono state eliminate.\n'
 """
 
 
@@ -174,8 +174,9 @@ def create(iso: Path, directory: Path, expected_sha256: str | None = None) -> di
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*\.iso", iso.name):
         raise ValueError("Il nome ISO deve contenere solo lettere ASCII, cifre, punti, trattini e underscore")
     initial = iso.stat()
-    if (initial.st_size + PART_SIZE - 1) // PART_SIZE != 4:
-        raise ValueError("Questa consegna richiede esattamente quattro parti da massimo 500 MiB")
+    part_count = (initial.st_size + PART_SIZE - 1) // PART_SIZE
+    if not 1 <= part_count <= 99:
+        raise ValueError("La ISO deve essere non vuota e contenuta in massimo 99 parti da 500 MiB")
     if expected_sha256 is not None and not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
         raise ValueError("SHA-256 atteso non valido: servono 64 caratteri esadecimali minuscoli")
     directory = directory.resolve()
@@ -189,7 +190,7 @@ def create(iso: Path, directory: Path, expected_sha256: str | None = None) -> di
     whole_hash = hashlib.sha256()
     parts = []
     with iso.open("rb") as source:
-        for index in range(1, 5):
+        for index in range(1, part_count + 1):
             name = iso.name + f".part{index:02d}"
             part_hash = hashlib.sha256()
             written = 0
@@ -203,7 +204,7 @@ def create(iso: Path, directory: Path, expected_sha256: str | None = None) -> di
                     whole_hash.update(block)
                     written += len(block)
             parts.append({"file": name, "bytes": written, "sha256": part_hash.hexdigest()})
-            print(f"Creata parte {index}/4: {name} ({written} byte)", flush=True)
+            print(f"Creata parte {index}/{part_count}: {name} ({written} byte)", flush=True)
         if source.read(1):
             raise RuntimeError("La sorgente e cresciuta durante la suddivisione")
     final = iso.stat()
@@ -234,9 +235,9 @@ def create(iso: Path, directory: Path, expected_sha256: str | None = None) -> di
     sums += digest + "  " + iso.name + "\n"
     write_new(directory / "SHA256SUMS.txt", sums)
     rows = "\n".join(f'| `{part["file"]}` | {part["bytes"]:,} |' for part in parts)
-    instructions = f"""# Ricomporre la ISO Aether OS 1.0.0-rc.1
+    instructions = f"""# Ricomporre la ISO {iso.name}
 
-La ISO è divisa in **quattro parti** per consentire il download. Tutte sono
+La ISO è divisa in **{part_count} parti** per consentire il download. Tutte sono
 necessarie: una singola parte non è avviabile e non va scritta sulla chiavetta.
 
 | File da scaricare | Dimensione in byte |
@@ -245,9 +246,10 @@ necessarie: una singola parte non è avviabile e non va scritta sulla chiavetta.
 
 ## Windows 10 / 11
 
-1. Metti le quattro parti e **Crea-ISO-Aether.cmd** nella stessa cartella.
+1. Metti tutte le parti e **Crea-ISO-Aether.cmd** nella stessa cartella.
    Mantieni i nomi esatti; evita suffissi aggiunti dal browser come `(1)`.
-2. Assicurati di avere almeno **2 GB liberi oltre allo spazio delle parti**.
+2. Assicurati di avere **spazio libero pari alla dimensione della ISO completa**
+   oltre allo spazio già occupato dalle parti.
 3. Fai doppio clic su **Crea-ISO-Aether.cmd** e attendi tutte le verifiche.
    Non servono amministratore, PowerShell, rete o programmi aggiuntivi.
 4. Quando compare **ISO pronta e SHA-256 verificato**, trovi nella stessa
@@ -259,7 +261,7 @@ stata collaudata**. Lo script shell seguente è l'alternativa per Linux.
 
 ## Linux
 
-Metti le quattro parti e **Crea-ISO-Aether.sh** nella stessa cartella. Dal
+Metti tutte le parti e **Crea-ISO-Aether.sh** nella stessa cartella. Dal
 terminale di quella cartella esegui:
 
 ```sh
@@ -287,9 +289,10 @@ SHA-256 atteso:
 {digest}
 ```
 
-**SHA256SUMS.txt** contiene i checksum delle quattro parti e della ISO completa.
+**SHA256SUMS.txt** contiene i checksum di tutte le parti e della ISO completa.
 La ricomposizione non cambia il contenuto o lo stato di release candidate del
-sistema: questa è **1.0.0-rc.1**, non una certificazione Stable.
+sistema. Per versione ed esiti del collaudo, consulta il rapporto allegato alla
+release scaricata.
 """
     write_new(directory / "LEGGIMI-Ricomposizione.md", instructions)
     return {"iso": iso.name, "iso_bytes": initial.st_size, "sha256": digest,

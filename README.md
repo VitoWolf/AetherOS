@@ -17,6 +17,7 @@ energetico, avanzamento APT per fase e cronologia verificata. I pacchetti compil
 aggiornano una precedente installazione Aether su disco.
 
 - [Installazione, novità e pubblicazione OTA](docs/RC3-UPGRADE.it.md)
+- [Rapporto di collaudo RC3 e limiti verificati](docs/RC3-COLLAUDO.it.md)
 - [Verifica del desktop RC3](desktop/VALIDATION-RC3.it.md)
 - [API energia e manutenzione](system/API.md)
 

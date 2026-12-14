@@ -48,8 +48,9 @@ def manifest(name):
             raise SystemExit('Invalid package name in ' + name + ': ' + value)
         result.add(value)
     return result
-runtime = manifest('packages-runtime.txt') | {
-    'aether-power', 'aether-desktop', 'aether-control',
+runtime = manifest('packages-runtime.txt') | manifest('runtime-rc3.txt') | {
+    'aether-runtime', 'aether-release', 'aether-power',
+    'aether-desktop', 'aether-control', 'aether-update',
     'xauth', 'squashfs-tools', 'qdbus-qt6', 'xserver-xorg',
 }
 missing = runtime - packages.keys()

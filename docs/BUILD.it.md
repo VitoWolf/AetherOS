@@ -1,6 +1,6 @@
 # Costruire Aether OS da sorgente
 
-Questa procedura genera una ISO Live `amd64` di Aether OS `1.0.0-rc.1` su base
+Questa procedura genera una ISO Live `amd64` di Aether OS `1.0.0-rc.3` su base
 Debian 13, con desktop Plasma, Aether Control compilato, gestione energetica TLP
 e installazione Calamares che può usare il repository firmato presente nella
 ISO. L'output è una release candidate. Il successo della compilazione non
@@ -44,7 +44,7 @@ uso. Questi strumenti richiedono un chroot dell'immagine, la sorgente montata in
 `/aether-source`, `AETHER_IMAGE_BUILD=1` e l'assenza di un systemd attivo in quel
 chroot. Il builder imposta automaticamente tali condizioni.
 
-## Pipeline effettiva
+## Pipeline del builder completo
 
 | Fase | Risultato e controllo |
 | --- | --- |
@@ -52,7 +52,7 @@ chroot. Il builder imposta automaticamente tali condizioni.
 | Componenti | Gli script di `system/` e `desktop/` installano i file Aether nel rootfs. `configure-installer.py` configura i moduli Calamares e la grafica dell'installer. |
 | Repository sul supporto | I pacchetti GRUB vengono scaricati usando gli indici dell'immagine e la versione del `grub-common` già installato. `make-media-repo.sh` crea `pool/` e `dists/`, firma gli indici e inserisce nella root solamente la chiave pubblica. |
 | Compilazione | CMake/Ninja compila Aether Control in modalità Release. CTest verifica il codice C++; unittest verifica telemetria, privilegi, desktop, installer e l'ordine di avvio TLP/systemd. Un test fallito interrompe la build. |
-| Pacchetti Aether | `build-component-packages.sh` crea `aether-power`, `aether-desktop` e `aether-control`. Il builder li installa con dpkg, rendendo visibile la proprietà dei file e conservando le configurazioni amministrative come conffile. L'installer non è un quarto pacchetto custom. |
+| Pacchetti Aether | `build-component-packages.sh` usa la stessa definizione del bundle di aggiornamento per creare `aether-runtime`, `aether-release`, `aether-power`, `aether-desktop`, `aether-control` e `aether-update`. Il builder installa tutti e sei con dpkg, rendendo visibile la proprietà dei file e conservando le configurazioni amministrative come conffile. Calamares conserva la propria integrazione separata nell'immagine. |
 | Riduzione dell'immagine | `trim-image.sh` simula la rimozione dei programmi di compilazione e delle dipendenze automatiche inutilizzate, respinge la rimozione di componenti protetti e applica il piano senza download. |
 | Finalizzazione | Verifica dpkg/APT e le librerie dell'app; rigenera initramfs con ambiente pulito; rifiuta riferimenti a workspace o fakeroot nell'archivio; rimuove cache, identità macchina e chiavi SSH generate in build. |
 | Installer offline | Il medesimo preflight APT usato da Calamares controlla firma e soluzione delle dipendenze del repository locale, sia per BIOS sia per UEFI x86-64. Questo test non partiziona un disco. |
@@ -64,12 +64,51 @@ serve per l'installazione offline del bootloader; non è un server OTA Aether.
 L'installer chiede la destinazione e la conferma finale prima di modificare i
 dischi. Il builder non avvia automaticamente un'installazione.
 
+## Percorso di remastering usato per la consegna RC3
+
+La ISO RC3 viene costruita dalla base RC1 verificata e dai sei pacchetti RC3
+collaudati. Il filesystem Live viene aggiornato realmente con APT/DPKG, poi
+ricompresso e inserito in una nuova ISO. Il kernel e l'initramfs della base sono
+conservati; il procedimento interrompe la build se il piano APT richiede un
+cambio di kernel. Il rapporto finale identifica gli hash della base, dei
+pacchetti, del nuovo filesystem e della nuova ISO.
+
+Questo percorso consente di costruire l'immagine anche quando l'ambiente che
+contiene i sorgenti non può eseguire mount o chroot: una VM QEMU dedicata esegue
+gli script dei pacchetti come root, attraverso una condivisione separata del
+filesystem dell'immagine. Nessun aggiornamento viene applicato al sistema che
+ospita i sorgenti.
+
+| Passaggio | Strumento e controllo |
+|---|---|
+| Base | Verifica dello SHA-256 della ISO RC1, estrazione della SquashFS e inventario numerico di UID, GID, mode, timestamp e link con `unsquashfs`. |
+| Metadati verso la VM | `remaster-metadata.py encode` registra i metadata originali negli attributi `user.virtfs.*` usati dalla modalità QEMU `mapped-xattr`. L'albero è una copia di lavoro dedicata. |
+| Preparazione | Il rootfs riceve la provenienza della base, il manifest dei sei DEB, la policy temporanea dei servizi e il solo materiale pubblico del repository Aether già esistente. |
+| Upgrade nell'immagine | `remaster-chroot.sh ROOTFS INPUT`, eventualmente con `--mount-tag TAG`, monta gli input in sola lettura e avvia `remaster-chroot.py` nel chroot. Gli input comprendono `bundle/packages/`, lo script Python e i mirror `debian/` e `debian-security/` con indici originali firmati e pacchetti conformi. |
+| Controlli nel chroot | Versioni coordinate, dipendenze APT, audit DPKG, librerie native, identità, trust del repository e metadata critici. Il passaggio rimuove il residuo riconosciuto del bootstrap RC1 e ripristina `_apt`. |
+| Pulizia | Rimozione di cache, identità macchina, chiavi SSH host e policy temporanea; nessun account umano nell'immagine. Tutti i mount vengono smontati prima di proseguire. |
+| Metadati di ritorno | `remaster-metadata.py decode` produce il manifest pseudo per `mksquashfs` e rimuove gli attributi temporanei della condivisione. Gli attributi estranei sono un errore da risolvere, non vengono ignorati. |
+| Nuova ISO | `remaster-iso.py` comprime, rilegge e confronta ogni percorso della SquashFS; usa `xorriso` per conservare i record di avvio BIOS/UEFI della base e aggiorna filesystem, versione, manifest e checksum. |
+| Qualificazione | Le prove di avvio e installazione QEMU vengono eseguite sulla ISO risultante; il controllo dei soli record di avvio non equivale a una prova firmware. Gli esiti sono nel [rapporto RC3](RC3-COLLAUDO.it.md). |
+
+Gli helper espongono i propri parametri con `--help`; il wrapper chroot mostra
+la sintassi se invocato senza parametri. Il rapporto nell'immagine si trova in
+`/usr/share/aether/build/rc3-remaster/`. Il manifest aggiornato dei pacchetti è
+presente anche in `/usr/share/aether/package-manifest.tsv` e sul supporto in
+`/live/package-manifest.tsv`.
+
+La preparazione richiede la base autenticata e i mirror descritti; questi
+input non vengono scaricati implicitamente dagli helper. Per partire dai soli
+sorgenti su una VM Debian 13 con accesso ai repository, usare il builder
+completo documentato sopra. Nessuno dei due percorsi dichiara una ricostruzione
+byte-identica della ISO senza gli stessi input registrati.
+
 ## Cosa viene rimosso e cosa viene conservato
 
-`packages-runtime.txt` è il contratto dei pacchetti da conservare;
+`packages-runtime.txt` e `runtime-rc3.txt` sono il contratto dei pacchetti da conservare;
 `packages-build.txt` contiene gli strumenti necessari durante la compilazione.
 Se un nome compare in entrambi, prevale il runtime. Restano protetti anche i
-tre pacchetti Aether, i pacchetti Essential/Protected o di priorità required
+sei pacchetti Aether, i pacchetti Essential/Protected o di priorità required
 già installati e quelli del kernel e della catena di avvio.
 
 In particolare vengono conservati `xauth`, `qdbus-qt6`, `squashfs-tools` e
@@ -99,9 +138,9 @@ Il rapporto si trova in `/usr/share/aether/build/trim/` dentro l'immagine. Non
 Con il valore attuale di `VERSION`, l'output standard è:
 
 ```text
-artifacts/Aether-OS-1.0.0-rc.1-amd64.iso
-artifacts/Aether-OS-1.0.0-rc.1-amd64.iso.sha256
-artifacts/Aether-OS-1.0.0-rc.1-amd64-packages.tsv
+artifacts/Aether-OS-1.0.0-rc.3-amd64.iso
+artifacts/Aether-OS-1.0.0-rc.3-amd64.iso.sha256
+artifacts/Aether-OS-1.0.0-rc.3-amd64-packages.tsv
 ```
 
 I pacchetti custom restano in `.build/rebuild/components/`. Il rootfs si trova
