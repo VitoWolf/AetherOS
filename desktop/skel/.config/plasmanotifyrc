@@ -1,0 +1,8 @@
+[Notifications]
+LowPriorityHistory=false
+LowPriorityPopups=false
+PopupPosition=TopRight
+
+[DoNotDisturb]
+WhenScreensMirrored=true
+WhenScreenSharing=true

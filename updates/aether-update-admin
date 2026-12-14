@@ -1,0 +1,126 @@
+#!/usr/bin/python3 -I
+"""Aether update maintenance. Fixed actions only; no shell expansion."""
+import json, os, re, subprocess, sys
+from pathlib import Path
+from urllib.parse import urlsplit
+ENV={"PATH":"/usr/sbin:/usr/bin:/sbin:/bin","LANG":"C.UTF-8","LC_ALL":"C.UTF-8","DEBIAN_FRONTEND":"noninteractive"}
+CHANNELS=("stable","preview","developer")
+STATE=Path("/etc/aether-update/remote.json")
+KEY=Path("/usr/share/keyrings/aether-release.gpg")
+SOURCE=Path("/etc/apt/sources.list.d/aether-release.sources")
+APT=["/usr/bin/apt-get","-o","APT::Get::AllowUnauthenticated=false","-o","Acquire::AllowInsecureRepositories=false","-o","Acquire::AllowDowngradeToInsecureRepositories=false","-o","Dpkg::Options::=--force-confold"]
+def run(args, capture=False):
+    print(">>> "+" ".join(args),flush=True,file=sys.stderr)
+    return subprocess.run(args,env=ENV,check=True,text=True,capture_output=capture)
+def safe_file(path, data):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    import tempfile
+    fd,p=tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd,"w") as f: f.write(data)
+        os.chmod(p,0o644); os.replace(p,path)
+    finally:
+        if os.path.exists(p): os.unlink(p)
+def require_installed():
+    if os.geteuid()!=0: raise ValueError("Autenticazione amministratore necessaria.")
+    if "boot=live" in Path("/proc/cmdline").read_text().split() or Path("/run/live/medium").exists():
+        raise ValueError("Installare Aether OS prima di modificare il sistema.")
+    for pkg in ("aether-desktop","aether-power","aether-control"):
+        if run(["/usr/bin/dpkg-query","-W","-f=${db:Status-Status}",pkg],True).stdout!="installed":
+            raise ValueError("Sistema Aether installato non rilevato.")
+def remote():
+    if not STATE.is_file() or not KEY.is_file(): return None
+    d=json.loads(STATE.read_text())
+    d["url"]=validate_url(d["url"])
+    if d["channel"] not in CHANNELS: raise ValueError("Canale non valido")
+    return d
+def validate_url(url):
+    p=urlsplit(url)
+    if p.scheme!="https" or not p.hostname or p.username or p.password or p.query or p.fragment or not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]+)?(?:/[A-Za-z0-9._/-]*)?",url):
+        raise ValueError("Serve un URL HTTPS semplice del repository.")
+    return url.rstrip("/")
+def source_text(d):
+    return "Types: deb\nURIs: "+d["url"]+"\nSuites: "+d["channel"]+"\nComponents: main\nArchitectures: amd64\nSigned-By: "+str(KEY)+"\n"
+def switch_channel(channel):
+    if channel not in CHANNELS: raise ValueError("Canale non valido")
+    d=remote()
+    if not d: raise ValueError("Repository remoto non configurato.")
+    old=d.copy(); d["channel"]=channel
+    safe_file(SOURCE,source_text(d))
+    try: run(APT+["update","--error-on=any"])
+    except subprocess.CalledProcessError:
+        safe_file(SOURCE,source_text(old)); raise
+    safe_file(STATE,json.dumps(d)+"\n")
+def prepare():
+    run(["/usr/bin/dpkg","--add-architecture","i386"])
+    run(APT+["update","--error-on=any"])
+    p=run(["/usr/bin/apt-cache","policy","steam-installer"],True).stdout
+    if "Candidate: (none)" in p or "Candidate:" not in p:
+        raise ValueError("steam-installer non disponibile: verificare contrib nei repository Debian trixie.")
+    p=run(["/usr/bin/apt-cache","policy","steam-libs-i386:i386"],True).stdout
+    if "Candidate: (none)" in p or "Candidate:" not in p:
+        raise ValueError("Indice i386 mancante: controllare che le fonti Debian non limitino Architectures ad amd64.")
+def snapshot_if_supported():
+    d=json.loads(run(["/usr/bin/aether-system","status"],True).stdout)
+    if d["snapshots"]["supported"]: run(["/usr/bin/aether-system","snapshot"])
+def install_pkgs(names):
+    snapshot_if_supported()
+    run(APT+["update","--error-on=any"])
+    run(APT+["--assume-yes","--no-remove","install"]+names)
+def vmware():
+    kind=run(["/usr/bin/systemd-detect-virt"],True).stdout.strip()
+    if kind!="vmware": raise ValueError("VMware non rilevato: nessun driver installato.")
+    install_pkgs(["open-vm-tools","open-vm-tools-desktop"])
+    run(["/usr/bin/systemctl","enable","--now","open-vm-tools.service"])
+def enroll(url, key_path, fingerprint, channel):
+    # CLI root only. Verify supplied public key before trusting it.
+    url=validate_url(url)
+    if channel not in CHANNELS: raise ValueError("Canale non valido")
+    fingerprint=fingerprint.upper()
+    if not re.fullmatch(r"[A-F0-9]{40,64}",fingerprint): raise ValueError("Fingerprint non valido")
+    if STATE.exists() or KEY.exists() or SOURCE.exists(): raise ValueError("Repository gia configurato: non sostituisco una chiave esistente.")
+    import tempfile
+    with tempfile.TemporaryDirectory() as h:
+        p=run(["/usr/bin/gpg","--homedir",h,"--batch","--with-colons","--show-keys",key_path],True)
+        rows=[l.split(":") for l in p.stdout.splitlines()]
+        pubs=[l for l in rows if l[0]=="pub"]
+        fprs=[l[9] for l in rows if l[0]=="fpr"]
+        if len(pubs)!=1 or not fprs or fprs[0]!=fingerprint: raise ValueError("Chiave o fingerprint non corrispondente")
+        run(["/usr/bin/gpg","--homedir",h,"--batch","--import",key_path])
+        b=subprocess.check_output(["/usr/bin/gpg","--homedir",h,"--batch","--export",fingerprint],env=ENV)
+    d={"url":url,"channel":channel,"fingerprint":fingerprint}
+    KEY.write_bytes(b);KEY.chmod(0o644)
+    safe_file(SOURCE,source_text(d))
+    try: run(APT+["update","--error-on=any"])
+    except BaseException:
+        SOURCE.unlink(missing_ok=True);KEY.unlink(missing_ok=True);raise
+    safe_file(STATE,json.dumps(d)+"\n")
+def main():
+    args=sys.argv[1:]
+    if args==["status"]:
+        print(json.dumps({"remote":remote(),"version":run(["/usr/bin/dpkg-query","-W","-f=${Version}","aether-update"],True).stdout}))
+        return
+    require_installed()
+    # Serialize compatibility and channel operations. APT itself locks its database.
+    import fcntl
+    lock=os.open("/run/aether-update-admin.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    if args==["prepare"]: prepare()
+    elif args==["steam"]:
+        snapshot_if_supported();prepare()
+        # Vendor neutral client; Mesa packages can be added separately for AMD/Intel.
+        run(APT+["--assume-yes","--no-remove","install","steam-installer"])
+    elif args==["mesa"]:
+        snapshot_if_supported();prepare()
+        run(APT+["--assume-yes","--no-remove","install","mesa-vulkan-drivers","libglx-mesa0:i386","mesa-vulkan-drivers:i386","libgl1-mesa-dri:i386"])
+    elif args==["vmware"]: vmware()
+    elif args==["flatpak"]:
+        install_pkgs(["flatpak","plasma-discover-backend-flatpak"])
+        run(["/usr/bin/flatpak","remote-add","--system","--if-not-exists","flathub","https://flathub.org/repo/flathub.flatpakrepo"])
+    elif len(args)==2 and args[0]=="channel": switch_channel(args[1])
+    elif len(args)==5 and args[0]=="enroll": enroll(*args[1:])
+    else: raise ValueError("Azione non riconosciuta.")
+if __name__=="__main__":
+    try: main()
+    except (ValueError,OSError,KeyError,subprocess.CalledProcessError) as e:
+        print(str(e),file=sys.stderr);sys.exit(1)

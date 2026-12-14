@@ -1,0 +1,46 @@
+#!/bin/sh
+# Install into an already populated Debian root tree, never onto the build host.
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+system_source=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+system_target=${1:?Usage: install-system.sh ABSOLUTE_ROOTFS}
+case "$system_target" in
+  /) echo 'Refusing to install into the build host root.' >&2; exit 2 ;;
+  /*) ;;
+  *) echo 'An absolute image root path is required.' >&2; exit 2 ;;
+esac
+[ -d "$system_target" ] || { echo 'Image root directory does not exist.' >&2; exit 2; }
+system_target=$(CDPATH= cd -- "$system_target" && pwd -P)
+[ "$system_target" != / ] || { echo 'Refusing to install into the build host root.' >&2; exit 2; }
+[ -d "$system_target/etc" ] || { echo 'The Debian image root is not populated.' >&2; exit 2; }
+install -Dm755 "$system_source/aether_power.py" "$system_target/usr/bin/aether-power"
+install -Dm755 "$system_source/aether_system.py" "$system_target/usr/bin/aether-system"
+install -Dm755 "$system_source/aether_diagnostics.py" "$system_target/usr/bin/aether-diagnostics"
+install -Dm644 "$system_source/config/aether-power.service" "$system_target/usr/lib/systemd/system/aether-power.service"
+install -Dm644 "$system_source/config/10-aether-ddc.conf" "$system_target/usr/lib/systemd/user/plasma-powerdevil.service.d/10-aether-ddc.conf"
+for system_policy in org.aetheros.power.policy org.aetheros.system.policy; do
+  install -Dm644 "$system_source/config/$system_policy" "$system_target/usr/share/polkit-1/actions/$system_policy"
+done
+install -Dm644 "$system_source/config/60-aether-logind.conf" "$system_target/etc/systemd/logind.conf.d/60-aether.conf"
+install -Dm644 "$system_source/config/20aether-energy" "$system_target/etc/apt/apt.conf.d/20aether-energy"
+for system_maintenance in apt-daily.service apt-daily-upgrade.service plocate-updatedb.service fstrim.service; do
+  install -Dm644 "$system_source/config/10-aether-ac-only.conf" "$system_target/etc/systemd/system/$system_maintenance.d/10-aether-ac-only.conf"
+done
+install -d -m755 "$system_target/etc/tlp.d" "$system_target/var/lib/aether-power" "$system_target/var/lib/aether-system"
+install -d -m755 "$system_target/etc/systemd/system/multi-user.target.wants"
+ln -sfn /usr/lib/systemd/system/aether-power.service "$system_target/etc/systemd/system/multi-user.target.wants/aether-power.service"
+if [ -f "$system_target/usr/lib/systemd/system/tlp.service" ]; then
+  ln -sfn /usr/lib/systemd/system/tlp.service "$system_target/etc/systemd/system/multi-user.target.wants/tlp.service"
+elif [ -f "$system_target/lib/systemd/system/tlp.service" ]; then
+  ln -sfn /lib/systemd/system/tlp.service "$system_target/etc/systemd/system/multi-user.target.wants/tlp.service"
+fi
+# One owner of CPU/EPP/platform policies. KDE PowerDevil still owns brightness/lid UI.
+ln -sfn /dev/null "$system_target/etc/systemd/system/power-profiles-daemon.service"
+printf '%s\n' efficiency > "$system_target/var/lib/aether-power/profile"
+chmod 0644 "$system_target/var/lib/aether-power/profile"
+for system_document in README.md API.md RECOVERY.md; do
+  if [ -f "$system_source/$system_document" ]; then
+    install -Dm644 "$system_source/$system_document" "$system_target/usr/share/doc/aether-os/power/$system_document"
+  fi
+done
+echo 'Aether Power and maintenance utilities installed.'

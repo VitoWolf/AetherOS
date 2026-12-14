@@ -1,0 +1,25 @@
+{
+  "standard_full_image_build_executed": false,
+  "checks": [
+    {
+      "script": "build-tools/build.sh",
+      "bash_syntax": "PASS"
+    },
+    {
+      "script": "build-tools/configure-image.sh",
+      "bash_syntax": "PASS"
+    },
+    {
+      "script": "build-tools/trim-image.sh",
+      "bash_syntax": "PASS"
+    },
+    {
+      "script": "build-tools/configure-image.sh",
+      "direct_host_invocation_rejected": "PASS"
+    },
+    {
+      "script": "build-tools/trim-image.sh",
+      "direct_host_invocation_rejected": "PASS"
+    }
+  ]
+}

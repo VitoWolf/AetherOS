@@ -1,0 +1,8 @@
+[Desktop Entry]
+DefaultProfile=Aether.profile
+
+[KonsoleWindow]
+ShowMenuBarByDefault=false
+
+[TabBar]
+TabBarVisibility=ShowTabBarWhenNeeded

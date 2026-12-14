@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Aether OS</vendor>
+  <action id="org.aetheros.system.refresh">
+    <description>Refresh the available software updates</description>
+    <description xml:lang="it">Controlla gli aggiornamenti software disponibili</description>
+    <message>Administrator authentication is required to refresh APT repository indexes.</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">refresh</annotate>
+  </action>
+  <action id="org.aetheros.system.upgrade">
+    <description>Install system software updates</description>
+    <description xml:lang="it">Installa gli aggiornamenti di sistema</description>
+    <message>Administrator authentication is required to install software updates.</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">upgrade</annotate>
+  </action>
+  <action id="org.aetheros.system.snapshot">
+    <description>Create a read-only system snapshot</description>
+    <description xml:lang="it">Crea uno snapshot del sistema in sola lettura</description>
+    <message>Administrator authentication is required to create a Btrfs root snapshot.</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">snapshot</annotate>
+  </action>
+</policyconfig>

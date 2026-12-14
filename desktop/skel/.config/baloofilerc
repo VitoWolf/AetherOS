@@ -1,0 +1,8 @@
+[Basic Settings]
+Indexing-Enabled=true
+
+[General]
+only basic indexing=true
+index hidden folders=false
+exclude filters=*.part,*.tmp,*.iso,*.img,*.squashfs,*.vdi,*.qcow2,*.vmdk,node_modules,.git,.cache
+exclude filters version=10

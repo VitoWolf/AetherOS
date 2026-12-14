@@ -1,0 +1,17 @@
+.build/
+artifacts/*
+!artifacts/.gitkeep
+apps/build/
+apps/test-metrics
+desktop/.reference/
+apps/.reference/
+apps/artifacts/
+system/validation/
+__pycache__/
+*.pyc
+
+
+dist/
+*.key
+*.secret
+.gnupg/

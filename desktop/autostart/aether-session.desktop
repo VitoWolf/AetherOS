@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Aether Session
+Comment=Apply energy-aware effects once and start an inotify watcher
+Exec=/usr/libexec/aether-session-start
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+X-KDE-StartupNotify=false
+NoDisplay=true

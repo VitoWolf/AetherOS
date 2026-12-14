@@ -1,0 +1,112 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Aether's initial layout. Runs only for an initial session or when the user
+ * explicitly requests the global theme's layout; it never resets a live user's
+ * widgets at subsequent login.
+ */
+var aetherScreens = Math.max(1, screenCount);
+
+for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
+    var desktop = desktopForScreen(screenIndex);
+    if (desktop) {
+        desktop.wallpaperPlugin = "org.kde.image";
+        desktop.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+        desktop.writeConfig("Image", "file:///usr/share/wallpapers/Aether/contents/images/3840x2160.svg");
+        desktop.currentConfigGroup = ["General"];
+        desktop.writeConfig("showToolbox", false);
+    }
+
+    var menuBar = new Panel;
+    menuBar.screen = screenIndex;
+    menuBar.location = "top";
+    menuBar.height = 40;
+    menuBar.floating = false;
+    menuBar.lengthMode = "fill";
+    menuBar.hiding = "none";
+    menuBar.opacity = "adaptive";
+
+    var menu = menuBar.addWidget("org.kde.plasma.kickoff");
+    menu.currentConfigGroup = ["General"];
+    menu.writeConfig("icon", "aether");
+    menu.writeConfig("favoritesPortedToKAstats", false);
+    menu.writeConfig("favorites", ["org.aetheros.Control.desktop", "org.kde.dolphin.desktop",
+                                   "firefox-esr.desktop", "org.kde.konsole.desktop",
+                                   "org.kde.discover.desktop", "systemsettings.desktop"]);
+
+    // Global application menus remain the real application's actions. Apps that
+    // do not export a menu simply leave this area empty.
+    menuBar.addWidget("org.kde.plasma.appmenu");
+    var leftSpacer = menuBar.addWidget("org.kde.plasma.panelspacer");
+    leftSpacer.currentConfigGroup = ["General"];
+    leftSpacer.writeConfig("expanding", true);
+
+    // One instance uses the native MPRIS D-Bus model. No shell process, audio
+    // analyser, lyric fetcher or render timer is kept running in the panel.
+    if (screenIndex === 0) {
+        menuBar.addWidget("org.aetheros.island");
+    }
+    var rightSpacer = menuBar.addWidget("org.kde.plasma.panelspacer");
+    rightSpacer.currentConfigGroup = ["General"];
+    rightSpacer.writeConfig("expanding", true);
+
+    var tray = menuBar.addWidget("org.kde.plasma.systemtray");
+    // The visible applet owns a private containment; tray settings live on that
+    // containment, not on the wrapper applet's Configuration/General group.
+    tray.currentConfigGroup = [];
+    var trayContainment = desktopById(Number(tray.readConfig("SystrayContainmentId", -1)));
+    if (trayContainment) {
+        var trayItems = ["org.kde.plasma.bluetooth", "org.kde.plasma.keyboardlayout",
+                         "org.kde.plasma.devicenotifier", "org.kde.plasma.cameraindicator",
+                         "org.kde.plasma.clipboard", "org.kde.plasma.battery",
+                         "org.kde.plasma.brightness", "org.kde.plasma.keyboardindicator",
+                         "org.kde.plasma.manage-inputmethod", "org.kde.plasma.notifications",
+                         "org.kde.plasma.volume", "org.kde.plasma.networkmanagement",
+                         "org.kde.kscreen"];
+        trayContainment.currentConfigGroup = ["General"];
+        trayContainment.writeConfig("knownItems", trayItems.concat(["org.kde.kdeconnect", "org.kde.plasma.mediacontroller"]));
+        trayContainment.writeConfig("extraItems", trayItems);
+        trayContainment.writeConfig("showAllItems", false);
+        trayContainment.writeConfig("hiddenItems", ["org.kde.plasma.clipboard"]);
+        trayContainment.writeConfig("shownItems", ["org.kde.plasma.battery", "org.kde.plasma.networkmanagement",
+                                                  "org.kde.plasma.volume", "org.kde.plasma.notifications"]);
+    }
+
+    var control = menuBar.addWidget("org.kde.plasma.icon");
+    control.currentConfigGroup = ["General"];
+    control.writeConfig("url", "file:///usr/share/applications/org.aetheros.Control.desktop");
+
+    var clock = menuBar.addWidget("org.kde.plasma.digitalclock");
+    clock.currentConfigGroup = ["Appearance"];
+    clock.writeConfig("showSeconds", 0);
+    clock.writeConfig("showDate", true);
+    clock.writeConfig("dateFormat", "custom");
+    clock.writeConfig("customDateFormat", "ddd d MMM");
+    clock.writeConfig("dateDisplayFormat", 1);
+    clock.writeConfig("use24hFormat", 2);
+
+    var dock = new Panel;
+    dock.screen = screenIndex;
+    dock.location = "bottom";
+    dock.height = 68;
+    dock.floating = true;
+    dock.lengthMode = "fit";
+    dock.alignment = "center";
+    dock.hiding = "dodgewindows";
+    dock.opacity = "adaptive";
+
+    var tasks = dock.addWidget("org.kde.plasma.icontasks");
+    tasks.currentConfigGroup = ["General"];
+    tasks.writeConfig("launchers", ["applications:org.kde.dolphin.desktop",
+                                    "applications:firefox-esr.desktop",
+                                    "applications:org.kde.konsole.desktop",
+                                    "applications:org.kde.gwenview.desktop",
+                                    "applications:org.kde.discover.desktop",
+                                    "applications:org.aetheros.Control.desktop"]);
+    tasks.writeConfig("showOnlyCurrentScreen", true);
+    tasks.writeConfig("showOnlyCurrentDesktop", false);
+    tasks.writeConfig("groupingStrategy", 1);
+    tasks.writeConfig("groupPopups", true);
+    tasks.writeConfig("showToolTips", true);
+    tasks.writeConfig("indicateAudioStreams", true);
+    tasks.writeConfig("maxStripes", 1);
+    tasks.writeConfig("forceStripes", false);
+}

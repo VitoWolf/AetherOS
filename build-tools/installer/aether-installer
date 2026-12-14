@@ -1,0 +1,33 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The installer is launched only on explicit request from a Live session.
+set -eu
+if ! [ -d /run/live/medium ]; then
+  if command -v kdialog >/dev/null 2>&1; then
+    kdialog --error 'Avvia la chiavetta Live di Aether per usare il programma di installazione.'
+  fi
+  echo 'Aether installer requires the Live USB session.' >&2
+  exit 1
+fi
+installer_xaccess=false
+if [ -n "${DISPLAY:-}" ] && command -v xhost >/dev/null 2>&1; then
+  if xhost +si:localuser:root >/dev/null 2>&1; then
+    installer_xaccess=true
+  fi
+fi
+installer_cleanup() {
+  if "$installer_xaccess"; then
+    xhost -si:localuser:root >/dev/null 2>&1 || true
+  fi
+}
+trap installer_cleanup EXIT HUP INT TERM
+# Keep the inhibitor in the Live user's process while pkexec runs Calamares.
+# Calamares 3.3.14's job queue requests its own inhibitor on the session bus,
+# which is not reliably available after privilege elevation. Do not start the
+# installer if logind cannot grant this lock; set -e still runs the xhost trap.
+/usr/bin/systemd-inhibit \
+  --what=idle:sleep:shutdown \
+  --mode=block \
+  --who='Aether Installer' \
+  --why='Installazione di Aether OS in corso' \
+  /usr/bin/pkexec /usr/bin/calamares

@@ -1,0 +1,16 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.aetheros.island",
+    "Name": "Aether Island",
+    "Description": "A compact, event-driven media surface for MPRIS players",
+    "Description[it]": "Controlli multimediali compatti, aggiornati tramite eventi MPRIS",
+    "Category": "Multimedia",
+    "Icon": "media-playback-start",
+    "Authors": [{ "Name": "Aether OS contributors" }],
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0.0-rc.1"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "X-Plasma-FormFactors": ["horizontal", "planar"]
+}

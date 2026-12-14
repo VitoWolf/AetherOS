@@ -1,0 +1,13 @@
+[org.kde.krunner.desktop]
+_k_friendly_name=Spotlight di Aether
+_launch=Alt+Space\tMeta+Space,Alt+Space\tAlt+F2,KRunner
+
+[kwin]
+Overview=Meta+W,Meta+W,Panoramica
+Show Desktop=Meta+D,Meta+D,Mostra il desktop
+Switch to Next Desktop=Ctrl+Meta+Right,Ctrl+Meta+Right,Desktop successivo
+Switch to Previous Desktop=Ctrl+Meta+Left,Ctrl+Meta+Left,Desktop precedente
+
+[org.aetheros.Control.desktop]
+_k_friendly_name=Aether Control
+_launch=Meta+I,none,Aether Control

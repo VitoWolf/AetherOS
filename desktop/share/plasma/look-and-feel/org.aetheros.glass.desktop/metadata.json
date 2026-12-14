@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "KPlugin": {
+    "Id": "org.aetheros.glass.desktop",
+    "Name": "Aether Glass",
+    "Description": "A calm, native desktop with an adaptive glass dock and energy-aware effects",
+    "Description[it]": "Desktop nativo con dock in vetro e effetti adattati al profilo energetico",
+    "Authors": [{ "Name": "Aether OS contributors" }],
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0.0-rc.1",
+    "Icon": "aether"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

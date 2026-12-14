@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The path unit uses systemd/inotify. This helper exits after one update.
+set -eu
+systemctl --user start aether-appearance.path 2>/dev/null || true
+exec /usr/bin/aether-appearance apply

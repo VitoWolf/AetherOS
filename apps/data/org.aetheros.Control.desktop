@@ -1,0 +1,35 @@
+[Desktop Entry]
+Type=Application
+Name=Aether Control
+Name[it]=Aether Control
+GenericName=System Control Center
+GenericName[it]=Centro di controllo
+Comment=Energy, appearance, updates and your system at a glance
+Comment[it]=Energia, aspetto, aggiornamenti e controllo del sistema
+Exec=/usr/bin/aether-control
+Icon=aether-control
+Terminal=false
+Categories=Settings;System;Qt;
+StartupNotify=true
+StartupWMClass=aether-control
+Actions=Power;Monitor;Storage;Appearance;
+
+[Desktop Action Power]
+Name=Power & Battery
+Name[it]=Energia e batteria
+Exec=/usr/bin/aether-control --page power
+
+[Desktop Action Monitor]
+Name=System Monitor
+Name[it]=Monitor di sistema
+Exec=/usr/bin/aether-control --page monitor
+
+[Desktop Action Storage]
+Name=Storage & Backup
+Name[it]=Archiviazione e backup
+Exec=/usr/bin/aether-control --page storage
+
+[Desktop Action Appearance]
+Name=Appearance
+Name[it]=Aspetto
+Exec=/usr/bin/aether-control --page appearance

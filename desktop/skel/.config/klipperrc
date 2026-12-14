@@ -1,0 +1,5 @@
+[General]
+MaxClipItems=12
+KeepClipboardContents=false
+IgnoreImages=true
+SyncClipboards=false

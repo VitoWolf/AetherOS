@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "component": "Aether Calamares offline integration",
+  "calamares_version": "3.3.14-1",
+  "fixture_guard_tests": {
+    "passed": 26,
+    "failed": 0,
+    "scope": "Path safety, APT source isolation, package-removal guards, ordering, configuration, safe desktop-diversion migration and launcher inhibitor lifetime/exit/cleanup"
+  },
+  "launcher_inhibitor": {
+    "generated_launcher_fixture_test": "PASS: child success, child failure and lock-acquisition failure",
+    "real_logind_lock_test": "PASS: Aether Installer block observed through logind during the fresh final-ISO installation",
+    "observed_lock": {"what": ["shutdown", "sleep", "idle"], "mode": "block"},
+    "shell_syntax": "PASS"
+  },
+  "desktop_diversion": {
+    "configuration_and_migration_guard_tests": "PASS",
+    "real_target_apt_purge_after_fix": "PASS: targeted recovery using the existing Live remove_live_components helper",
+    "recovery_context": {
+      "source_iso_sha256": "599358c9ffebe05e45667b094950ce13a117fe67746c101bab646b8b2845a3e7",
+      "original_installer_run": "FAILED at cleanup job 31/38",
+      "target": "Disposable UEFI VM target, still mounted after the failed run",
+      "repair": "Guarded removal of the exact legacy Aether desktop stub; original file and diversion database preserved",
+      "actual_apt_purge_and_debian_maintainer_scripts": "PASS",
+      "dpkg_audit_exit": 0,
+      "dpkg_audit_stdout_empty": true,
+      "dpkg_audit_stderr_empty": true,
+      "observed_markers": ["AETHER_CLEANUP_RETRY_PASS", "DPKG_AUDIT_EXIT 0", "AETHER_CLEANUP_RETRY_END"],
+      "scope": "Historical targeted cleanup recovery only; the separate fresh final-ISO result is recorded in final_vm_validation"
+    },
+    "maintainer_scripts_modified": false,
+    "package_removal_guards_changed": false
+  },
+  "actual_chroot_checks": {
+    "environment": "Prepared Debian 13 image root, executed through chroot-plain",
+    "bios_media_signature_and_dependency_solver": "PASS",
+    "uefi_media_signature_and_dependency_solver": "PASS",
+    "operation": "Isolated signed local APT index refresh and simulated bootloader package installation",
+    "package_installation_performed": false,
+    "partitioning_performed": false
+  },
+  "booted_vm_installation": "PASS: fresh offline UEFI installation of the final ISO and subsequent boot from the installed disk with no ISO attached",
+  "final_vm_validation": {
+    "iso_sha256": "7b31e200f346ab47f052d0354ac5e14c0539176bd6b07ae2b4478344c0311aa1",
+    "environment": "Disposable QEMU VM, 4 virtual CPUs, 4096 MiB RAM, x86-64 UEFI, unencrypted Btrfs target",
+    "complete_offline_installation": "PASS",
+    "boot_from_installed_disk_without_iso": "PASS",
+    "root_filesystem": "btrfs",
+    "root_subvolume": "/@",
+    "live_session": false,
+    "dpkg_audit_exit": 0,
+    "dpkg_audit_output_empty": true,
+    "live_account_absent": true,
+    "root_password_locked": true,
+    "boot_services": {
+      "aether-power.service": "active/exited, Result=success, ExecMainStatus=0",
+      "tlp.service": "active/exited, Result=success, ExecMainStatus=0",
+      "services_restarted_by_test": false,
+      "conflicting_power_managers": []
+    },
+    "snapshot": {
+      "create_and_list": "PASS",
+      "btrfs_read_only_property": "ro=true",
+      "write_attempt_rejected": "EROFS",
+      "retained_for_inspection": true,
+      "boot_rollback_tested": false
+    },
+    "power_profiles": {
+      "ultra_apply_and_state": "PASS",
+      "efficiency_apply_and_state": "PASS",
+      "final_profile": "efficiency",
+      "persistent_and_runtime_profile_files": "PASS",
+      "tlp_configuration": "PASS"
+    },
+    "telemetry": {
+      "actual_sysfs_battery_present": false,
+      "actual_sysfs_cpufreq_policies_present": false,
+      "unavailable_values_reported_as_null": "PASS",
+      "power_source": "unknown",
+      "battery_life_measured": false,
+      "performance_measurement": false
+    },
+    "functional_gate_exit_codes": {"services": 0, "snapshot": 0, "power": 0, "telemetry": 0},
+    "scope": "Observed installation, disk boot and functional gates in this VM; no physical-hardware, battery-life, performance, encrypted-installation or Secure Boot certification. Suspend/resume is outside these four gates."
+  },
+  "physical_pc_installation": "not_run",
+  "secure_boot": "not_certified",
+  "encrypted_installation": "not_certified"
+}

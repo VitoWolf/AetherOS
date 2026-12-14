@@ -1,0 +1,12 @@
+[Unit]
+Description=Adapt Aether desktop effects to the selected power profile
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/aether-appearance apply
+TimeoutStartSec=30
+Nice=10
+NoNewPrivileges=true
+UMask=0077

@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.25)
+project(AetherDesktopFrameTest LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+find_package(Qt6 REQUIRED COMPONENTS Gui)
+find_package(KF6Svg REQUIRED)
+add_executable(frame-render frame-render.cpp)
+target_link_libraries(frame-render PRIVATE Qt6::Gui KF6::Svg)

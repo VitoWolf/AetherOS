@@ -1,0 +1,26 @@
+<RCC>
+  <qresource prefix="/">
+    <file>data/aether-control.svg</file>
+    <file>qml/Main.qml</file>
+    <file>qml/Format.js</file>
+    <file>qml/Icon.qml</file>
+    <file>qml/GlassCard.qml</file>
+    <file>qml/AButton.qml</file>
+    <file>qml/PageHeading.qml</file>
+    <file>qml/MetricCard.qml</file>
+    <file>qml/InfoRow.qml</file>
+    <file>qml/Toggle.qml</file>
+    <file>qml/Sparkline.qml</file>
+    <file>qml/Divider.qml</file>
+    <file>qml/pages/Overview.qml</file>
+    <file>qml/pages/Control.qml</file>
+    <file>qml/pages/Power.qml</file>
+    <file>qml/pages/Monitor.qml</file>
+    <file>qml/pages/Storage.qml</file>
+    <file>qml/pages/Updates.qml</file>
+    <file>qml/pages/Apps.qml</file>
+    <file>qml/pages/Appearance.qml</file>
+    <file>qml/pages/Security.qml</file>
+    <file>qml/pages/About.qml</file>
+  </qresource>
+</RCC>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Aether OS</vendor>
+  <action id="org.aetheros.power.apply">
+    <description>Apply an Aether energy profile</description>
+    <description xml:lang="it">Applica un profilo energetico Aether</description>
+    <message>Administrator authentication is required to change system energy settings.</message>
+    <message xml:lang="it">Autenticati come amministratore per modificare il profilo energetico.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-power</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">apply</annotate>
+  </action>
+</policyconfig>

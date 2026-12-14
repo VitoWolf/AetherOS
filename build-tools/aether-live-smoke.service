@@ -1,0 +1,15 @@
+[Unit]
+Description=Aether live image diagnostic check (opt-in boot parameter)
+ConditionKernelCommandLine=aether.smoke=1
+After=multi-user.target display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/aether/live-smoke
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=180
+
+[Install]
+WantedBy=graphical.target
+

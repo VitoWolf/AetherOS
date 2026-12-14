@@ -1,0 +1,708 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "Backend.h"
+#include <QCoreApplication>
+#include <QColor>
+#include <QDateTime>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusObjectPath>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusVariant>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcessEnvironment>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QStorageInfo>
+#include <QSysInfo>
+#include <QUrl>
+#include <QUuid>
+#include <algorithm>
+#include <cmath>
+#include <sys/utsname.h>
+#include <unistd.h>
+#include <pwd.h>
+
+namespace {
+const QString powerCommand = QStringLiteral("/usr/bin/aether-power");
+const QString systemCommand = QStringLiteral("/usr/bin/aether-system");
+const QString appearanceCommand = QStringLiteral("/usr/bin/aether-appearance");
+const QString networkService = QStringLiteral("org.freedesktop.NetworkManager");
+const QString networkPath = QStringLiteral("/org/freedesktop/NetworkManager");
+const QString networkInterface = QStringLiteral("org.freedesktop.NetworkManager");
+const QString brightnessService = QStringLiteral("org.kde.Solid.PowerManagement");
+const QString brightnessPath = QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl");
+const QString brightnessInterface = QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl");
+
+QString textFile(const QString &path) {
+    return QString::fromStdString(aether::readText(path.toStdString())).trimmed();
+}
+QVariantMap jsonObject(const QByteArray &bytes) {
+    const auto json = QJsonDocument::fromJson(bytes);
+    return json.isObject() ? json.object().toVariantMap() : QVariantMap{};
+}
+bool executable(const QString &path) { return QFileInfo(path).isExecutable(); }
+struct Action { QString program; QStringList args; };
+const QMap<QString, Action> &launchers() {
+    static const QMap<QString, Action> values = {
+        {"settings", {"/usr/bin/systemsettings", {}}},
+        {"network", {"/usr/bin/systemsettings", {"kcm_networkmanagement"}}},
+        {"bluetooth", {"/usr/bin/systemsettings", {"kcm_bluetooth"}}},
+        {"audio", {"/usr/bin/systemsettings", {"kcm_pulseaudio"}}},
+        {"display", {"/usr/bin/systemsettings", {"kcm_kscreen"}}},
+        {"nightlight", {"/usr/bin/systemsettings", {"kcm_nightlight"}}},
+        {"sleep-settings", {"/usr/bin/systemsettings", {"kcm_powerdevilprofilesconfig"}}},
+        {"lock-settings", {"/usr/bin/systemsettings", {"kcm_screenlocker"}}},
+        {"users", {"/usr/bin/systemsettings", {"kcm_users"}}},
+        {"licenses", {"/usr/bin/dolphin", {"/usr/share/doc"}}},
+        {"files", {"/usr/bin/dolphin", {}}},
+        {"nas", {"/usr/bin/dolphin", {"smb://"}}},
+        {"gallery", {"/usr/bin/gwenview", {}}},
+        {"terminal", {"/usr/bin/konsole", {}}},
+        {"store", {"/usr/bin/plasma-discover", {}}},
+        {"aether-update", {"/usr/bin/aether-update", {}}},
+        {"discover-updates", {"/usr/bin/plasma-discover", {"--mode", "Update"}}},
+        {"monitor", {"/usr/bin/plasma-systemmonitor", {}}},
+        {"partitions", {"/usr/bin/partitionmanager", {}}},
+        {"browser", {"/usr/bin/firefox-esr", {}}},
+        {"editor", {"/usr/bin/kate", {}}},
+        {"music", {"/usr/bin/elisa", {}}},
+        {"video", {"/usr/bin/haruna", {}}},
+        {"screenshot", {"/usr/bin/spectacle", {}}},
+        {"installer", {"/usr/bin/aether-installer", {}}}
+    };
+    return values;
+}
+QProcessEnvironment processEnvironment() {
+    auto environment = QProcessEnvironment::systemEnvironment();
+    // Machine-readable command output is parsed independently of the user's locale.
+    environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8"));
+    return environment;
+}
+}
+
+Backend::Backend(QObject *parent) : QObject(parent) {
+    initializeSystem();
+    m_power = {{"available", false}, {"error", "Lettura dei dati energetici…"}, {"battery", QVariantMap{}}};
+    m_controls = {{"wifiSupported", false}, {"wifiEnabled", false}, {"volumeSupported", false}, {"brightnessSupported", false}};
+    m_monitorTimer.setInterval(2000);
+    m_monitorTimer.setTimerType(Qt::CoarseTimer);
+    m_powerTimer.setInterval(15000);
+    m_powerTimer.setTimerType(Qt::VeryCoarseTimer);
+    connect(&m_monitorTimer, &QTimer::timeout, this, &Backend::readMonitor);
+    connect(&m_powerTimer, &QTimer::timeout, this, &Backend::readPower);
+    const auto appearanceChanged = [this](const QString &) { readAppearance(); };
+    connect(&m_settingsWatch, &QFileSystemWatcher::fileChanged, this, appearanceChanged);
+    connect(&m_settingsWatch, &QFileSystemWatcher::directoryChanged, this, appearanceChanged);
+    QDBusConnection::systemBus().connect(networkService, networkPath,
+        QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("PropertiesChanged"),
+        this, SLOT(networkPropertiesChanged(QString,QVariantMap,QStringList)));
+    readAppearance();
+    readMonitor();
+    QTimer::singleShot(0, this, &Backend::refresh);
+}
+
+void Backend::initializeSystem() {
+    struct utsname kernel{};
+    uname(&kernel);
+    QString cpuModel;
+    for (const auto &line : textFile("/proc/cpuinfo").split('\n')) {
+        if (line.startsWith("model name")) { cpuModel = line.section(':', 1).trimmed(); break; }
+    }
+    QString distro = "Aether OS";
+    for (const auto &line : textFile("/etc/os-release").split('\n')) {
+        if (line.startsWith("PRETTY_NAME=")) { distro = line.mid(12).remove('"'); break; }
+    }
+    const bool live = QFileInfo::exists("/run/live/medium") || textFile("/proc/cmdline").contains("boot=live");
+    m_system = {
+        {"name", "Aether OS"}, {"version", "1.0.0-rc.1"}, {"base", distro},
+        {"kernel", QString::fromLocal8Bit(kernel.release)}, {"architecture", QSysInfo::currentCpuArchitecture()},
+        {"device", textFile("/sys/class/dmi/id/product_name")},
+        {"cpu", cpuModel.isEmpty() ? QString("Non rilevata") : cpuModel},
+        {"cores", static_cast<int>(sysconf(_SC_NPROCESSORS_ONLN))},
+        {"live", live}, {"session", qEnvironmentVariable("XDG_SESSION_TYPE", "unknown")},
+        {"homeUrl", QUrl::fromLocalFile(QDir::homePath()).toString()},
+        {"locale", "it_IT"}, {"qtVersion", QString::fromLatin1(qVersion())}
+    };
+    for (auto item = launchers().cbegin(); item != launchers().cend(); ++item) {
+        bool available = executable(item.value().program);
+        if (item.key() == "installer") available = available && live && executable("/usr/bin/calamares");
+        m_actions[item.key()] = available;
+    }
+    m_actions["backup"] = executable("/usr/bin/rsync");
+    m_actions["power"] = executable(powerCommand);
+    m_actions["system"] = executable(systemCommand);
+    m_actions["appearance"] = executable(appearanceCommand);
+}
+
+QVariantMap Backend::colors() const {
+    const bool light = m_theme == "light";
+    const bool oled = m_theme == "oled";
+    return {
+        {"background", light ? "#edf0f7" : oled ? "#000000" : "#10131c"},
+        {"sidebar", light ? "#eef0f7" : oled ? "#08090d" : "#151924"},
+        {"surface", light ? "#f8f9fd" : oled ? "#111319" : "#1c2230"},
+        {"surfaceRaised", light ? "#ffffff" : oled ? "#171b24" : "#252d3e"},
+        {"border", light ? "#d8ddeb" : "#363e51"},
+        {"text", light ? "#161b2c" : "#f0f3ff"},
+        {"secondary", light ? "#5c647a" : "#a4aec5"},
+        {"tertiary", light ? "#727e96" : "#76839e"},
+        {"accent", m_customAccent.isEmpty() ? (light ? "#6257dd" : "#b0a7ff") : m_customAccent},
+        {"accentBg", light ? "#e4e1fc" : "#302c4b"},
+        {"green", light ? "#16825f" : "#6bddb1"},
+        {"greenBg", light ? "#def5eb" : "#183a31"},
+        {"amber", light ? "#997019" : "#f4cb82"},
+        {"red", light ? "#bf3d56" : "#ff91a4"},
+        {"light", light}, {"oled", oled}
+    };
+}
+
+void Backend::setPage(const QString &page) {
+    static const QSet<QString> pages = {"overview", "control", "power", "monitor", "storage", "updates", "apps", "appearance", "security", "about"};
+    if (!pages.contains(page) || m_page == page) return;
+    m_page = page;
+    emit pageChanged();
+    updateTimers();
+    refresh();
+}
+
+void Backend::setWindowActive(bool active) {
+    if (m_windowActive == active) return;
+    m_windowActive = active;
+    updateTimers();
+    if (active) refresh();
+}
+
+void Backend::updateTimers() {
+    const bool previous = sampling();
+    if (m_windowActive && m_page == "monitor") m_monitorTimer.start();
+    else {
+        m_monitorTimer.stop();
+        // Avoid attributing work done while hidden to the first visible two-second sample.
+        m_lastCpu.reset();
+        m_lastProcesses.clear();
+    }
+    if (m_windowActive && (m_page == "overview" || m_page == "power" || m_page == "control")) m_powerTimer.start();
+    else m_powerTimer.stop();
+    if (previous != sampling()) emit samplingChanged();
+}
+
+void Backend::refresh() {
+    if (m_page == "overview" || m_page == "power" || m_page == "control") readPower();
+    if (m_page == "monitor" || m_page == "overview") readMonitor();
+    if (m_page == "control") readControls();
+    if (m_page == "storage") readStorage();
+    if (m_page == "updates") readUpdates();
+    if (m_page == "appearance") readAppearance();
+    if (m_page == "security") readSecurity();
+}
+
+void Backend::runRead(const QString &key, const QString &program, const QStringList &args, Completion done) {
+    if (m_reads.contains(key)) return;
+    m_reads.insert(key);
+    auto process = new QProcess(this);
+    process->setProcessEnvironment(processEnvironment());
+    auto timeout = new QTimer(process);
+    timeout->setSingleShot(true);
+    const auto finish = [this, process, timeout, key, done](int exitCode) {
+        if (process->property("finished-handled").toBool()) return;
+        process->setProperty("finished-handled", true);
+        timeout->stop();
+        const auto output = process->readAllStandardOutput().left(1024 * 1024);
+        QString error = QString::fromLocal8Bit(process->readAllStandardError()).trimmed().left(2000);
+        if (process->property("timed-out").toBool()) error = "Il servizio non ha risposto entro 10 secondi.";
+        if (exitCode != 0 && error.isEmpty()) error = process->errorString();
+        m_reads.remove(key);
+        done(exitCode == 0, output, error);
+        process->deleteLater();
+    };
+    connect(process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+        [finish](int code, QProcess::ExitStatus state) { finish(state == QProcess::NormalExit ? code : -1); });
+    connect(process, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) finish(-1);
+    });
+    connect(timeout, &QTimer::timeout, process, [process] {
+        process->setProperty("timed-out", true);
+        process->kill();
+    });
+    timeout->start(10000);
+    process->start(program, args);
+}
+
+void Backend::readPower() {
+    runRead("power", powerCommand, {"status", "--json"}, [this](bool ok, const QByteArray &data, const QString &error) {
+        const auto result = jsonObject(data);
+        if (ok && result.contains("battery")) {
+            m_power = result;
+            m_power["available"] = true;
+            m_power["error"] = "";
+            m_power["sampledAt"] = QDateTime::currentDateTime().toString("HH:mm:ss");
+        } else {
+            m_power = {{"available", false}, {"battery", QVariantMap{}},
+                {"error", error.isEmpty() ? "Dati energetici non disponibili su questo sistema." : error}};
+        }
+        emit powerChanged();
+    });
+}
+
+void Backend::readMonitor() {
+    const auto cpu = aether::parseCpu(aether::readText("/proc/stat"));
+    const auto ram = aether::parseMemory(aether::readText("/proc/meminfo"));
+    std::optional<double> load;
+    if (cpu && m_lastCpu) load = aether::cpuPercent(*m_lastCpu, *cpu);
+    m_monitor["cpuPercent"] = load ? QVariant(*load) : QVariant();
+    if (ram) {
+        const double usedMiB = static_cast<double>(ram->totalKiB - ram->availableKiB) / 1024.0;
+        m_monitor["usedMiB"] = usedMiB;
+        m_monitor["totalMiB"] = static_cast<double>(ram->totalKiB) / 1024.0;
+        m_monitor["ramPercent"] = 100.0 * (ram->totalKiB - ram->availableKiB) / ram->totalKiB;
+        m_monitor["swapUsedMiB"] = static_cast<double>(ram->swapTotalKiB - ram->swapFreeKiB) / 1024.0;
+        m_monitor["swapTotalMiB"] = static_cast<double>(ram->swapTotalKiB) / 1024.0;
+    }
+    m_monitor["uptimeSeconds"] = textFile("/proc/uptime").section(' ', 0, 0).toDouble();
+    if (m_page == "monitor") {
+        QVariantList rows;
+        std::map<unsigned long, aether::Process> current;
+        const auto delta = cpu && m_lastCpu && cpu->total > m_lastCpu->total ? cpu->total - m_lastCpu->total : 0;
+        for (auto &process : aether::readProcesses()) {
+            QVariant value;
+            const auto prior = m_lastProcesses.find(process.pid);
+            if (delta && prior != m_lastProcesses.end() && prior->second.startTime == process.startTime && process.ticks >= prior->second.ticks) {
+                value = std::clamp(100.0 * static_cast<double>(process.ticks - prior->second.ticks) / delta, 0.0, 100.0);
+            }
+            rows.push_back(QVariantMap{
+                {"pid", static_cast<qulonglong>(process.pid)}, {"name", QString::fromStdString(process.name)},
+                {"cpu", value}, {"memoryMiB", static_cast<double>(process.rssBytes) / 1048576.0}});
+            current.emplace(process.pid, std::move(process));
+        }
+        std::sort(rows.begin(), rows.end(), [](const QVariant &left, const QVariant &right) {
+            const auto a = left.toMap(), b = right.toMap();
+            if (a["cpu"].toDouble() != b["cpu"].toDouble()) return a["cpu"].toDouble() > b["cpu"].toDouble();
+            return a["memoryMiB"].toDouble() > b["memoryMiB"].toDouble();
+        });
+        m_monitor["processCount"] = rows.size();
+        rows = rows.mid(0, 12);
+        m_monitor["processes"] = rows;
+        m_lastProcesses = std::move(current);
+        if (load) m_cpuHistory.push_back(*load);
+        if (ram) m_ramHistory.push_back(m_monitor["ramPercent"]);
+        while (m_cpuHistory.size() > 60) m_cpuHistory.removeFirst();
+        while (m_ramHistory.size() > 60) m_ramHistory.removeFirst();
+        m_monitor["cpuHistory"] = m_cpuHistory;
+        m_monitor["ramHistory"] = m_ramHistory;
+    }
+    m_lastCpu = cpu;
+    emit monitorChanged();
+}
+
+void Backend::readControls() {
+    auto message = QDBusMessage::createMethodCall(networkService, networkPath,
+        "org.freedesktop.DBus.Properties", "GetAll");
+    message << networkInterface;
+    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 3000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        QDBusPendingReply<QVariantMap> reply = *watcher;
+        // The global WirelessEnabled property exists even on Ethernet-only PCs.
+        // Enable the switch only after finding a real Wi-Fi device.
+        m_controls["wifiSupported"] = false;
+        if (!reply.isError()) {
+            const auto values = reply.value();
+            m_controls["wifiEnabled"] = values.value("WirelessEnabled");
+            m_controls["wifiHardwareEnabled"] = values.value("WirelessHardwareEnabled");
+            const int state = values.value("State").toInt();
+            m_controls["networkState"] = state >= 70 ? "Connesso a Internet" : state >= 50 ? "Rete locale" : "Non connesso";
+            auto devicesMessage = QDBusMessage::createMethodCall(networkService, networkPath, networkInterface, "GetDevices");
+            auto devices = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(devicesMessage, 3000), this);
+            connect(devices, &QDBusPendingCallWatcher::finished, this, [this, devices] {
+                QDBusPendingReply<QList<QDBusObjectPath>> devicesReply = *devices;
+                if (!devicesReply.isError()) {
+                    for (const auto &path : devicesReply.value()) {
+                        auto property = QDBusMessage::createMethodCall(networkService, path.path(), "org.freedesktop.DBus.Properties", "Get");
+                        property << QString("org.freedesktop.NetworkManager.Device") << QString("DeviceType");
+                        auto type = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(property, 3000), this);
+                        connect(type, &QDBusPendingCallWatcher::finished, this, [this, type] {
+                            QDBusPendingReply<QDBusVariant> typeReply = *type;
+                            if (!typeReply.isError() && typeReply.value().variant().toUInt() == 2) {
+                                m_controls["wifiSupported"] = true;
+                                emit controlsChanged();
+                            }
+                            type->deleteLater();
+                        });
+                    }
+                }
+                devices->deleteLater();
+            });
+        }
+        emit controlsChanged();
+        watcher->deleteLater();
+    });
+    readVolume();
+    readBrightness();
+}
+
+void Backend::networkPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &) {
+    if (interface != networkInterface) return;
+    if (changed.contains("WirelessEnabled")) m_controls["wifiEnabled"] = changed.value("WirelessEnabled");
+    if (changed.contains("WirelessHardwareEnabled")) m_controls["wifiHardwareEnabled"] = changed.value("WirelessHardwareEnabled");
+    if (changed.contains("State")) {
+        const int state = changed.value("State").toInt();
+        m_controls["networkState"] = state >= 70 ? "Connesso a Internet" : state >= 50 ? "Rete locale" : "Non connesso";
+    }
+    emit controlsChanged();
+}
+
+void Backend::setWifi(bool enabled) {
+    auto message = QDBusMessage::createMethodCall(networkService, networkPath, "org.freedesktop.DBus.Properties", "Set");
+    message << networkInterface << QString("WirelessEnabled") << QVariant::fromValue(QDBusVariant(enabled));
+    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 5000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        QDBusPendingReply<> reply = *watcher;
+        if (reply.isError()) notify("Impossibile cambiare lo stato Wi-Fi: " + reply.error().message(), true);
+        readControls();
+        watcher->deleteLater();
+    });
+}
+
+void Backend::readVolume() {
+    runRead("volume", "/usr/bin/wpctl", {"get-volume", "@DEFAULT_AUDIO_SINK@"},
+        [this](bool ok, const QByteArray &data, const QString &) {
+            const QString output = QString::fromUtf8(data);
+            const auto match = QRegularExpression("Volume:\\s+([0-9.]+)").match(output);
+            m_controls["volumeSupported"] = ok && match.hasMatch();
+            if (ok && match.hasMatch()) {
+                m_controls["volume"] = qRound(match.captured(1).toDouble() * 100.0);
+                m_controls["muted"] = output.contains("MUTED");
+            }
+            emit controlsChanged();
+        });
+}
+
+void Backend::setVolume(int percent) {
+    percent = std::clamp(percent, 0, 100);
+    runRead("set-volume", "/usr/bin/wpctl", {"set-volume", "@DEFAULT_AUDIO_SINK@", QString::number(percent) + "%"},
+        [this](bool ok, const QByteArray &, const QString &error) {
+            if (!ok) notify("Volume non modificato: " + error, true);
+            readVolume();
+        });
+}
+
+void Backend::toggleMute() {
+    runRead("mute", "/usr/bin/wpctl", {"set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"},
+        [this](bool ok, const QByteArray &, const QString &error) {
+            if (!ok) notify("Audio non modificato: " + error, true);
+            readVolume();
+        });
+}
+
+void Backend::readBrightness() {
+    auto message = QDBusMessage::createMethodCall(brightnessService, brightnessPath, brightnessInterface, "brightnessMax");
+    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, 2000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        QDBusPendingReply<int> maximum = *watcher;
+        m_controls["brightnessSupported"] = !maximum.isError() && maximum.value() > 0;
+        if (!maximum.isError() && maximum.value() > 0) {
+            m_controls["brightnessMax"] = maximum.value();
+            auto currentMessage = QDBusMessage::createMethodCall(brightnessService, brightnessPath, brightnessInterface, "brightness");
+            auto current = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(currentMessage, 2000), this);
+            connect(current, &QDBusPendingCallWatcher::finished, this, [this, current] {
+                QDBusPendingReply<int> value = *current;
+                if (!value.isError()) m_controls["brightness"] = qRound(100.0 * value.value() / m_controls.value("brightnessMax").toInt());
+                else m_controls["brightnessSupported"] = false;
+                emit controlsChanged();
+                current->deleteLater();
+            });
+        }
+        emit controlsChanged();
+        watcher->deleteLater();
+    });
+}
+
+void Backend::setBrightness(int percent) {
+    if (!m_controls.value("brightnessSupported").toBool()) return;
+    const int value = qRound(std::clamp(percent, 1, 100) * m_controls.value("brightnessMax").toInt() / 100.0);
+    auto message = QDBusMessage::createMethodCall(brightnessService, brightnessPath, brightnessInterface, "setBrightness");
+    message << value;
+    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, 3000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        QDBusPendingReply<> reply = *watcher;
+        if (reply.isError()) notify("Luminosità non modificata: " + reply.error().message(), true);
+        readBrightness();
+        watcher->deleteLater();
+    });
+}
+
+void Backend::readStorage() {
+    QVariantList volumes;
+    QSet<QString> seen;
+    for (const auto &volume : QStorageInfo::mountedVolumes()) {
+        if (!volume.isValid() || !volume.isReady() || volume.bytesTotal() <= 0) continue;
+        const auto path = volume.rootPath();
+        if (path != "/" && !path.startsWith("/home") && !path.startsWith("/media") && !path.startsWith("/mnt") && !path.startsWith("/run/media")) continue;
+        if (seen.contains(path)) continue;
+        seen.insert(path);
+        volumes.push_back(QVariantMap{{"path", path}, {"name", volume.displayName()},
+            {"filesystem", QString::fromUtf8(volume.fileSystemType())},
+            {"totalGiB", volume.bytesTotal() / 1073741824.0}, {"freeGiB", volume.bytesAvailable() / 1073741824.0},
+            {"usedPercent", 100.0 * (volume.bytesTotal() - volume.bytesAvailable()) / volume.bytesTotal()},
+            {"readOnly", volume.isReadOnly()}});
+    }
+    m_storage["volumes"] = volumes;
+    emit storageChanged();
+    runRead("storage", systemCommand, {"status", "--json"}, [this](bool ok, const QByteArray &data, const QString &error) {
+        m_storage["details"] = ok ? jsonObject(data) : QVariantMap{{"error", error}};
+        m_storage["available"] = ok;
+        emit storageChanged();
+    });
+    runRead("snapshots", systemCommand, {"snapshots", "--json"}, [this](bool ok, const QByteArray &data, const QString &error) {
+        m_storage["snapshots"] = ok ? jsonObject(data) : QVariantMap{{"error", error}};
+        emit storageChanged();
+    });
+}
+
+void Backend::readUpdates() {
+    runRead("updates", systemCommand, {"check-updates", "--json"}, [this](bool ok, const QByteArray &data, const QString &error) {
+        m_updates = ok ? jsonObject(data) : QVariantMap{{"error", error}};
+        m_updates["available"] = ok;
+        emit updatesChanged();
+    });
+}
+
+void Backend::readAppearance() {
+    const QStringList watchPaths = {QDir::homePath() + "/.config", QDir::homePath() + "/.config/aether",
+        QDir::homePath() + "/.config/aether/appearance.json", QDir::homePath() + "/.config/kdeglobals"};
+    for (const auto &path : watchPaths)
+        if (QFileInfo::exists(path) && !m_settingsWatch.files().contains(path) && !m_settingsWatch.directories().contains(path))
+            m_settingsWatch.addPath(path);
+    auto preferences = jsonObject(textFile(QDir::homePath() + "/.config/aether/appearance.json").toUtf8());
+    const auto scheme = preferences.value("scheme").toString();
+    if (scheme == "dark" || scheme == "light" || scheme == "oled") m_theme = scheme;
+    const auto effects = preferences.value("effects").toString();
+    if (effects == "auto" || effects == "full" || effects == "reduced" || effects == "off") m_effects = effects;
+    m_accent = preferences.value("accent", "scheme").toString();
+    m_wallpaper = preferences.value("wallpaper").toString();
+    m_customAccent.clear();
+    if (m_accent == "wallpaper") {
+        QSettings settings(QDir::homePath() + "/.config/kdeglobals", QSettings::IniFormat);
+        auto components = settings.value("General/AccentColor").toStringList();
+        if (components.size() == 1) components = components.first().split(',');
+        if (components.size() >= 3) {
+            QColor accent(components[0].toInt(), components[1].toInt(), components[2].toInt());
+            if (accent.isValid()) {
+                // Keep foreground controls readable on both the light and dark surfaces.
+                auto hsl = accent.toHsl();
+                hsl.setHslF(hsl.hslHueF() < 0 ? 0.68 : hsl.hslHueF(), std::clamp<double>(hsl.hslSaturationF(), 0.35, 0.85), m_theme == "light" ? 0.42 : 0.73);
+                m_customAccent = hsl.name();
+            }
+        }
+    }
+    emit themeChanged();
+}
+
+void Backend::readSecurity() {
+    QSettings lock(QDir::homePath() + "/.config/kscreenlockerrc", QSettings::IniFormat);
+    const auto account = getpwuid(geteuid());
+    m_security = {{"account", account ? QString::fromLocal8Bit(account->pw_name) : QString("Non rilevato")},
+        {"uid", static_cast<qulonglong>(geteuid())},
+        {"live", m_system.value("live")}, {"autoLockConfigured", lock.contains("Daemon/Autolock")},
+        {"autoLock", lock.contains("Daemon/Autolock") ? QVariant(lock.value("Daemon/Autolock").toBool()) : QVariant()},
+        {"lockTimeoutMinutes", lock.contains("Daemon/Timeout") ? QVariant(lock.value("Daemon/Timeout").toInt()) : QVariant()},
+        {"firewallVerified", false}, {"encryptionVerified", false}};
+    emit securityChanged();
+    runRead("security", systemCommand, {"status", "--json"}, [this](bool ok, const QByteArray &data, const QString &) {
+        if (ok) {
+            const auto details = jsonObject(data).value("security").toMap();
+            m_security["secureBoot"] = details.value("secure_boot");
+            m_security["kernelLockdown"] = details.value("kernel_lockdown");
+            emit securityChanged();
+        }
+    });
+}
+
+void Backend::setTheme(const QString &scheme) {
+    if (scheme != "dark" && scheme != "light" && scheme != "oled") return;
+    applyAppearance(scheme);
+}
+
+void Backend::setEffects(const QString &effects) {
+    if (effects != "auto" && effects != "full" && effects != "reduced" && effects != "off") return;
+    applyAppearance("effects-" + effects);
+}
+
+void Backend::setAccent(const QString &accent) {
+    if (accent != "wallpaper" && accent != "scheme") return;
+    applyAppearance("accent-" + accent);
+}
+
+void Backend::setWallpaper(const QUrl &wallpaper) {
+    if (!wallpaper.isLocalFile()) { notify("Scegli un'immagine locale.", true); return; }
+    const QFileInfo file(wallpaper.toLocalFile());
+    static const QSet<QString> suffixes = {"png", "jpg", "jpeg", "webp", "bmp", "svg"};
+    if (!file.isFile() || !file.isReadable() || !suffixes.contains(file.suffix().toLower())) {
+        notify("Immagine non leggibile o formato non supportato.", true); return;
+    }
+    runRead("appearance", appearanceCommand, {"--wallpaper", file.canonicalFilePath()},
+        [this](bool ok, const QByteArray &, const QString &error) {
+            if (ok) { readAppearance(); notify("Sfondo aggiornato."); }
+            else notify("Sfondo non modificato: " + error, true);
+        });
+}
+
+void Backend::applyAppearance(const QString &argument) {
+    runRead("appearance", appearanceCommand, {argument}, [this](bool ok, const QByteArray &, const QString &error) {
+        if (ok) { readAppearance(); notify("Aspetto aggiornato."); }
+        else notify("Aspetto non modificato: " + error, true);
+    });
+}
+
+void Backend::openAction(const QString &action) {
+    if (!launchers().contains(action) || !m_actions.value(action).toBool()) {
+        notify("Questa applicazione non è installata nell'immagine corrente.", true);
+        return;
+    }
+    const auto command = launchers().value(action);
+    if (!QProcess::startDetached(command.program, command.args)) notify("Impossibile avviare l'applicazione.", true);
+}
+
+void Backend::setProfile(const QString &profile) {
+    static const QSet<QString> profiles = {"ultra", "efficiency", "balanced", "performance"};
+    if (!profiles.contains(profile)) return;
+    runOperation("Applicazione del profilo energetico", "/usr/bin/pkexec", {powerCommand, "apply", profile});
+}
+
+void Backend::sessionAction(const QString &action) {
+    QDBusMessage message;
+    QDBusConnection bus = QDBusConnection::systemBus();
+    if (action == "lock") {
+        bus = QDBusConnection::sessionBus();
+        message = QDBusMessage::createMethodCall("org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.ScreenSaver", "Lock");
+    } else if (action == "suspend" || action == "hibernate") {
+        message = QDBusMessage::createMethodCall("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager",
+            action == "suspend" ? "Suspend" : "Hibernate");
+        message << true;
+    } else return;
+    auto watcher = new QDBusPendingCallWatcher(bus.asyncCall(message, 15000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        QDBusPendingReply<> reply = *watcher;
+        if (reply.isError()) notify("Operazione non disponibile: " + reply.error().message(), true);
+        watcher->deleteLater();
+    });
+}
+
+void Backend::systemAction(const QString &action) {
+    static const QMap<QString, QString> titles = {
+        {"refresh", "Aggiornamento dell'indice dei pacchetti"},
+        {"upgrade", "Installazione degli aggiornamenti"},
+        {"snapshot", "Creazione dello snapshot"}
+    };
+    if (!titles.contains(action)) return;
+    runOperation(titles.value(action), "/usr/bin/pkexec", {systemCommand, action});
+}
+
+void Backend::runOperation(const QString &title, const QString &program, const QStringList &args, bool cancellable) {
+    if (busy()) { notify("Attendi il completamento dell'operazione in corso.", true); return; }
+    m_operation = new QProcess(this);
+    auto process = m_operation;
+    process->setProcessEnvironment(processEnvironment());
+    process->setProcessChannelMode(QProcess::MergedChannels);
+    m_operationTitle = title;
+    m_operationLog.clear();
+    m_cancellable = cancellable;
+    emit operationChanged();
+    connect(process, &QProcess::readyReadStandardOutput, this, [this, process] {
+        m_operationLog.append(QString::fromLocal8Bit(process->readAllStandardOutput()).replace('\r', '\n'));
+        if (m_operationLog.size() > 32000) m_operationLog = m_operationLog.right(32000);
+        emit operationChanged();
+    });
+    const auto finish = [this, process](int code, const QString &message) {
+        if (process->property("finished-handled").toBool()) return;
+        process->setProperty("finished-handled", true);
+        m_operationLog.append(QString::fromLocal8Bit(process->readAllStandardOutput()));
+        if (!message.isEmpty()) m_operationLog.append('\n' + message);
+        const bool cancelled = process->property("user-cancelled").toBool();
+        m_operation = nullptr;
+        m_cancellable = false;
+        emit operationChanged();
+        if (cancelled) notify("Copia interrotta. La cartella di destinazione contiene un backup parziale.", true);
+        else if (code == 0) notify("Operazione completata.");
+        else if (code == 126 || code == 127) notify("Operazione annullata o autorizzazione non concessa.", true);
+        else notify("L'operazione non è stata completata. Consulta i dettagli.", true);
+        readPower();
+        if (m_page == "storage") readStorage();
+        if (m_page == "updates") readUpdates();
+        process->deleteLater();
+    };
+    connect(process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
+        [finish](int code, QProcess::ExitStatus status) { finish(status == QProcess::NormalExit ? code : -1, {}); });
+    connect(process, &QProcess::errorOccurred, this, [finish, process](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) finish(-1, process->errorString());
+    });
+    process->start(program, args);
+}
+
+void Backend::startBackup(const QUrl &source, const QUrl &destination) {
+    if (busy()) { notify("È già in corso un'operazione.", true); return; }
+    if (!source.isLocalFile() || !destination.isLocalFile()) { notify("Scegli due cartelle locali; puoi usare un disco esterno montato.", true); return; }
+    const QFileInfo sourceInfo(source.toLocalFile()), destinationInfo(destination.toLocalFile());
+    const auto sourcePath = sourceInfo.canonicalFilePath(), destinationPath = destinationInfo.canonicalFilePath();
+    if (!sourceInfo.isDir() || !destinationInfo.isDir() || sourcePath.isEmpty() || destinationPath.isEmpty()) {
+        notify("Le cartelle selezionate non sono accessibili.", true); return;
+    }
+    if (sourcePath == "/" || destinationPath == sourcePath || destinationPath.startsWith(sourcePath + "/")) {
+        notify("Scegli una destinazione esterna alla cartella di origine. Questa funzione copia i file personali, non l'intero sistema.", true); return;
+    }
+    const auto name = "Aether-Backup-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + "-" + QUuid::createUuid().toString(QUuid::Id128).left(6);
+    QDir directory(destinationPath);
+    if (!directory.mkdir(name)) { notify("Non posso creare la cartella di backup nella destinazione selezionata.", true); return; }
+    const auto target = directory.filePath(name);
+    runOperation("Backup dei file → " + target, "/usr/bin/rsync",
+        {"--archive", "--safe-links", "--no-devices", "--no-specials", "--one-file-system", "--info=progress2", "--", sourcePath + "/", target + "/"}, true);
+}
+
+void Backend::cancelOperation() {
+    if (!cancellable()) return;
+    m_operation->setProperty("user-cancelled", true);
+    m_operation->terminate();
+}
+
+void Backend::exportDiagnostics() {
+    runRead("doctor", powerCommand, {"doctor", "--json"}, [this](bool ok, const QByteArray &data, const QString &error) {
+        auto systemReport = m_system;
+        systemReport.remove("homeUrl");
+        QJsonObject report{
+            {"created_at", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
+            {"application", "Aether Control 1.0.0-rc.1"},
+            {"system", QJsonObject::fromVariantMap(systemReport)},
+            {"power", QJsonObject::fromVariantMap(m_power)},
+            {"monitor", QJsonObject::fromVariantMap(m_monitor)},
+            {"doctor", ok ? QJsonObject::fromVariantMap(jsonObject(data)) : QJsonObject{{"error", error}}}
+        };
+        auto folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+        if (folder.isEmpty()) folder = QDir::homePath();
+        if (!QDir().mkpath(folder)) { notify("Non posso creare la cartella dei documenti.", true); return; }
+        const auto path = folder + "/Aether-report-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".json";
+        QSaveFile file(path);
+        if (!file.open(QIODevice::WriteOnly) || file.write(QJsonDocument(report).toJson()) < 0 || !file.commit()) {
+            notify("Impossibile salvare il rapporto: " + file.errorString(), true); return;
+        }
+        notify("Rapporto salvato: " + path);
+    });
+}
+
+void Backend::notify(const QString &text, bool error) {
+    m_notification = text;
+    m_notificationError = error;
+    emit notificationChanged();
+}
+
+void Backend::clearNotification() {
+    m_notification.clear();
+    emit notificationChanged();
+}

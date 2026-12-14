@@ -1,0 +1,8 @@
+grub-pc
+grub-efi-amd64
+grub-efi
+grub-common
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+

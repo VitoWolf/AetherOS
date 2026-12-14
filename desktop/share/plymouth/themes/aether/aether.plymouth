@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Aether Still
+Description=Static Aether boot surface with native encrypted-disk prompts
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/aether
+ScriptFile=/usr/share/plymouth/themes/aether/aether.script

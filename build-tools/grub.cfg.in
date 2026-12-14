@@ -1,0 +1,35 @@
+set default=0
+set timeout=8
+set gfxmode=auto
+set gfxpayload=keep
+insmod all_video
+insmod gfxterm
+insmod png
+insmod serial
+serial --unit=0 --speed=115200
+terminal_input console serial
+terminal_output gfxterm serial
+set menu_color_normal=light-gray/black
+set menu_color_highlight=white/blue
+
+menuentry "Aether OS @VERSION@ — Prova senza installare" --hotkey=p {
+    linux /live/vmlinuz boot=live components username=aether hostname=aether locales=it_IT.UTF-8 keyboard-layouts=it timezone=Europe/Rome quiet splash console=tty0 console=ttyS0,115200
+    initrd /live/initrd.img
+}
+menuentry "Aether OS — English live session" {
+    linux /live/vmlinuz boot=live components username=aether hostname=aether locales=en_US.UTF-8 keyboard-layouts=us timezone=Europe/Rome quiet splash
+    initrd /live/initrd.img
+}
+menuentry "Aether OS — Compatibilita X11 e video sicuro" {
+    linux /live/vmlinuz boot=live components username=aether hostname=aether locales=it_IT.UTF-8 keyboard-layouts=it timezone=Europe/Rome aether.session=x11 nomodeset
+    initrd /live/initrd.img
+}
+menuentry "Aether OS — Diagnostica avvio" --hotkey=d {
+    linux /live/vmlinuz boot=live components username=aether hostname=aether locales=it_IT.UTF-8 keyboard-layouts=it timezone=Europe/Rome console=tty0 console=ttyS0,115200 aether.smoke=1
+    initrd /live/initrd.img
+}
+if [ "$grub_platform" = "efi" ]; then
+    menuentry "Impostazioni firmware UEFI" {
+        fwsetup
+    }
+fi

@@ -1,0 +1,11 @@
+[Daemon]
+Autolock=true
+LockOnResume=true
+Timeout=10
+
+[Greeter]
+Theme=org.kde.breeze.desktop
+WallpaperPlugin=org.kde.image
+
+[Greeter][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/wallpapers/Aether/contents/images/3840x2160.svg

@@ -1,0 +1,9 @@
+[General]
+FreeFloating=true
+RetainPriorSearch=false
+historyBehavior=Disabled
+
+[Plugins]
+baloosearchEnabled=true
+bookmarksEnabled=false
+webshortcutsEnabled=false

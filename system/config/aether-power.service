@@ -1,0 +1,22 @@
+[Unit]
+Description=Aether event-driven power profile
+Documentation=file:/usr/share/doc/aether-os/power/README.md
+Wants=tlp.service
+# TLP 1.8 starts after multi-user.target. Explicitly share that ordering so
+# the target does not add its implicit inverse dependency and form a cycle.
+After=local-fs.target multi-user.target tlp.service
+ConditionPathExists=/usr/sbin/tlp
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/aether-power reconcile
+RemainAfterExit=yes
+TimeoutStartSec=90
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+LockPersonality=true
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

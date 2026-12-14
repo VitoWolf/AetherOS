@@ -1,0 +1,22 @@
+name: Aether update package CI
+on:
+  push:
+    paths: ['updates/**','.github/workflows/update-ci.yml']
+  pull_request:
+    paths: ['updates/**','.github/workflows/update-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y --no-install-recommends python3 dpkg-dev gnupg gzip
+      - run: python3 updates/test_updates.py
+      - run: bash updates/build-package.sh '1.0.0~rc2' "$GITHUB_WORKSPACE/dist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aether-update-deb
+          path: dist/*.deb

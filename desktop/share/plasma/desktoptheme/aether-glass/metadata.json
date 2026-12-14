@@ -1,0 +1,17 @@
+{
+  "KPackageStructure": "Plasma/Theme",
+  "KPlugin": {
+    "Id": "aether-glass",
+    "Name": "Aether Glass",
+    "Description": "Glass surfaces with native compositor blur and static highlights",
+    "Version": "1.0.0-rc.1",
+    "License": "GPL-3.0-or-later",
+    "Authors": [
+      {
+        "Name": "Aether OS contributors"
+      }
+    ],
+    "Icon": "aether"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

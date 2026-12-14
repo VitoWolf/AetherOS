@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+<!-- Stillwater. Original Aether OS artwork. GPL-3.0-or-later. -->
+<defs>
+ <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+  <stop stop-color="#091222"/><stop offset=".45" stop-color="#11243c"/>
+  <stop offset="1" stop-color="#170f2b"/>
+ </linearGradient>
+ <radialGradient id="glow" cx=".3" cy=".24" r=".77">
+  <stop stop-color="#4d7896" stop-opacity=".65"/><stop offset=".6" stop-color="#234367" stop-opacity=".15"/>
+  <stop offset="1" stop-color="#0c1424" stop-opacity="0"/>
+ </radialGradient>
+ <linearGradient id="ribbon-back" x1=".2" y1="0" x2=".8" y2="1">
+  <stop stop-color="#91aebc"/><stop offset=".25" stop-color="#5e8a9e"/>
+  <stop offset=".58" stop-color="#254b67"/><stop offset="1" stop-color="#141b33"/>
+ </linearGradient>
+ <linearGradient id="ribbon-front" x1=".22" y1=".08" x2=".8" y2=".96">
+  <stop stop-color="#b5c3c6"/><stop offset=".25" stop-color="#8d9fbb"/>
+  <stop offset=".52" stop-color="#706a9e"/><stop offset=".76" stop-color="#393252"/>
+  <stop offset="1" stop-color="#191a30"/>
+ </linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+  <stop stop-color="#dcefff" stop-opacity=".7"/><stop offset=".48" stop-color="#b4cdf3" stop-opacity=".32"/>
+  <stop offset="1" stop-color="#7e75a3" stop-opacity="0"/>
+ </linearGradient>
+ <linearGradient id="silk" x1="0" y1="0" x2="1" y2="1">
+  <stop stop-color="#526b8b" stop-opacity="0"/><stop offset=".48" stop-color="#c6d6e0" stop-opacity=".32"/>
+  <stop offset="1" stop-color="#1c263f" stop-opacity="0"/>
+ </linearGradient>
+ <radialGradient id="shade" cx=".52" cy=".42" r=".77">
+  <stop offset=".35" stop-color="#02040b" stop-opacity="0"/>
+  <stop offset="1" stop-color="#02040b" stop-opacity=".58"/>
+ </radialGradient>
+</defs>
+<rect width="3840" height="2160" fill="url(#sky)"/>
+<rect width="3840" height="2160" fill="url(#glow)"/>
+<path d="M -300,1720 C 480,1940 260,530 1310,355 C 1970,245 1770,1620 2650,1520 C 3310,1440 3260,620 4160,560 L 4160,2300 L -300,2300 Z" fill="#050d1c" opacity=".4"/>
+<path d="M -160,1650 C 510,1930 310,450 1300,300 C 1960,200 1840,1580 2710,1445 C 3310,1350 3260,490 4080,495 L 4080,2160 L -160,2160 Z" fill="url(#ribbon-back)"/>
+<path d="M -160,1650 C 510,1930 310,450 1300,300 C 1960,200 1840,1580 2710,1445 C 3310,1350 3260,490 4080,495" fill="none" stroke="url(#edge)" stroke-width="3"/>
+<path d="M -150,2100 C 630,2265 1200,820 2065,705 C 2780,610 2450,1800 3260,1700 C 3540,1665 3785,1515 4020,1510 L 4020,2260 L -150,2260 Z" fill="#12192b" opacity=".6"/>
+<path d="M -150,2020 C 610,2220 1190,720 2035,640 C 2720,575 2500,1680 3260,1610 C 3540,1585 3785,1395 4020,1440 L 4020,2260 L -150,2260 Z" fill="url(#ribbon-front)"/>
+<path d="M -150,2020 C 610,2220 1190,720 2035,640 C 2720,575 2500,1680 3260,1610 C 3540,1585 3785,1395 4020,1440" fill="none" stroke="url(#edge)" stroke-width="3"/>
+<path d="M 400,2160 C 1175,1640 1470,710 2090,660 C 1880,770 1610,1370 1750,1790 C 1810,1970 1940,2080 2200,2160 Z" fill="url(#silk)"/>
+<rect width="3840" height="2160" fill="url(#shade)"/>
+</svg>

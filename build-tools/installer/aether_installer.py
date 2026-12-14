@@ -1,0 +1,327 @@
+"""Calamares integration for authenticated, offline Aether installation.
+
+SPDX-License-Identifier: GPL-3.0-or-later
+The running installer uses Calamares' actual rootMountPoint, never mount-output
+grep heuristics. All subprocesses have fixed executables and argument vectors.
+"""
+from __future__ import annotations
+
+import contextlib
+import html
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+
+MEDIA = Path("/run/live/medium")
+KEYRING = Path("/usr/share/keyrings/aether-media-keyring.gpg")
+TARGET_MEDIA = "run/aether-install-media"
+TARGET_SOURCE = "etc/apt/aether-offline.list"
+LIVE_PACKAGES = (
+    "live-boot", "live-boot-initramfs-tools", "live-config", "live-config-systemd",
+    "live-tools", "calamares", "calamares-settings-debian",
+)
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
+       "DEBIAN_FRONTEND": "noninteractive", "DEBCONF_NONINTERACTIVE_SEEN": "true"}
+APT_SECURITY = ["-o", "APT::Get::AllowUnauthenticated=false",
+                "-o", "Acquire::AllowInsecureRepositories=false",
+                "-o", "Acquire::AllowDowngradeToInsecureRepositories=false",
+                "-o", "APT::Install-Recommends=false",
+                "-o", "Dpkg::Use-Pty=0"]
+
+
+class InstallerError(Exception):
+    pass
+
+
+def command(args: list[str], timeout: int = 600, input_text: str | None = None,
+            check: bool = True) -> subprocess.CompletedProcess[str]:
+    try:
+        result = subprocess.run(args, input=input_text, text=True, capture_output=True,
+                                env=ENV, timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise InstallerError(f"{Path(args[0]).name} could not complete: {exc}") from exc
+    if check and result.returncode:
+        detail = (result.stdout + "\n" + result.stderr).strip()[-6000:]
+        raise InstallerError(f"{Path(args[0]).name} failed (exit {result.returncode}):\n{detail}")
+    return result
+
+
+def validate_root(value: str) -> Path:
+    if not isinstance(value, str) or not value.startswith("/"):
+        raise InstallerError("Calamares did not provide an absolute installation root")
+    root = Path(value)
+    if root.is_symlink() or root.resolve() == Path("/") or len(root.resolve().parts) < 3:
+        raise InstallerError("Refusing an unsafe installation root")
+    root = root.resolve()
+    if not root.is_mount() or not (root / "etc/debian_version").is_file():
+        raise InstallerError("The installation root is not a mounted Debian target")
+    return root
+
+
+def target(root: Path, relative: str, final_symlink: bool = False) -> Path:
+    rel = Path(relative)
+    if rel.is_absolute() or ".." in rel.parts or not rel.parts:
+        raise InstallerError("Unsafe relative installation path")
+    destination = root / rel
+    resolved_parent = destination.parent.resolve()
+    if resolved_parent != root and root not in resolved_parent.parents:
+        raise InstallerError("An installation path escapes the mounted target")
+    if destination.is_symlink() and not final_symlink:
+        raise InstallerError(f"Refusing a symbolic-link destination: {relative}")
+    return destination
+
+
+def write(root: Path, relative: str, content: str, mode: int = 0o644) -> None:
+    destination = target(root, relative)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(content, encoding="utf-8")
+    destination.chmod(mode)
+
+
+def chroot(root: Path, args: list[str], timeout: int = 600, input_text: str | None = None,
+           check: bool = True) -> subprocess.CompletedProcess[str]:
+    return command(["/usr/sbin/chroot", str(root)] + args, timeout, input_text, check)
+
+
+def firmware_packages(firmware: str, platform_bits: str = "64") -> list[str]:
+    if firmware not in ("efi", "bios"):
+        raise InstallerError("Unknown firmware boot mode")
+    if firmware == "efi":
+        if platform_bits.strip() != "64":
+            raise InstallerError("This image supports x86-64 UEFI. 32-bit UEFI needs a different bootloader image.")
+        return ["grub-efi-amd64"]
+    return ["grub-pc"]
+
+
+def source_line(medium: Path, keyring: Path) -> str:
+    # These are fixed absolute paths in production. URI quoting also permits an
+    # isolated build-time test path without interpolating it into shell code.
+    if not medium.is_absolute() or not keyring.is_absolute() or " " in str(keyring):
+        raise InstallerError("Invalid offline repository path")
+    return f"deb [arch=amd64 signed-by={keyring}] {medium.as_uri()} trixie main\n"
+
+
+def verify_repository(medium: Path, keyring: Path, firmware: str,
+                      platform_bits: str = "64", temporary_parent: Path = Path("/run")) -> None:
+    if not (medium / "dists/trixie/InRelease").is_file():
+        raise InstallerError("The installation medium does not contain its signed offline repository")
+    if not keyring.is_file() or keyring.stat().st_size == 0:
+        raise InstallerError("The pinned installation-media public key is missing")
+    boot_packages = firmware_packages(firmware, platform_bits)
+    # APT validates the pinned InRelease signature and the package index hashes.
+    # A separate state/cache directory leaves the running system's APT state intact.
+    with tempfile.TemporaryDirectory(prefix="aether-installer-verify-", dir=temporary_parent) as name:
+        directory = Path(name)
+        directory.chmod(0o755)
+        for relative in ("lists/partial", "cache/archives/partial", "empty-sources"):
+            (directory / relative).mkdir(parents=True, exist_ok=True)
+        sources = directory / "media.list"
+        sources.write_text(source_line(medium, keyring), encoding="utf-8")
+        args = ["/usr/bin/apt-get"] + APT_SECURITY + [
+            "-o", f"Dir::Etc::sourcelist={sources}",
+            "-o", f"Dir::Etc::sourceparts={directory / 'empty-sources'}",
+            "-o", f"Dir::State::lists={directory / 'lists'}",
+            "-o", f"Dir::Cache={directory / 'cache'}",
+            "-o", f"Dir::Cache::archives={directory / 'cache/archives'}",
+            "-o", "APT::Get::List-Cleanup=0",
+        ]
+        command(args + ["update", "--error-on=any"], timeout=180)
+        simulation = command(args + ["--simulate", "install"] + boot_packages, timeout=120)
+        unexpected = planned_removals(simulation.stdout) - {"grub-pc", "grub-efi-amd64", "grub-efi"}
+        if unexpected:
+            raise InstallerError("Offline bootloader installation would unexpectedly remove: " + ", ".join(sorted(unexpected)))
+
+
+def planned_removals(output: str) -> set[str]:
+    return set(re.findall(r"^(?:Remv|Purg)\s+(\S+)", output, flags=re.MULTILINE))
+
+
+def local_apt(root: Path, arguments: list[str], timeout: int = 600) -> subprocess.CompletedProcess[str]:
+    return chroot(root, ["/usr/bin/apt-get"] + APT_SECURITY + [
+        "-o", "Dir::Etc::sourcelist=/etc/apt/aether-offline.list",
+        "-o", "Dir::Etc::sourceparts=-",
+        "-o", "APT::Get::List-Cleanup=0",
+    ] + arguments, timeout=timeout)
+
+
+def bind_media(root: Path, medium: Path = MEDIA) -> None:
+    destination = target(root, TARGET_MEDIA)
+    destination.mkdir(parents=True, exist_ok=True)
+    if destination.is_mount():
+        raise InstallerError("The target already has an installation-media mount; inspect the previous installation attempt")
+    command(["/usr/bin/mount", "--bind", str(medium), str(destination)])
+    try:
+        command(["/usr/bin/mount", "-o", "remount,bind,ro", str(destination)])
+        key = target(root, "usr/share/keyrings/aether-media-keyring.gpg")
+        if not key.is_file() or key.stat().st_size == 0:
+            raise InstallerError("The extracted image is missing its pinned offline repository key")
+        write(root, TARGET_SOURCE,
+              source_line(Path("/run/aether-install-media"), KEYRING))
+        local_apt(root, ["update", "--error-on=any"], timeout=180)
+    except Exception:
+        with contextlib.suppress(InstallerError):
+            unbind_media(root)
+        raise
+
+
+def unbind_media(root: Path) -> None:
+    destination = target(root, TARGET_MEDIA)
+    if destination.is_mount():
+        command(["/usr/bin/umount", str(destination)])
+    target(root, TARGET_SOURCE).unlink(missing_ok=True)
+    if destination.exists():
+        destination.rmdir()
+
+
+def boot_packages(root: Path, firmware: str, partitions: list[dict], platform_bits: str = "64") -> None:
+    packages = firmware_packages(firmware, platform_bits)
+    # Package postinst scripts must not guess a disk or change NVRAM before the
+    # official Calamares bootloader job uses the user's partition choice.
+    seeds = ("grub-pc grub-pc/install_devices multiselect\n"
+             "grub-pc grub-pc/install_devices_empty boolean true\n"
+             "grub-pc grub-pc/install_devices_failed boolean false\n"
+             "grub-efi-amd64 grub2/update_nvram boolean false\n"
+             "grub-efi-amd64 grub2/force_efi_extra_removable boolean false\n")
+    chroot(root, ["/usr/bin/debconf-set-selections"], input_text=seeds)
+    # This applies to every new initramfs, including those carrying encryption keys.
+    write(root, "etc/initramfs-tools/conf.d/zz-aether-permissions", "UMASK=0077\n")
+    if any(p.get("luksMapperName") for p in partitions):
+        installed = chroot(root, ["/usr/bin/dpkg-query", "-W", "-f=${db:Status-Abbrev} ${binary:Package}\n",
+                                 "cryptsetup", "cryptsetup-initramfs", "keyutils"], check=False)
+        for required in ("cryptsetup", "cryptsetup-initramfs", "keyutils"):
+            if not re.search(r"^ii\s+" + re.escape(required) + r"(?::\S+)?$", installed.stdout, re.MULTILINE):
+                raise InstallerError(f"Encrypted installation requires {required} in the Live image")
+    local_apt(root, ["--assume-yes", "install"] + packages)
+
+
+def remove_live_components(root: Path) -> None:
+    query = chroot(root, ["/usr/bin/dpkg-query", "-W", "-f=${db:Status-Abbrev}\t${binary:Package}\n"] + list(LIVE_PACKAGES), check=False)
+    installed = []
+    for line in query.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 2 and parts[0].strip() in ("ii", "rc") and parts[1] in LIVE_PACKAGES:
+            installed.append(parts[1])
+    if installed:
+        simulation = local_apt(root, ["--simulate", "--purge", "remove"] + installed)
+        unexpected = planned_removals(simulation.stdout) - set(LIVE_PACKAGES)
+        if unexpected:
+            raise InstallerError("Removing Live packages would remove unrelated software: " + ", ".join(sorted(unexpected)))
+        # No autoremove: dependencies required by a custom native app must not be
+        # guessed away by a generic package cleanup during installation.
+        local_apt(root, ["--assume-yes", "--purge", "remove"] + installed)
+    files = (
+        "usr/bin/aether-installer", "usr/share/applications/org.aetheros.Installer.desktop",
+        "usr/share/applications/calamares.desktop", "usr/share/applications/calamares-install-debian.desktop",
+        "etc/xdg/autostart/calamares-desktop-icon.desktop",
+        "usr/lib/systemd/system/aether-live-smoke.service", "usr/libexec/aether/live-smoke",
+        "usr/lib/live/config/0990-aether-session",
+        "etc/systemd/system/graphical.target.wants/aether-live-smoke.service",
+    )
+    for relative in files:
+        target(root, relative, final_symlink=True).unlink(missing_ok=True)
+    for relative in ("etc/calamares", "etc/live", "usr/share/calamares/aether"):
+        path = target(root, relative)
+        if path.is_dir():
+            shutil.rmtree(path)
+    # No live accounts are copied by unpackfs: it extracts the immutable image,
+    # not the running Live overlay. Do not delete the user's chosen account.
+
+
+DEBIAN_SOURCES = """# Aether OS uses Debian's signed package archives.
+Types: deb
+URIs: https://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: https://deb.debian.org/debian-security
+Suites: trixie-security
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+"""
+
+
+def finalize(root: Path, firmware: str, bootloader: dict | None) -> None:
+    # Record the disk Calamares actually used, so future grub-pc upgrades know
+    # the correct target. No disk is inferred from mount text or enumeration.
+    if firmware != "efi" and bootloader and bootloader.get("installPath"):
+        disk = str(bootloader["installPath"])
+        if not re.fullmatch(r"/dev/[A-Za-z0-9_./-]+", disk) or ".." in Path(disk).parts:
+            raise InstallerError("Invalid BIOS bootloader target")
+        try:
+            if not stat.S_ISBLK(os.stat(disk).st_mode):
+                raise InstallerError("The BIOS bootloader target is not a block device")
+        except OSError as exc:
+            raise InstallerError(f"Cannot verify the BIOS bootloader target: {exc}") from exc
+        chroot(root, ["/usr/bin/debconf-set-selections"], input_text=
+               f"grub-pc grub-pc/install_devices multiselect {disk}\n"
+               "grub-pc grub-pc/install_devices_empty boolean false\n")
+    elif firmware == "efi":
+        chroot(root, ["/usr/bin/debconf-set-selections"], input_text=
+               "grub-efi-amd64 grub2/update_nvram boolean true\n")
+    unbind_media(root)
+    source_directory = target(root, "etc/apt/sources.list.d")
+    source_directory.mkdir(parents=True, exist_ok=True)
+    for old in list(source_directory.glob("*.list")) + list(source_directory.glob("*.sources")):
+        if old.is_symlink():
+            raise InstallerError("Unexpected symlink in target repository configuration")
+        old.unlink()
+    write(root, "etc/apt/sources.list", "# Debian sources are configured in sources.list.d/debian.sources.\n")
+    write(root, "etc/apt/sources.list.d/debian.sources", DEBIAN_SOURCES)
+    # These lists refer to a removable medium and must not advertise stale
+    # offline packages after installation. No network refresh is attempted.
+    lists = target(root, "var/lib/apt/lists")
+    if lists.is_dir():
+        for entry in lists.iterdir():
+            if entry.is_file() and entry.name != "lock":
+                entry.unlink()
+    write(root, "usr/share/aether/installation.json", json.dumps({
+        "installer": "Calamares 3.3.14", "offline": True,
+        "media_repository_signature_checked": True,
+        "firmware": firmware, "physical_hardware_certified": False,
+    }, indent=2) + "\n")
+
+
+def run_phase(phase: str):
+    """Calamares module entry point. Returns None or (summary, details)."""
+    import libcalamares
+    root = None
+    try:
+        if os.geteuid() != 0:
+            raise InstallerError("The installation operation requires administrator privileges")
+        firmware = libcalamares.globalstorage.value("firmwareType") or "bios"
+        platform = Path("/sys/firmware/efi/fw_platform_size")
+        bits = platform.read_text().strip() if platform.exists() else "64"
+        if phase == "preflight":
+            if not MEDIA.is_mount() or not (MEDIA / "live/filesystem.squashfs").is_file():
+                raise InstallerError("Aether Live installation media is not mounted at /run/live/medium")
+            verify_repository(MEDIA, KEYRING, firmware, bits)
+            libcalamares.globalstorage.insert("aetherOfflineVerified", True)
+            return None
+        root = validate_root(libcalamares.globalstorage.value("rootMountPoint"))
+        if not libcalamares.globalstorage.value("aetherOfflineVerified"):
+            raise InstallerError("The installation media has not passed the pre-partition verification")
+        if phase == "prepare":
+            bind_media(root)
+        elif phase == "bootpackages":
+            boot_packages(root, firmware, libcalamares.globalstorage.value("partitions") or [], bits)
+        elif phase == "cleanup":
+            remove_live_components(root)
+        elif phase == "finalize":
+            finalize(root, firmware, libcalamares.globalstorage.value("bootLoader"))
+        else:
+            raise InstallerError("Unknown Aether installer phase")
+        return None
+    except Exception as exc:
+        # On an error leave partitions/data intact but release our private bind
+        # mount where possible. Calamares can then report the actual failed job.
+        if root is not None:
+            with contextlib.suppress(Exception):
+                unbind_media(root)
+        return ("Aether installation could not continue", "<pre>" + html.escape(str(exc)) + "</pre>")

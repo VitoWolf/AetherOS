@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=KDE Connect
+Comment=Start device integration manually when it is needed
+Exec=/usr/lib/x86_64-linux-gnu/libexec/kdeconnectd
+Hidden=true

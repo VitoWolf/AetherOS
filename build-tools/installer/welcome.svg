@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="280" viewBox="0 0 800 280">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#192e52"/><stop offset="1" stop-color="#101827"/></linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#50b6e5"/><stop offset=".48" stop-color="#829eff"/><stop offset="1" stop-color="#d7b4ee"/></linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c6e7ff" stop-opacity=".8"/><stop offset="1" stop-color="#7693ff" stop-opacity=".12"/></linearGradient>
+  </defs>
+  <rect x="1" y="1" width="798" height="278" rx="26" fill="url(#base)" stroke="#435a7a"/>
+  <path d="M500 280 C490 220 525 180 590 120 C650 65 715 55 800 85 L800 280Z" fill="url(#ribbon)" opacity=".8"/>
+  <path d="M570 280 C550 200 625 168 660 118 C710 50 750 70 800 92" fill="none" stroke="url(#line)" stroke-width="2"/>
+  <path d="M610 280 C560 220 590 180 650 135 C710 85 745 95 800 110" fill="none" stroke="url(#line)" stroke-width="18" opacity=".25"/>
+  <text x="42" y="79" fill="#b9ccf7" font-family="Inter,Noto Sans,sans-serif" font-size="15" letter-spacing="7">AETHER OS</text>
+  <text x="42" y="136" fill="#f2f6ff" font-family="Inter,Noto Sans,sans-serif" font-size="36" font-weight="600">Il tuo prossimo spazio.</text>
+  <text x="44" y="179" fill="#b6c8e5" font-family="Inter,Noto Sans,sans-serif" font-size="16">Design nativo. Controllo dell'energia. Libertà Linux.</text>
+  <rect x="43" y="206" width="200" height="32" rx="16" fill="#304668" stroke="#536e95"/>
+  <text x="62" y="227" fill="#dde8ff" font-family="Inter,Noto Sans,sans-serif" font-size="12">Basato su Debian 13</text>
+</svg>

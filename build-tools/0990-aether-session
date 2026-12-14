@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Runs after Debian's SDDM live-config component, before the display manager.
+set -eu
+. /usr/lib/live/config.sh
+case " ${LIVE_CONFIG_CMDLINE:-$(cat /proc/cmdline)} " in
+  *' aether.session=x11 '*) aether_live_session=plasmax11.desktop ;;
+  *) aether_live_session=plasma.desktop ;;
+esac
+# A noautologin request must remain effective. Only amend the Live file that
+# Debian already created; never add a user or an autologin configuration here.
+if [ -f /etc/sddm.conf ] && grep -q '^User=' /etc/sddm.conf; then
+  sed -i "s/^Session=.*/Session=$aether_live_session/" /etc/sddm.conf
+fi
+touch /var/lib/live/config/aether-session

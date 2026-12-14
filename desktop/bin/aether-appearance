@@ -1,0 +1,213 @@
+#!/usr/bin/python3
+"""One-shot, unprivileged appearance control for Aether OS.
+
+The systemd user path unit invokes `apply` when a power profile changes. No
+polling thread or persistent process is required. Commands are fixed argument
+vectors: user data is never interpreted by a shell.
+SPDX-License-Identifier: GPL-3.0-or-later
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+SCHEMES = {"dark": "AetherDark", "light": "AetherLight", "oled": "AetherOLED"}
+EFFECTS = ("auto", "full", "reduced", "off")
+PROFILES = ("ultra", "efficiency", "balanced", "performance")
+ACCENTS = ("wallpaper", "scheme")
+COMMANDS = (*SCHEMES, *("effects-" + effect for effect in EFFECTS),
+            "accent-wallpaper", "accent-scheme", "apply", "--status")
+
+
+def preferences_path() -> Path:
+    directory = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
+    if not directory.is_absolute():
+        directory = Path.home() / ".config"
+    return directory / "aether" / "appearance.json"
+
+
+def read_preferences(path: Path | None = None) -> dict[str, str]:
+    result = {"scheme": "dark", "effects": "auto", "accent": "wallpaper", "wallpaper": ""}
+    try:
+        data = json.loads((path or preferences_path()).read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            if data.get("scheme") in SCHEMES:
+                result["scheme"] = data["scheme"]
+            if data.get("effects") in EFFECTS:
+                result["effects"] = data["effects"]
+            if data.get("accent") in ACCENTS:
+                result["accent"] = data["accent"]
+            if isinstance(data.get("wallpaper"), str) and len(data["wallpaper"]) < 4096:
+                result["wallpaper"] = data["wallpaper"]
+    except (OSError, ValueError, TypeError):
+        pass
+    return result
+
+
+def save_preferences(prefs: dict[str, str]) -> None:
+    path = preferences_path()
+    path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(prefix=".appearance-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump(prefs, handle, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def read_profile() -> str:
+    for path in (Path("/run/aether-power/profile"), Path("/var/lib/aether-power/profile")):
+        try:
+            value = path.read_text(encoding="ascii").strip()
+            if value in PROFILES:
+                return value
+        except (OSError, UnicodeError):
+            continue
+    return "efficiency"
+
+
+def effective_settings(prefs: dict[str, str], profile: str) -> dict[str, Any]:
+    """Clamp decorative work to the selected power tier; never touch devices."""
+    choice = prefs.get("effects", "auto")
+    if choice not in EFFECTS:
+        choice = "auto"
+    if profile not in PROFILES:
+        profile = "efficiency"
+    if choice == "off" or profile == "ultra":
+        blur, strength = False, 0
+    elif choice == "reduced":
+        blur, strength = True, 2
+    elif profile == "efficiency":
+        blur, strength = True, 3
+    else:
+        blur, strength = True, 5
+    # RC mitigation: Breeze 6.3.5 reads this global KDE factor for its shadow
+    # animation. A live UEFI test crashed in that animated decoration path.
+    # Keep it zero in every tier; blur remains governed independently above.
+    return {"scheme": prefs.get("scheme", "dark"), "effects": choice,
+            "accent": prefs.get("accent", "wallpaper"), "wallpaper": prefs.get("wallpaper", ""),
+            "profile": profile, "blurEnabled": blur, "blurStrength": strength,
+            "animationDurationFactor": 0.0, "backgroundContrastEnabled": False}
+
+
+def execute(arguments: list[str], *, optional: bool = False) -> subprocess.CompletedProcess[str] | None:
+    try:
+        result = subprocess.run(arguments, text=True, capture_output=True, check=False,
+                                timeout=6, stdin=subprocess.DEVNULL)
+    except (FileNotFoundError, subprocess.TimeoutExpired) as error:
+        if optional:
+            return None
+        raise RuntimeError(f"Comando non disponibile: {arguments[0]} ({error})") from error
+    if result.returncode and not optional:
+        error = (result.stderr or result.stdout).strip()[:500]
+        raise RuntimeError(f"{Path(arguments[0]).name}: {error or 'operazione non riuscita'}")
+    return result
+
+
+def config(file: str, group: str, key: str, value: str, kind: str | None = None) -> None:
+    arguments = ["kwriteconfig6", "--notify", "--file", file, "--group", group, "--key", key]
+    if kind:
+        arguments.extend(("--type", kind))
+    arguments.append(value)
+    execute(arguments)
+
+
+def dbus_tool() -> str | None:
+    for candidate in ("qdbus6", "qdbus-qt6", "/usr/lib/qt6/bin/qdbus"):
+        if candidate.startswith("/"):
+            if Path(candidate).is_file() and os.access(candidate, os.X_OK):
+                return candidate
+        else:
+            found = shutil.which(candidate)
+            if found:
+                return found
+    return None
+
+
+def apply(prefs: dict[str, str], *, change_scheme: bool = False,
+          wallpaper: Path | None = None) -> dict[str, Any]:
+    state = effective_settings(prefs, read_profile())
+    if change_scheme:
+        scheme = SCHEMES[prefs["scheme"]]
+        execute(["plasma-apply-colorscheme", scheme])
+    config("kdeglobals", "General", "AccentColorFromWallpaper",
+           str(prefs.get("accent", "wallpaper") == "wallpaper").lower(), "bool")
+    if wallpaper is not None:
+        execute(["plasma-apply-wallpaperimage", str(wallpaper)])
+    config("kwinrc", "Plugins", "blurEnabled", str(state["blurEnabled"]).lower(), "bool")
+    config("kwinrc", "Plugins", "contrastEnabled", "false", "bool")
+    config("kwinrc", "Effect-blur", "BlurStrength", str(state["blurStrength"]))
+    config("kwinrc", "Effect-blur", "NoiseStrength", "0")
+    config("kdeglobals", "KDE", "AnimationDurationFactor", str(state["animationDurationFactor"]))
+
+    # KWin reloads the effects immediately when available. Config is still valid
+    # at next login when invoked before the session has acquired its D-Bus name.
+    command = dbus_tool()
+    notified = False
+    if command:
+        result = execute([command, "org.kde.KWin", "/KWin", "reconfigure"], optional=True)
+        notified = result is not None and result.returncode == 0
+    # This is a D-Bus signal, not a method on a KGlobalSettings service.
+    # ChangeType::SettingsChanged=3, SettingsCategory::SETTINGS_QT=4.
+    execute(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
+             "org.kde.KGlobalSettings.notifyChange", "int32:3", "int32:4"], optional=True)
+    state["sessionNotified"] = notified
+    return state
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Aspetto di Aether OS, senza un servizio residente")
+    parser.add_argument("action", nargs="?", choices=[c for c in COMMANDS if not c.startswith("--")], default="apply")
+    parser.add_argument("--status", action="store_true", help="Mostra preferenze e limiti energetici in JSON")
+    parser.add_argument("--wallpaper", metavar="PERCORSO", help="Imposta un'immagine locale come sfondo")
+    args = parser.parse_args(argv)
+    prefs = read_preferences()
+    if args.status:
+        print(json.dumps(effective_settings(prefs, read_profile()), ensure_ascii=False))
+        return 0
+    wallpaper = None
+    if args.wallpaper is not None:
+        if args.action != "apply":
+            parser.error("--wallpaper non può essere combinato con un'altra azione")
+        wallpaper = Path(args.wallpaper).expanduser().resolve()
+        try:
+            if not wallpaper.is_file() or wallpaper.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".svg"):
+                raise ValueError("Scegli un'immagine locale PNG, JPEG, WebP, BMP o SVG.")
+            if wallpaper.stat().st_size > 256 * 1024 * 1024:
+                raise ValueError("L'immagine deve essere inferiore a 256 MB.")
+        except (OSError, ValueError) as error:
+            print(str(error), file=sys.stderr)
+            return 2
+        prefs["wallpaper"] = str(wallpaper)
+    if args.action in SCHEMES:
+        prefs["scheme"] = args.action
+    elif args.action.startswith("effects-"):
+        prefs["effects"] = args.action.removeprefix("effects-")
+    elif args.action.startswith("accent-"):
+        prefs["accent"] = args.action.removeprefix("accent-")
+    try:
+        state = apply(prefs, change_scheme=args.action in SCHEMES, wallpaper=wallpaper)
+        if args.action != "apply" or wallpaper is not None:
+            save_preferences(prefs)
+    except (OSError, RuntimeError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    print(json.dumps(state, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
