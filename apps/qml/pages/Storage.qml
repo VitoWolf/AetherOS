@@ -111,6 +111,21 @@ Column {
         }
     }
 
+    GlassCard {
+        width: parent.width; implicitHeight: cacheCleanup.implicitHeight + 44
+        ColumnLayout {
+            id: cacheCleanup
+            x: 22; y: 22; width: parent.width - 44; spacing: 15
+            Text { text: "Spazio per le cose importanti"; color: page.c.text; font.pixelSize: 17; font.weight: Font.DemiBold }
+            Text { text: "Elimina i pacchetti già scaricati dalla cache di APT. Le applicazioni installate e i documenti restano al loro posto; eventuali installazioni future riscaricheranno i pacchetti necessari."; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.3 }
+            RowLayout {
+                AButton { text: "Pulisci cache pacchetti…"; iconName: "edit-delete"; enabled: !!backend.actions.system && !backend.busy && !backend.systemInfo.live; onClicked: cleanConfirm.open() }
+                AButton { text: "Gestisci snapshot"; onClicked: backend.page = "recovery" }
+                Item { Layout.fillWidth: true }
+            }
+        }
+    }
+    ConfirmDialog { id: cleanConfirm; heading: "Liberare la cache dei pacchetti?"; description: "Verranno rimossi solo i file di installazione scaricati da APT. Le applicazioni installate e i tuoi file rimangono disponibili."; confirmText: "Pulisci cache"; onConfirmed: backend.systemAction("clean-cache") }
     FolderDialog { id: sourcePicker; title: "Cartella da salvare"; currentFolder: backend.systemInfo.homeUrl; onAccepted: page.sourceFolder = selectedFolder }
     FolderDialog { id: destinationPicker; title: "Destinazione del backup"; currentFolder: backend.systemInfo.homeUrl; onAccepted: page.destinationFolder = selectedFolder }
 }

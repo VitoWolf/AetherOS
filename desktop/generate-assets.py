@@ -14,7 +14,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 BASE = Path(__file__).resolve().parent / "share"
-VERSION = "1.0.0-rc.1"
+VERSION = "1.0.0-rc.3"
 
 
 def write(path: str, data: str) -> None:
@@ -37,24 +37,27 @@ def metadata(path: str, plugin_id: str, name: str, description: str,
 
 
 PALETTES = {
-    "Dark": {"name": "Aether · Midnight", "window": (22, 27, 38),
-             "base": (16, 20, 29), "alternate": (28, 34, 47),
-             "header": (26, 32, 45), "text": (237, 242, 251),
-             "muted": (168, 180, 203), "button": (39, 48, 65),
-             "accent": (130, 176, 255), "selection": (55, 96, 166),
-             "selected": (255, 255, 255)},
-    "Light": {"name": "Aether · Pearl", "window": (241, 244, 250),
-              "base": (255, 255, 255), "alternate": (233, 239, 248),
-              "header": (244, 247, 252), "text": (29, 39, 58),
-              "muted": (84, 99, 123), "button": (227, 234, 245),
-              "accent": (34, 92, 178), "selection": (49, 100, 184),
+    # Native adaptation of Vito Design System's Aether preset. Selection uses
+    # dark text on the pale Aether blue; light mode uses a deeper link colour
+    # so small text remains readable on white.
+    "Dark": {"name": "Aether · Midnight", "window": (25, 27, 35),
+             "base": (16, 17, 22), "alternate": (30, 32, 42),
+             "header": (25, 27, 35), "text": (245, 246, 250),
+             "muted": (168, 173, 191), "button": (40, 43, 55),
+             "accent": (123, 186, 255), "selection": (123, 186, 255),
+             "selected": (16, 17, 22)},
+    "Light": {"name": "Aether · Pearl", "window": (240, 242, 247),
+              "base": (255, 255, 255), "alternate": (233, 236, 244),
+              "header": (245, 246, 250), "text": (23, 26, 37),
+              "muted": (80, 88, 107), "button": (230, 234, 243),
+              "accent": (38, 99, 174), "selection": (38, 99, 174),
               "selected": (255, 255, 255)},
     "OLED": {"name": "Aether · OLED", "window": (4, 6, 9),
              "base": (0, 0, 0), "alternate": (12, 16, 22),
-             "header": (8, 12, 18), "text": (237, 242, 251),
-             "muted": (166, 181, 202), "button": (22, 29, 39),
-             "accent": (138, 187, 255), "selection": (45, 80, 143),
-             "selected": (255, 255, 255)},
+             "header": (8, 10, 15), "text": (245, 246, 250),
+             "muted": (168, 173, 191), "button": (23, 26, 35),
+             "accent": (123, 186, 255), "selection": (123, 186, 255),
+             "selected": (16, 17, 22)},
 }
 
 
@@ -102,9 +105,9 @@ def make_color_schemes() -> None:
 
 STYLE = """<defs>
  <style id="current-color-scheme" type="text/css">
-  .ColorScheme-Background { color:#161b26; }
-  .ColorScheme-Text { color:#edf2fb; }
-  .ColorScheme-Highlight { color:#82b0ff; }
+  .ColorScheme-Background { color:#191b23; }
+  .ColorScheme-Text { color:#f5f6fa; }
+  .ColorScheme-Highlight { color:#7bbaff; }
  </style>
  <linearGradient id="edge-top" x1="0" y1="0" x2="0" y2="1">
   <stop offset="0" stop-color="#ffffff" stop-opacity=".32"/>
@@ -291,12 +294,12 @@ def icon(name: str, color_a: str, color_b: str, glyph: str) -> None:
 
 
 def make_icons() -> None:
-    icon("aether", "#77aedb", "#595c9a",
+    icon("aether", "#7bbaff", "#4968b2",
          '<path d="M 31,88 63,33 96,88 M 44,71 H 83"/><path d="M 52,88 H 75" stroke-opacity=".5"/>')
-    icon("aether-control", "#8c9fb8", "#3a526e",
+    icon("aether-control", "#90bce9", "#416b9a",
          '<path d="M 34,40 H 94 M 34,64 H 94 M 34,88 H 94" stroke-opacity=".55"/>'
-         '<circle cx="53" cy="40" r="9" fill="#8c9fb8"/><circle cx="78" cy="64" r="9" fill="#617b99"/>'
-         '<circle cx="47" cy="88" r="9" fill="#526b89"/>')
+         '<circle cx="53" cy="40" r="9" fill="#8bb6e3"/><circle cx="78" cy="64" r="9" fill="#6b96c5"/>'
+         '<circle cx="47" cy="88" r="9" fill="#5b86b5"/>')
     icon("aether-power", "#57b99a", "#207064",
          '<rect x="29" y="43" width="65" height="42" rx="11"/><path d="M 102,56 V 72"/>'
          '<path d="M 65,48 52,66 H 67 L 59,81" stroke-width="5"/>')
@@ -316,6 +319,14 @@ def make_icons() -> None:
          '<circle cx="56" cy="54" r="23"/><path d="M 74,73 96,95"/>')
     icon("aether-update", "#80b4d7", "#446c9d",
          '<path d="M 94,51 A 32,32 0 0 0 39,39 L 29,51 M 29,51 V 31 M 29,51 H 49 M 34,77 A 32,32 0 0 0 89,89 L 99,77 M 99,77 V 97 M 99,77 H 79" stroke-width="6"/>')
+    icon("aether-appearance", "#a69bdf", "#6661ab",
+         '<circle cx="64" cy="64" r="32"/><path d="M 64,32 A 32,32 0 0 1 64,96 Z" fill="#ffffff" fill-opacity=".4" stroke-width="4"/>')
+    icon("aether-recovery", "#70b5c7", "#3e6f98",
+         '<path d="M 30,55 A 35,35 0 1 1 31,81 M 30,55 V 32 M 30,55 H 52" stroke-width="6"/>'
+         '<path d="M 65,44 V 65 L 80,76" stroke-width="6"/>')
+    icon("aether-gaming", "#a796ed", "#6265a9",
+         '<path d="M 44,44 H 84 Q 94,44 98,58 L 105,84 Q 109,101 94,92 L 79,81 H 49 L 34,92 Q 19,101 23,84 L 30,58 Q 34,44 44,44 Z" stroke-width="5"/>'
+         '<path d="M 43,55 V 74 M 34,64 H 52" stroke-width="5"/><circle cx="83" cy="58" r="3" fill="white"/><circle cx="92" cy="69" r="3" fill="white"/>')
 
 
 def make_aurorae() -> None:
@@ -368,7 +379,7 @@ PaddingLeft=0
 PaddingRight=0
 """)
         bg = "#" + "".join(f"{v:02x}" for v in palette["header"])
-        style = STYLE.replace("#161b26", bg)
+        style = STYLE.replace("#191b23", bg)
         svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="280" height="100">' + style
                + frame("decoration", opacity=1, radius=12)
                + frame("decoration-inactive", opacity=1, offset=100, radius=12)
@@ -402,11 +413,44 @@ PaddingRight=0
                   + "".join(groups) + "</svg>")
 
 
+def make_icon_theme() -> None:
+    """A small native icon overlay; Breeze supplies the remaining thousands.
+
+    Existing upstream desktop IDs remain intact, so task grouping and file
+    associations are not replaced with duplicate application launchers.
+    """
+    write("icons/Aether/index.theme", """[Icon Theme]
+Name=Aether
+Comment=Aether application icons with the complete Breeze fallback
+Inherits=breeze,hicolor
+Directories=scalable/apps
+
+[scalable/apps]
+Size=48
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Applications
+""")
+    aliases = {
+        "aether-files": ("org.kde.dolphin", "system-file-manager"),
+        "aether-gallery": ("org.kde.gwenview",),
+        "aether-terminal": ("org.kde.konsole", "utilities-terminal"),
+        "aether-store": ("plasmadiscover", "org.kde.discover"),
+        "aether-monitor": ("org.kde.plasma-systemmonitor",),
+    }
+    for source, names in aliases.items():
+        artwork = (BASE / f"icons/hicolor/scalable/apps/{source}.svg").read_text(encoding="utf-8")
+        for name in names:
+            write(f"icons/Aether/scalable/apps/{name}.svg", artwork)
+
+
 def main() -> None:
     make_color_schemes()
     make_glass()
     make_wallpaper()
     make_icons()
+    make_icon_theme()
     make_aurorae()
 
 

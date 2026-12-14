@@ -12,6 +12,9 @@ Column {
     property var cpu: power.cpu || ({})
     property var powerBackend: power.backend || ({})
     property var sleepInfo: power.sleep || ({})
+    property var thermal: power.thermal || ({})
+    property var pressure: power.pressure || ({})
+    property var firstBattery: (power.batteries || [])[0] || ({})
     spacing: 22
     PageHeading { width: parent.width; title: "Ogni watt conta."; subtitle: "Dati reali e profili energetici, senza attività superflue in background."; Layout.fillWidth: true }
 
@@ -124,6 +127,9 @@ Column {
             InfoRow { label: "Driver della CPU"; value: page.cpu.driver || "Non esposto"; Layout.fillWidth: true }
             InfoRow { label: "Preferenza energetica"; value: page.cpu.epp || "Non esposta"; Layout.fillWidth: true }
             InfoRow { label: "Capacità a carica completa"; value: F.number(page.battery.energy_full_wh, 1, "Wh"); Layout.fillWidth: true }
+            InfoRow { label: "Temperatura CPU rilevata"; value: F.number(page.thermal.cpu_max_c, 1, "°C"); Layout.fillWidth: true }
+            InfoRow { label: "Cicli batteria"; value: F.number(page.firstBattery.cycle_count, 0, ""); Layout.fillWidth: true }
+            InfoRow { label: "Attesa risorse memoria (10 s)"; value: F.number(((page.pressure.memory || {}).some || {}).avg10_percent, 1, "%"); Layout.fillWidth: true }
             InfoRow { label: "Capacità di progetto"; value: F.number(page.battery.energy_full_design_wh, 1, "Wh"); Layout.fillWidth: true }
             InfoRow { label: "Sospensione"; value: page.sleepInfo.current_mode || "Non rilevata"; Layout.fillWidth: true }
             Divider { Layout.fillWidth: true }

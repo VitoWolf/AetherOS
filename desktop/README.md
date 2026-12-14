@@ -1,15 +1,17 @@
 # Aether desktop
 
-Version **1.0.0-rc.1**. This directory is a native Plasma 6.3 desktop layer, not a
+Version **1.0.0-rc.3**. This directory is a native Plasma 6.3 desktop layer, not a
 standalone replacement for Plasma or KWin. It contains original Aether artwork,
-configuration, a media widget and an unprivileged appearance controller.
+configuration, a media widget, an on-demand Quick Center and unprivileged
+appearance/migration tools. RC3 adapts the Vito Design System Aether palette to
+native KDE surfaces; it does not embed a web renderer in the desktop.
 
 ## Install into an image
 
 ```sh
 python3 desktop/generate-assets.py
 sh desktop/install-desktop.sh /absolute/path/to/new-rootfs
-python3 desktop/tests/test_desktop.py
+python3 -m unittest discover -s desktop/tests -v
 ```
 
 The installer deliberately refuses `/`. It installs only under the supplied
@@ -27,6 +29,7 @@ The native Control application is a separate component. Its desktop file is
 | Top menu bar and floating centered dock | Aether layout, upstream Plasma panels, icon task manager, global menu and system tray |
 | Glass | Original SVG surfaces and masks, KWin blur; static highlights; opaque fallback |
 | Appearance | AetherDark, AetherLight and AetherOLED palettes; wallpaper accent extraction through Plasma |
+| Application icons | Small Aether icon overlay inheriting the complete Breeze theme; upstream desktop IDs and window grouping remain intact |
 | Desktop wallpaper | Original 4K SVG “Stillwater”; no animation, videos, web content or background network access |
 | Window controls | Native compiled Breeze with controls on the left; optional original Aether Aurorae themes are installed for later graphical qualification |
 | Spotlight | KRunner on Meta+Space and Alt+Space, local application/calculator/file search |
@@ -35,13 +38,56 @@ The native Control application is a separate component. Its desktop file is
 | Lock screen | KDE Breeze's upstream authentication and lock security, Aether wallpaper |
 | Notifications | Native Plasma notification service and privacy-conscious presentation defaults |
 | Boot surface | Optional static Aether Plymouth theme, including password/question prompts; no animation loop |
-| Aether Island | Original QML media widget using Plasma's MPRIS model; artwork and previous/play/pause/next/open-player controls |
+| Aether Island | Original QML media widget using Plasma's MPRIS model; artwork, album, player selector and previous/play/pause/next/open-player controls |
+| Aether Quick Center | Native app/settings shortcuts; the Kicker model and settings launcher are loaded only while its popup is open |
 | File, terminal, gallery, store and full process monitor | Dolphin, Konsole, Gwenview, Discover and KDE System Monitor; the original application ownership is retained |
 
 These are real native components. The project does **not** describe Dolphin,
 KWin, Discover or KDE System Monitor as applications newly written by Aether.
 The glass treatment is translucent surface design with native blur. It is not
 Apple's proprietary Liquid Glass renderer or a full-screen refractive shader.
+
+## Upgrade an existing desktop
+
+Package installation adds the updated assets and applications. At the next
+login, a version-gated user service backs up and selectively upgrades recognized
+Aether panels. It exits after completion and never resets an unknown personal
+layout. New RC3 accounts already have the new layout. To apply the same update
+immediately from the signed-in Plasma session, use the **Aggiorna il desktop
+RC3** action in Aether Control's appearance page, or:
+
+```sh
+aether-desktop-migrate --status
+aether-desktop-migrate --apply
+```
+
+Run the helper as the desktop user, without `sudo`. It first identifies panels
+created by Aether, then makes a private snapshot of the on-disk KDE configuration
+under `$XDG_STATE_HOME/aether/desktop-backups/` (normally
+`~/.local/state/aether/desktop-backups/`). The result JSON includes the exact
+backup path. Its manifest records file presence, SHA-256 hashes and the live
+panel inventory before the change. Backup directories are mode 0700 and copied
+files mode 0600; a failed backup prevents all desktop changes.
+
+The update replaces the exact old Aether Control icon with Quick Center on
+recognized Aether menu bars. It retains panel size/position, tray preferences,
+custom widgets, dock launchers and wallpapers. Personal layouts that cannot be
+identified as Aether are left alone. Current Aether colour schemes are refreshed,
+the initial Breeze icon theme upgrades to Aether, and other colour/icon themes
+are preserved. `appearance.json` is not rewritten. Repeating the operation does
+not create duplicate widgets or reset settings.
+
+There is no reboot or automatic logout. A backup can be restored by copying its
+listed configuration files back **after logging out of Plasma**, then removing
+`$XDG_STATE_HOME/aether/desktop-v3.json` if the migration should be offered again.
+The snapshot contains on-disk files; the manifest's panel inventory also records
+the running shell state. Do not copy panel configuration over a running shell,
+which may overwrite it with its in-memory state.
+
+Quick Center opens the real Control, power, appearance, updates, recovery and
+gaming pages through installed desktop entries. Uninstalled entries are omitted
+by KDE. Network, Bluetooth, display and audio tiles open the corresponding KDE
+settings module; they do not present invented connectivity or battery readings.
 
 ## Power-aware effects without a resident helper
 
@@ -97,6 +143,10 @@ The Island has **no timer**. Track updates arrive from MPRIS D-Bus notifications
 It renders only the current artwork and text and is hidden when no player has
 active or paused media. It does not show a fake audio waveform or poll track
 position merely to animate a progress bar.
+When multiple media applications are available, its native model allows a
+player to be chosen explicitly or switched back to automatic selection.
+Quick Center unloads its content when closed; it adds no resident helper or
+sampling of system metrics.
 
 The clock has seconds disabled. There are no live wallpapers, constant resource
 widgets or animated launch/splash sequences. Hardware watts, GPU clocks and
@@ -114,10 +164,16 @@ on the first VM login, so these settings do not guarantee its process is absent.
 Use the Debian 13 packages providing Plasma workspace/desktop, KWin Wayland,
 Breeze, KDE GTK integration, `libqt6svg6`, Kirigami QML modules, the Plasma add-on
 widgets and runners, Inter fonts, KConfig CLI tools and Qt 6 D-Bus CLI tools.
-The built-in MPRIS QML module belongs to `plasma-workspace`. An X11 session may be
+The built-in MPRIS and Kicker QML modules belong to `plasma-workspace`. Quick
+Center also requires `qml6-module-org-kde-kcmutils` and the KConfig QML module.
+An X11 session may be
 included as a compatibility fallback, with fewer native gesture capabilities.
 
 ## Validation boundaries
+
+RC3's current validation is recorded separately in `VALIDATION-RC3.it.md`.
+The results below are the retained RC1 baseline evidence and must not be used
+as a claim that the RC3 ISO or physical hardware has passed the same tests.
 
 The eleven tests cover appearance clamping and command safety, atomic preference
 storage, metadata/installation references, SVG masks and the complete staging
@@ -175,6 +231,10 @@ does not establish the stability or battery life of the complete distribution.
 - [Aurorae SVG decorations](https://develop.kde.org/docs/plasma/aurorae/)
 - [Upstream Plasma 6.3 MPRIS widget API usage](https://github.com/KDE/plasma-workspace/blob/Plasma/6.3/applets/mediacontroller/package/contents/ui/main.qml)
 - [Breeze 6.3.5 decoration and shadow animation configuration](https://github.com/KDE/breeze/blob/v6.3.5/kdecoration/breezedecoration.cpp)
+- [KDE 6.3 native application launcher model](https://github.com/KDE/plasma-workspace/blob/v6.3.5/applets/kicker/plugin/simplefavoritesmodel.cpp)
+- [KDE 6.3 MPRIS player selection](https://github.com/KDE/plasma-workspace/blob/v6.3.5/libkmpris/mpris2model.h)
+- [KF6 settings launcher API](https://develop.kde.org/docs/features/configuration/porting_kf6/)
+- [Vito Design System native token source](https://github.com/VitoWolf/Vito-Design-System/blob/main/core/engine.js)
 
 All Aether artwork and new code in this directory are GPL-3.0-or-later. The
 upstream packages retain their own licenses. Reference downloads are development

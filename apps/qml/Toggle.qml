@@ -3,23 +3,15 @@ import QtQuick.Controls
 
 Switch {
     id: control
-    implicitWidth: 46
-    implicitHeight: 28
+    implicitWidth: 48
+    implicitHeight: 30
+    padding: 0
     indicator: Rectangle {
-        width: 46
-        height: 28
-        radius: 14
+        width: 48; height: 30; radius: 15
         color: control.checked ? backend.colors.accent : backend.colors.border
         opacity: control.enabled ? 1 : 0.4
         border.width: control.activeFocus ? 2 : 0
         border.color: backend.colors.text
-        Rectangle {
-            x: control.checked ? 21 : 3
-            y: 3
-            width: 22
-            height: 22
-            radius: 11
-            color: "#ffffff"
-        }
+        Rectangle { x: control.checked ? 21 : 3; y: 3; width: 24; height: 24; radius: 12; color: "#ffffff" }
     }
 }

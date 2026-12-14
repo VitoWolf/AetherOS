@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Gaming e compatibilità
+Exec=/usr/bin/aether-control --page gaming
+Icon=aether-gaming
+Terminal=false
+NoDisplay=true
+Categories=Settings;System;Qt;
+StartupNotify=true
+StartupWMClass=aether-control

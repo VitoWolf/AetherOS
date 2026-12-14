@@ -4,13 +4,13 @@ Opacity=1
 Wallpaper=
 
 [Background]
-Color=16,20,29
+Color=16,17,22
 
 [Foreground]
-Color=237,242,251
+Color=245,246,250
 
 [Color0]
-Color=30,37,51
+Color=30,32,42
 
 [Color1]
 Color=239,111,125
@@ -22,7 +22,7 @@ Color=105,198,161
 Color=230,193,118
 
 [Color4]
-Color=130,176,255
+Color=123,186,255
 
 [Color5]
 Color=189,151,226

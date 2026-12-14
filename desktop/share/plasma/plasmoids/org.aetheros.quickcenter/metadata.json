@@ -1,0 +1,17 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.aetheros.quickcenter",
+    "Name": "Aether Quick Center",
+    "Name[it]": "Aether Centro rapido",
+    "Description": "Native shortcuts to Aether controls and KDE settings, loaded on demand",
+    "Description[it]": "Accesso rapido ai controlli Aether e alle impostazioni KDE, caricato solo quando aperto",
+    "Category": "System Information",
+    "Icon": "aether-control",
+    "Authors": [{ "Name": "Aether OS contributors" }],
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0.0-rc.3"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "X-Plasma-FormFactors": ["horizontal", "planar"]
+}

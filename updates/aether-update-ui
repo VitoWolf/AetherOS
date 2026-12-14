@@ -1,101 +1,603 @@
 #!/usr/bin/python3 -I
-import json,sys,subprocess
-from PyQt6.QtWidgets import QApplication,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QPlainTextEdit,QComboBox,QMessageBox,QFrame,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView
-from PyQt6.QtCore import QProcess,Qt,QTimer
-from PyQt6.QtGui import QFont
+"""Aether Software Update: asynchronous, bounded, and idle without polling."""
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+from PyQt6.QtCore import QProcess, QTimer, Qt
+from PyQt6.QtGui import QFont, QIcon, QPalette
+from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout,
+    QLabel, QPushButton, QPlainTextEdit, QComboBox, QMessageBox, QFrame,
+    QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView, QTabWidget,
+    QProgressBar, QScrollArea)
+
+# Installed module has a fixed root-owned path. Development uses this file's directory.
+_model = Path(__file__).resolve().with_name('update_model.py')
+if not _model.is_file():
+    _model = Path('/usr/lib/aether/update_model.py')
+_spec = importlib.util.spec_from_file_location('aether_update_model', _model)
+model = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(model)
+SYSTEM = '/usr/bin/aether-system'
+ADMIN = '/usr/bin/aether-update-admin'
+PKEXEC = '/usr/bin/pkexec'
+CONTROL = '/usr/bin/aether-control'
+
+
+def label(text='', role='', wrap=True):
+    result = QLabel(text)
+    result.setTextFormat(Qt.TextFormat.PlainText)
+    result.setWordWrap(wrap)
+    result.setObjectName(role)
+    return result
+
+
+def table(headers):
+    result = QTableWidget(0, len(headers))
+    result.setHorizontalHeaderLabels(headers)
+    result.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+    result.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    result.setAlternatingRowColors(True)
+    result.verticalHeader().hide()
+    result.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    result.setShowGrid(False)
+    return result
+
+
+def fill_table(widget, rows):
+    widget.setRowCount(len(rows))
+    for i, row in enumerate(rows):
+        for j, value in enumerate(row):
+            widget.setItem(i, j, QTableWidgetItem(model.plain(value, 2048) or '—'))
+    widget.resizeRowsToContents()
+
+
+class JsonRequest(QWidget):
+    """One read-only request; its timeout never terminates an installation."""
+    def __init__(self, parent, executable, args, callback):
+        super().__init__(parent)
+        self.hide()
+        self.callback = callback
+        self.raw = bytearray()
+        self.done = False
+        self.process = QProcess(self)
+        self.process.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
+        self.process.readyReadStandardOutput.connect(self.output)
+        self.process.readyReadStandardError.connect(self.process.readAllStandardError)
+        self.process.finished.connect(self.finished)
+        self.process.errorOccurred.connect(self.error)
+        self.timeout = QTimer(self)
+        self.timeout.setSingleShot(True)
+        self.timeout.timeout.connect(self.expired)
+        self.timeout.start(20000)
+        self.process.start(executable, args)
+
+    def output(self):
+        self.raw.extend(bytes(self.process.readAllStandardOutput()))
+        if len(self.raw) > model.MAX_OUTPUT:
+            self.finish(None, 'Risposta troppo grande.')
+            self.process.kill()
+
+    def expired(self):
+        self.finish(None, 'La lettura dello stato ha superato il tempo disponibile.')
+        self.process.kill()
+
+    def error(self, error):
+        if error == QProcess.ProcessError.FailedToStart:
+            self.finish(None, self.process.errorString())
+
+    def finished(self, code, exit_status):
+        self.output()
+        if self.done:
+            return
+        if code != 0 or exit_status != QProcess.ExitStatus.NormalExit:
+            self.finish(None, 'Stato non disponibile (codice %s).' % code)
+            return
+        try:
+            self.finish(model.json_object(bytes(self.raw)), None)
+        except (ValueError, UnicodeError) as error:
+            self.finish(None, model.plain(error))
+
+    def finish(self, value, error):
+        if self.done:
+            return
+        self.done = True
+        self.timeout.stop()
+        self.callback(value, error)
+        # Do not destroy a QProcess while a timeout-triggered kill is pending.
+        QTimer.singleShot(1000, self.deleteLater)
+
+
 class Center(QWidget):
     def __init__(self):
-        super().__init__();self.setWindowTitle("Aether • Aggiornamento software"); self.resize(840,760); self.setMinimumSize(720,580)
-        self.p=QProcess(self);self.p.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
-        self.p.readyReadStandardOutput.connect(self.output);self.p.readyReadStandardError.connect(self.errors);self.p.finished.connect(self.finished)
-        self.p.errorOccurred.connect(self.error)
-        self.buttons=[];self.last="";self.raw=bytearray();self.auto_check=False;self.loaded_version=None
-        root=QVBoxLayout(self);root.setContentsMargins(26,24,26,24);root.setSpacing(12)
-        h=QLabel("AETHER / SOFTWARE UPDATE");h.setObjectName("eyebrow");root.addWidget(h)
-        h=QLabel("Il tuo sistema. Sempre aggiornato.");h.setObjectName("headline");root.addWidget(h)
-        self.status=QLabel();self.status.setWordWrap(True);root.addWidget(self.status)
-        self.summary=QLabel("Controlla online per cercare nuove versioni.");self.summary.setWordWrap(True);self.summary.setObjectName("summary");root.addWidget(self.summary)
-        panel=QFrame();panel.setObjectName("panel");v=QVBoxLayout(panel)
-        self.label=QLabel("Aggiornamenti di sistema");self.label.setObjectName("section");v.addWidget(self.label)
-        row=QHBoxLayout();self.add(row,"Controlla online","refresh",system=True);self.add(row,"Verifica pacchetti","check-updates",system=True);self.add(row,"Installa aggiornamenti","upgrade",system=True,confirm=True,primary=True);self.add(row,"Snapshot","snapshot",system=True,confirm=True);v.addLayout(row)
-        row=QHBoxLayout();row.addWidget(QLabel("Canale Aether"));self.channels=QComboBox();self.channels.addItems(["stable","preview","developer"]);row.addWidget(self.channels)
-        self.channel_button=QPushButton("Applica canale");self.channel_button.clicked.connect(self.channel);row.addWidget(self.channel_button);v.addLayout(row)
-        self.remote_label=QLabel();self.remote_label.setWordWrap(True);v.addWidget(self.remote_label);root.addWidget(panel)
-        self.table=QTableWidget(0,3);self.table.setHorizontalHeaderLabels(["Pacchetto","Installato","Disponibile"]);self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers);self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows);self.table.verticalHeader().hide();self.table.setMaximumHeight(155);self.table.hide();root.addWidget(self.table)
-        notes=QLabel("Novità RC2.1: controllo online in un solo passaggio, elenco delle versioni e verifica di riapertura dopo un aggiornamento.");notes.setWordWrap(True);notes.setObjectName("foot");root.addWidget(notes)
-        panel2=QFrame();panel2.setObjectName("panel");v2=QVBoxLayout(panel2);h=QLabel("Compatibilità su richiesta");h.setObjectName("section");v2.addWidget(h)
-        row=QHBoxLayout();self.add(row,"Steam","steam",confirm=True);self.add(row,"Mesa 32 bit","mesa",confirm=True);self.add(row,"VMware Tools","vmware",confirm=True);self.add(row,"Flatpak + Flathub","flatpak",confirm=True);v2.addLayout(row);root.addWidget(panel2)
-        self.log=QPlainTextEdit();self.log.setReadOnly(True);self.log.document().setMaximumBlockCount(1200);root.addWidget(self.log,1)
-        footer=QLabel("Nessun servizio residente del centro. APT verifica le firme; gli snapshot non sono un backup completo.");footer.setWordWrap(True);footer.setObjectName("foot");root.addWidget(footer)
-        self.setStyleSheet("""QWidget{background:#121721;color:#e8edf7;font-size:13px} QFrame#panel{background:#1c2534;border:1px solid #35445a;border-radius:16px} QFrame#panel QLabel{background:transparent} QLabel#headline{font-size:27px;font-weight:600} QLabel#eyebrow{color:#8faae9;font-size:11px;font-weight:700} QLabel#section{font-size:17px;font-weight:600} QLabel#foot{color:#9baac0;font-size:11px} QPushButton,QComboBox{padding:9px 12px;border:1px solid #455672;border-radius:9px;background:#27354a} QPushButton:hover{background:#344a67} QPushButton#primary{background:#4b6dc6;color:white} QPushButton:disabled,QComboBox:disabled{color:#778291;background:#202632} QLabel#summary{color:#c3d6fd;font-size:15px;font-weight:600} QTableWidget{background:#0d121a;border:1px solid #35445a;border-radius:8px;gridline-color:#28384b} QHeaderView::section{background:#27354a;color:#c5d4eb;padding:6px;border:0} QPlainTextEdit{border:1px solid #35445a;border-radius:10px;background:#0d121a;color:#c5d4eb;font-family:monospace;font-size:11px}""")
+        super().__init__()
+        self.setWindowTitle('Aether · Aggiornamento software')
+        self.setWindowIcon(QIcon.fromTheme('aether-control'))
+        self.resize(1040, 800)
+        self.setMinimumSize(760, 600)
+        self.busy = False
+        self.operation_done = False
+        self.raw = bytearray()
+        self.overflow = False
+        self.decoder = model.ProgressDecoder()
+        self.action = ''
+        self.is_system = False
+        self.packages = None
+        self.system_state = {}
+        self.remote = None
+        self.remote_loaded = False
+        self.loaded_version = None
+        self.status_epoch = 0
+        self.requests = []
+        self.buttons = []
+        self.process = QProcess(self)
+        self.process.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
+        self.process.readyReadStandardOutput.connect(self.output)
+        self.process.readyReadStandardError.connect(self.errors)
+        self.process.finished.connect(self.finished)
+        self.process.errorOccurred.connect(self.process_error)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(30, 26, 30, 24)
+        root.setSpacing(14)
+        top = QHBoxLayout()
+        heading = QVBoxLayout()
+        heading.addWidget(label('A E T H E R   /   S O F T W A R E', 'eyebrow'))
+        heading.addWidget(label('Il prossimo passo, insieme.', 'headline'))
+        self.version_label = label('Lettura della versione installata…', 'muted')
+        heading.addWidget(self.version_label)
+        top.addLayout(heading, 1)
+        self.control_button = QPushButton('Centro di controllo ↗')
+        self.control_button.clicked.connect(lambda: self.open_control('overview'))
+        top.addWidget(self.control_button, 0, Qt.AlignmentFlag.AlignTop)
+        root.addLayout(top)
+        self.tabs = QTabWidget()
+        root.addWidget(self.tabs, 1)
+        self.build_updates()
+        self.build_history()
+        self.build_components()
+        self.build_compatibility()
+        self.phase_label = label('Pronto per verificare gli aggiornamenti.', 'section')
+        root.addWidget(self.phase_label)
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+        self.progress.setTextVisible(False)
+        self.progress.setFixedHeight(5)
+        root.addWidget(self.progress)
+        self.log_button = QPushButton('Mostra dettagli tecnici')
+        self.log_button.setFlat(True)
+        self.log_button.clicked.connect(self.toggle_log)
+        root.addWidget(self.log_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.document().setMaximumBlockCount(1200)
+        self.log.setMaximumHeight(180)
+        self.log.hide()
+        root.addWidget(self.log)
+        root.addWidget(label('Verifica delle firme APT · Nessun controllo periodico residente · Riavvio su tua richiesta', 'foot'))
+        self.apply_theme()
         self.read_status()
-    def add(self,row,title,action,system=False,confirm=False,primary=False):
-        b=QPushButton(title);self.buttons.append(b)
-        if primary:b.setObjectName("primary")
-        b.clicked.connect(lambda:self.start(action,system,confirm));row.addWidget(b)
+
+    def add_button(self, layout, text, callback, role='normal'):
+        button = QPushButton(text)
+        button.setMinimumHeight(38)
+        if role == 'primary':
+            button.setObjectName('primary')
+        button.clicked.connect(callback)
+        layout.addWidget(button)
+        self.buttons.append(button)
+        return button
+
+    def page(self, title):
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(4, 18, 4, 4)
+        layout.setSpacing(14)
+        area.setWidget(content)
+        self.tabs.addTab(area, title)
+        return layout
+
+    def card(self, layout, title):
+        frame = QFrame()
+        frame.setObjectName('card')
+        box = QVBoxLayout(frame)
+        box.setContentsMargins(20, 17, 20, 17)
+        box.setSpacing(10)
+        if title:
+            box.addWidget(label(title, 'section'))
+        layout.addWidget(frame)
+        return box
+
+    def build_updates(self):
+        body = self.page('Aggiornamenti')
+        hero = self.card(body, 'Un sistema curato. Una sola installazione.')
+        self.summary = label('Controlla online per cercare nuove versioni di Aether e Debian.', 'summary')
+        hero.addWidget(self.summary)
+        self.preflight_label = label('Lettura di alimentazione e spazio disponibile…', 'muted')
+        hero.addWidget(self.preflight_label)
+        actions = QHBoxLayout()
+        self.check_button = self.add_button(actions, 'Controlla online', lambda: self.start('refresh', True))
+        self.install_button = self.add_button(actions, 'Installa aggiornamenti', self.confirm_upgrade, 'primary')
+        hero.addLayout(actions)
+        self.package_table = table(['Pacchetto', 'Installato', 'Disponibile', 'Archivio'])
+        self.package_table.setMinimumHeight(150)
+        self.package_table.hide()
+        hero.addWidget(self.package_table)
+        self.size_note = label('', 'foot')
+        self.size_note.hide()
+        hero.addWidget(self.size_note)
+        restart = self.card(body, 'Dopo l’aggiornamento')
+        self.restart_label = label('Lettura delle indicazioni di riavvio…', 'muted')
+        restart.addWidget(self.restart_label)
+        row = QHBoxLayout()
+        self.reboot_button = self.add_button(row, 'Riavvia ora', self.confirm_reboot)
+        self.reboot_delay = QComboBox()
+        self.reboot_delay.addItem('Tra 15 minuti', 15)
+        self.reboot_delay.addItem('Tra 30 minuti', 30)
+        self.reboot_delay.addItem('Tra 60 minuti', 60)
+        row.addWidget(self.reboot_delay)
+        self.schedule_button = self.add_button(row, 'Programma', self.confirm_schedule)
+        self.cancel_reboot_button = self.add_button(row, 'Annulla riavvio', lambda: self.start('cancel-reboot'))
+        restart.addLayout(row)
+        self.schedule_label = label('', 'foot')
+        restart.addWidget(self.schedule_label)
+        body.addStretch()
+
+    def build_history(self):
+        body = self.page('Cronologia')
+        box = self.card(body, 'Operazioni del sistema')
+        box.addWidget(label('Le ultime operazioni eseguite dal motore Aether, con esito e indicazioni di riavvio.', 'muted'))
+        self.history_table = table(['Data', 'Operazione', 'Esito', 'Pacchetti'])
+        self.history_table.setMinimumHeight(210)
+        box.addWidget(self.history_table)
+        row = QHBoxLayout()
+        self.add_button(row, 'Aggiorna cronologia', self.read_history)
+        self.add_button(row, 'Ripristino e snapshot ↗', lambda: self.open_control('recovery'))
+        box.addLayout(row)
+        self.history_note = label('Nessuna cronologia caricata.', 'foot')
+        box.addWidget(self.history_note)
+        body.addStretch()
+
+    def build_components(self):
+        body = self.page('Sistema e canale')
+        box = self.card(body, 'Componenti installati')
+        self.component_table = table(['Componente', 'Versione', 'Stato'])
+        self.component_table.setMinimumHeight(200)
+        box.addWidget(self.component_table)
+        channel = self.card(body, 'Distribuzione degli aggiornamenti')
+        self.remote_label = label('Lettura del repository…', 'muted')
+        channel.addWidget(self.remote_label)
+        row = QHBoxLayout()
+        self.channels = QComboBox()
+        self.channels.addItems(['stable', 'preview', 'developer'])
+        row.addWidget(self.channels, 1)
+        self.channel_button = self.add_button(row, 'Applica canale', self.change_channel)
+        channel.addLayout(row)
+        channel.addWidget(label('Il cambio di canale non effettua downgrade. Un canale deve essere pubblicato e firmato con la chiave già autorizzata.', 'foot'))
+        body.addStretch()
+
+    def build_compatibility(self):
+        body = self.page('Compatibilità')
+        body.addWidget(label('Aggiungi ciò che serve al tuo PC.', 'section'))
+        body.addWidget(label('I componenti vengono installati da APT solo quando li scegli. Le dimensioni dipendono dalle librerie già presenti.', 'muted'))
+        options = [
+            ('Steam', 'Client Linux e supporto i386. La compatibilità dei giochi dipende dal titolo e dai suoi sistemi anti-cheat.', 'steam'),
+            ('Mesa 32 bit', 'Librerie OpenGL e Vulkan per giochi AMD/Intel. I driver NVIDIA proprietari richiedono la configurazione appropriata.', 'mesa'),
+            ('VMware Tools', 'Integrazione con l’host e desktop dinamico, solo se VMware viene rilevato.', 'vmware'),
+            ('Flatpak + Flathub', 'Applicazioni dal catalogo Flathub, integrate in Discover.', 'flatpak'),
+            ('Video e audio', 'Lettore Haruna e strumenti multimediali FFmpeg dai repository Debian.', 'media'),
+            ('Stampanti e scanner', 'Supporto CUPS, scansione e configurazione delle periferiche. Attiva il servizio di stampa.', 'printing'),
+        ]
+        for title, description, action in options:
+            box = self.card(body, title)
+            box.addWidget(label(description, 'muted'))
+            row = QHBoxLayout()
+            row.addStretch()
+            self.add_button(row, 'Installa ' + title, lambda checked=False, a=action, t=title: self.confirm_component(a, t))
+            box.addLayout(row)
+        body.addStretch()
+
+    def apply_theme(self):
+        dark = self.palette().color(QPalette.ColorRole.Window).lightness() < 128
+        bg, surface, text, muted, line, field = (
+            ('#101116', '#191b23', '#f5f6fa', '#a8adbf', '#353844', '#14161d') if dark else
+            ('#f0f2f7', '#ffffff', '#171a25', '#50586b', '#d0d5df', '#f6f7fb'))
+        self.setStyleSheet('''
+            QWidget{background:%s;color:%s;font-family:Inter;font-size:13px}
+            QFrame#card{background:%s;border:1px solid %s;border-radius:20px}
+            QFrame#card QLabel{background:transparent}
+            QLabel#headline{font-size:29px;font-weight:600;letter-spacing:-0.5px}
+            QLabel#eyebrow{font-size:10px;font-weight:600;color:#6097dc}
+            QLabel#section{font-size:16px;font-weight:600}
+            QLabel#summary{font-size:18px;font-weight:500}
+            QLabel#muted,QLabel#foot{color:%s} QLabel#foot{font-size:11px}
+            QPushButton,QComboBox{background:%s;border:1px solid %s;border-radius:10px;padding:8px 13px}
+            QPushButton:hover,QComboBox:hover{border-color:#7bbaff}
+            QPushButton:focus,QComboBox:focus{border:2px solid #7bbaff}
+            QPushButton#primary{background:#7bbaff;color:#101a28;border-color:#7bbaff;font-weight:600}
+            QPushButton:disabled,QComboBox:disabled{color:%s;background:%s}
+            QTabWidget::pane{border:0} QTabBar::tab{padding:10px 15px;border-bottom:2px solid transparent}
+            QTabBar::tab:selected{border-color:#7bbaff;color:#6097dc}
+            QTableWidget{background:%s;alternate-background-color:%s;border:0;border-radius:10px}
+            QHeaderView::section{background:%s;color:%s;border:0;padding:9px;font-weight:600}
+            QPlainTextEdit{background:%s;border:1px solid %s;border-radius:10px;font-family:monospace;font-size:11px}
+            QProgressBar{border:0;background:%s;border-radius:2px}
+            QProgressBar::chunk{background:#7bbaff;border-radius:2px}
+            QScrollArea{border:0} QToolTip{padding:6px;border:1px solid %s}
+        ''' % (bg, text, surface, line, muted, surface, line, muted, field,
+               surface, field, field, muted, field, line, line, line))
+
+    def open_control(self, page):
+        if page not in ('overview', 'recovery', 'gaming'):
+            return
+        if not QProcess.startDetached(CONTROL, ['--page', page])[0]:
+            QMessageBox.warning(self, 'Centro di controllo', 'Impossibile avviare Aether Control.')
+
+    def ask(self, title, text):
+        return QMessageBox.question(self, title, text,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
+
+    def confirm_upgrade(self):
+        if self.busy or not self.packages:
+            return
+        if self.ask('Installa aggiornamenti', 'Installare %s aggiornamenti? Il sistema ricontrollerà alimentazione, spazio e pacchetti; se supportato, creerà uno snapshot preventivo. Il PC resterà acceso.' % len(self.packages)):
+            self.start('upgrade', True)
+
+    def confirm_reboot(self):
+        if self.ask('Riavvia il computer', 'Salva i documenti aperti. Riavviare adesso il computer?'):
+            self.start('reboot')
+
+    def confirm_schedule(self):
+        minutes = self.reboot_delay.currentData()
+        if self.ask('Programma il riavvio', 'Riavviare il PC tra %s minuti? Salva il lavoro prima dell’orario previsto. Puoi annullare il riavvio da questo centro.' % minutes):
+            self.start('schedule-reboot', extra=[str(minutes)])
+
+    def confirm_component(self, action, title):
+        if self.ask('Installa ' + title, 'Installare questo componente e le dipendenze richieste da Debian?'):
+            self.start(action)
+
+    def change_channel(self):
+        channel = self.channels.currentText()
+        if self.ask('Canale ' + channel, 'Usare il canale %s? Il repository verrà verificato prima di salvare la scelta. Le versioni installate non saranno retrocesse.' % channel):
+            self.start('channel', extra=[channel])
+
+    def request(self, executable, args, callback):
+        self.requests = [r for r in self.requests if not r.done]
+        req = JsonRequest(self, executable, args, callback)
+        self.requests.append(req)
+
     def read_status(self):
-        try:
-            d=json.loads(subprocess.check_output(["/usr/bin/aether-update-admin","status"],text=True,stderr=subprocess.DEVNULL,timeout=4))
-            r=d["remote"];version=d["version"]
-            if self.loaded_version is None:self.loaded_version=version
-            self.status.setText("Update Center • "+self.loaded_version+(" | installato: "+version+" — riapri il centro" if version!=self.loaded_version else ""))
-            self.remote_label.setText("Repository configurato: "+r["url"] if r else "Repository Aether remoto non configurato. Sono disponibili gli aggiornamenti Debian; nessun canale online simulato.")
-            self.channels.setEnabled(bool(r));self.channel_button.setEnabled(bool(r))
-            if r:self.channels.setCurrentText(r["channel"])
-        except Exception as e:
-            self.status.setText("Stato non disponibile: "+str(e));self.channel_button.setEnabled(False);self.channels.setEnabled(False)
-    def channel(self):
-        c=self.channels.currentText()
-        if QMessageBox.question(self,"Canale "+c,"Cambiare canale non effettua downgrade. Continuare?")==QMessageBox.StandardButton.Yes:self.launch(["/usr/bin/aether-update-admin","channel",c])
-    def start(self,a,system,confirm):
-        if confirm and QMessageBox.question(self,"Conferma","L'operazione puo modificare pacchetti di sistema. Continuare?")!=QMessageBox.StandardButton.Yes:return
-        self.launch(["/usr/bin/aether-system" if system else "/usr/bin/aether-update-admin",a])
-    def launch(self,args):
-        if self.p.state()!=QProcess.ProcessState.NotRunning:return
-        self.last=args[-1];self.raw=bytearray();self.log.clear()
-        self.auto_check=self.last=="refresh"
-        self.summary.setText("Operazione in corso…")
-        if self.last in ("refresh","check-updates","upgrade"):self.table.hide()
-        for b in self.buttons:b.setEnabled(False)
-        self.channel_button.setEnabled(False);self.channels.setEnabled(False)
-        self.log.appendPlainText("Operazione in corso: "+self.last+" ...")
-        if args==["/usr/bin/aether-system","check-updates"]:
-            self.p.start(args[0],args[1:])
+        self.status_epoch += 1
+        epoch = self.status_epoch
+        self.request(SYSTEM, ['status'], lambda d, e: self.system_status(d, e) if epoch == self.status_epoch else None)
+        self.request(ADMIN, ['status'], lambda d, e: self.admin_status(d, e) if epoch == self.status_epoch else None)
+
+    def system_status(self, data, error):
+        if error:
+            self.system_state = {}
+            self.version_label.setText('Versione di sistema non disponibile')
+            self.preflight_label.setText('Verifica non disponibile: ' + model.plain(error))
+            self.sync_buttons()
+            return
+        self.system_state = data
+        release = data.get('release', {})
+        os_info = release.get('os', {})
+        self.version_label.setText('Aether OS %s · Software Update %s' % (model.plain(os_info.get('version_id') or '—'), model.VERSION))
+        components = release.get('components', [])
+        fill_table(self.component_table, [[p.get('name'), p.get('version'), p.get('status')] for p in components if isinstance(p, dict)])
+        preflight = data.get('preflight', {})
+        messages = preflight.get('blockers', []) + preflight.get('warnings', [])
+        space = preflight.get('available_gib')
+        prefix = ('Spazio disponibile: %.1f GiB. ' % space) if isinstance(space, (int, float)) else ''
+        state_text = 'Alimentazione e spazio verificati.' if preflight.get('allowed') is True else 'Verifica preliminare non disponibile.'
+        self.preflight_label.setText(prefix + (' · '.join(model.plain(x) for x in messages) if messages else state_text))
+        info = model.restart_info(data.get('restart'))
+        meanings = {'none': 'Nessun riavvio segnalato per le operazioni registrate.',
+            'app': 'Riapri le applicazioni aggiornate per caricare la nuova versione.',
+            'session': 'Esci dalla sessione e accedi di nuovo per applicare le modifiche al desktop.',
+            'reboot': 'È consigliato riavviare il computer per caricare tutti i componenti aggiornati.',
+            'unknown': 'Non è possibile determinare con certezza se serve un riavvio.'}
+        self.restart_label.setText(meanings[info['level']] + ('\n' + '\n'.join(info['reasons']) if info['reasons'] else ''))
+        self.render_history(data.get('history', {}))
+        self.sync_buttons()
+
+    def admin_status(self, data, error):
+        self.remote_loaded = not bool(error)
+        self.remote = data.get('remote') if data else None
+        if error:
+            self.remote_label.setText('Configurazione non disponibile: ' + model.plain(error))
         else:
-            self.p.start("/usr/bin/pkexec",args)
+            installed = data.get('version')
+            if self.loaded_version is None:
+                self.loaded_version = installed
+            if installed != self.loaded_version:
+                self.summary.setText('Software Update è stato aggiornato. Chiudi e riapri questa finestra.')
+            if self.remote:
+                self.remote_label.setText('Repository: %s\nCanale: %s · Chiave: %s' %
+                    (model.plain(self.remote.get('url')), model.plain(self.remote.get('channel')), model.plain(self.remote.get('fingerprint'))))
+                self.channels.setCurrentText(self.remote.get('channel', 'preview'))
+            else:
+                self.remote_label.setText('Repository Aether non configurato. Gli aggiornamenti Debian restano disponibili.')
+            scheduled = data.get('scheduled_reboot')
+            self.schedule_label.setText('Riavvio Aether programmato: ' + model.plain(scheduled.get('scheduled_for')) if scheduled else '')
+            self.cancel_reboot_button.setProperty('scheduled', bool(scheduled))
+        self.sync_buttons()
+
+    def read_history(self):
+        self.request(SYSTEM, ['history'], lambda d, e: self.render_history(d) if not e else self.history_note.setText(model.plain(e)))
+
+    def render_history(self, data):
+        items = data.get('items', []) if isinstance(data, dict) else []
+        rows = []
+        statuses = {'completed':'Completata', 'success':'Completata', 'succeeded':'Completata', 'failed':'Non riuscita', 'interrupted':'Interrotta', 'running':'In corso', 'blocked':'Bloccata'}
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            packages = item.get('packages', [])
+            rows.append([item.get('started_at_utc') or item.get('started_at') or item.get('timestamp'),
+                item.get('operation') or item.get('action'), statuses.get(item.get('status'), item.get('status')),
+                item.get('package_count', len(packages) if isinstance(packages, list) else '—')])
+        fill_table(self.history_table, rows)
+        self.history_note.setText('%s operazioni mostrate. Le operazioni eseguite direttamente fuori da Aether potrebbero non comparire.' % len(rows))
+
+    def sync_buttons(self):
+        for button in self.buttons:
+            button.setEnabled(not self.busy)
+        ready = self.system_state.get('preflight', {}).get('allowed') is True
+        self.install_button.setEnabled(not self.busy and bool(self.packages) and ready)
+        self.channels.setEnabled(not self.busy and bool(self.remote))
+        self.channel_button.setEnabled(not self.busy and bool(self.remote))
+        self.reboot_delay.setEnabled(not self.busy)
+        self.cancel_reboot_button.setEnabled(not self.busy and bool(self.cancel_reboot_button.property('scheduled')))
+
+    def start(self, action, system=False, extra=None, chained=False):
+        if self.busy and not chained:
+            return
+        if self.process.state() != QProcess.ProcessState.NotRunning:
+            return
+        self.busy = True
+        self.operation_done = False
+        self.action, self.is_system = action, system
+        self.raw, self.decoder, self.overflow = bytearray(), model.ProgressDecoder(), False
+        if not chained:
+            self.log.clear()
+        self.phase_label.setText('Operazione in corso…')
+        self.progress.setRange(0, 0)
+        self.progress.setTextVisible(False)
+        if action in ('refresh', 'check-updates', 'upgrade'):
+            self.packages = None
+        self.sync_buttons()
+        args = [SYSTEM if system else ADMIN, action] + (extra or [])
+        self.log.appendPlainText('Avvio: ' + action)
+        if system and action in ('status', 'check-updates', 'history'):
+            self.process.start(args[0], args[1:])
+        else:
+            self.process.start(PKEXEC, args)
+
     def output(self):
-        b=bytes(self.p.readAllStandardOutput());self.raw.extend(b)
-        self.log.appendPlainText(b.decode("utf-8","replace"))
-    def errors(self):
-        b=bytes(self.p.readAllStandardError());self.log.appendPlainText(b.decode("utf-8","replace"))
-    def render_packages(self,d):
-        packages=d.get("packages",[]);self.table.setRowCount(len(packages))
-        for row,p in enumerate(packages):
-            for col,k in enumerate(("name","installed","candidate")):
-                item=QTableWidgetItem(str(p.get(k) or "—"));self.table.setItem(row,col,item)
-        self.table.setVisible(bool(packages))
-        self.summary.setText(f"{len(packages)} aggiornamenti disponibili" if packages else "Nessun aggiornamento disponibile negli indici locali.")
-    def finished(self,code,status):
-        self.output();self.errors();ok=code==0 and status==QProcess.ExitStatus.NormalExit
-        self.log.appendPlainText("\n"+("Operazione completata." if ok else "Operazione non completata. Codice: "+str(code)))
-        if ok and self.last=="refresh" and self.auto_check:
-            self.auto_check=False;QTimer.singleShot(0,lambda:self.launch(["/usr/bin/aether-system","check-updates"]));return
-        if ok and self.last=="check-updates":
-            try:self.render_packages(json.loads(self.raw.decode("utf-8")))
-            except (ValueError,TypeError):self.summary.setText("Risultato non interpretabile: consulta il registro.")
-        elif ok and self.last=="upgrade":
-            self.summary.setText("Aggiornamento completato. Riapri il centro se è stato aggiornato.")
-        else:self.summary.setText("Operazione completata." if ok else "Operazione non riuscita: consulta il registro.")
-        for b in self.buttons:b.setEnabled(True)
+        chunk = bytes(self.process.readAllStandardOutput())
+        if len(self.raw) + len(chunk) <= model.MAX_OUTPUT:
+            self.raw.extend(chunk)
+        else:
+            self.overflow = True
+        # APT output is streamed into the log; JSON results are rendered at completion.
+        if not self.is_system and chunk:
+            self.log.appendPlainText(model.plain(chunk.decode('utf-8', 'replace'), 8192))
+
+    def errors(self, final=False):
+        events, logs = self.decoder.feed(bytes(self.process.readAllStandardError()), final)
+        for line in logs:
+            self.log.appendPlainText(line)
+        for event in events:
+            phase = model.PHASES[event['phase']]
+            self.phase_label.setText(phase + (' · ' + event['package'] if event['package'] else ''))
+            percent = event['percent']
+            if percent is None:
+                self.progress.setRange(0, 0)
+                self.progress.setTextVisible(False)
+            else:
+                self.progress.setRange(0, 100)
+                self.progress.setValue(round(percent))
+                self.progress.setTextVisible(False)
+                self.phase_label.setText(phase + ' · %s%% della fase' % round(percent))
+            if event['message']:
+                self.log.appendPlainText(event['message'])
+
+    def process_error(self, error):
+        if error == QProcess.ProcessError.FailedToStart:
+            self.finish_operation(False, 'Impossibile avviare: ' + self.process.errorString())
+
+    def finished(self, code, exit_status):
+        if self.operation_done:
+            return
+        self.output()
+        self.errors(final=True)
+        ok = code == 0 and exit_status == QProcess.ExitStatus.NormalExit
+        if not ok:
+            if self.raw:
+                self.log.appendPlainText(self.raw[-16384:].decode('utf-8', 'replace'))
+            self.finish_operation(False, 'Operazione non completata (codice %s). Consulta i dettagli.' % code)
+            return
+        result = None
+        if self.is_system:
+            try:
+                if self.overflow:
+                    raise ValueError('Risposta troppo grande.')
+                result = model.json_object(bytes(self.raw))
+                if result.get('ok') is False:
+                    raise ValueError(model.plain(result.get('error') or result.get('message') or 'Operazione non riuscita.'))
+            except (ValueError, UnicodeError) as error:
+                self.finish_operation(False, 'Esito non verificabile: ' + model.plain(error))
+                return
+        if self.action == 'refresh':
+            # Keep busy across the queued transition: closing must not cancel the chain.
+            QTimer.singleShot(0, lambda: self.start('check-updates', True, chained=True))
+            return
+        if self.action == 'check-updates':
+            try:
+                self.packages = model.package_rows(result)
+            except ValueError as error:
+                self.finish_operation(False, str(error))
+                return
+            fill_table(self.package_table, [[p['name'], p['installed'], p['candidate'], model.format_bytes(p['download_bytes'])] for p in self.packages])
+            self.package_table.setVisible(bool(self.packages))
+            self.size_note.setVisible(bool(self.packages))
+            self.size_note.setText('Dimensione degli archivi: %s. I pacchetti già in cache possono ridurre il download.' % model.format_bytes(result.get('download_bytes')))
+            message = ('%s aggiornamenti disponibili.' % len(self.packages)) if self.packages else 'Nessun aggiornamento disponibile negli indici verificati.'
+        elif self.action == 'upgrade':
+            self.package_table.hide()
+            self.size_note.hide()
+            message = 'Aggiornamento completato. Controlla sotto le indicazioni di riavvio.'
+        elif self.action == 'schedule-reboot':
+            message = 'Riavvio programmato. Salva il lavoro prima dell’orario previsto.'
+        elif self.action == 'cancel-reboot':
+            message = 'Riavvio Aether annullato.'
+        else:
+            message = 'Operazione completata.'
+        self.finish_operation(True, message)
+
+    def finish_operation(self, ok, message):
+        if self.operation_done:
+            return
+        self.operation_done = True
+        self.busy = False
+        self.summary.setText(message)
+        self.phase_label.setText('Operazione conclusa' if ok else 'Operazione da verificare')
+        self.progress.setRange(0, 100)
+        self.progress.setValue(100 if ok else 0)
+        self.progress.setTextVisible(False)
+        self.log.appendPlainText(message)
+        if not ok:
+            self.log.show()
+            self.log_button.setText('Nascondi dettagli tecnici')
+        self.sync_buttons()
         self.read_status()
-    def error(self,e):
-        self.summary.setText("Impossibile avviare l’operazione.")
-        self.log.appendPlainText("Errore di avvio: "+self.p.errorString())
-        for b in self.buttons:b.setEnabled(True)
-        self.read_status()
-    def closeEvent(self,event):
-        if self.p.state()!=QProcess.ProcessState.NotRunning:
-            QMessageBox.information(self,"Operazione in corso","Attendi il completamento prima di chiudere il centro.");event.ignore()
-        else:event.accept()
-if __name__=="__main__":
-    app=QApplication(sys.argv);app.setFont(QFont("Inter",10));w=Center();w.show();sys.exit(app.exec())
+
+    def toggle_log(self):
+        self.log.setVisible(not self.log.isVisible())
+        self.log_button.setText('Nascondi dettagli tecnici' if self.log.isVisible() else 'Mostra dettagli tecnici')
+
+    def closeEvent(self, event):
+        if self.busy:
+            QMessageBox.information(self, 'Operazione in corso', 'Attendi il completamento prima di chiudere il centro.')
+            event.ignore()
+        else:
+            for request in self.requests:
+                if not request.done:
+                    request.process.kill()
+            event.accept()
+
+
+if __name__ == '__main__':
+    app = QApplication(sys.argv)
+    app.setApplicationName('Aether Update')
+    app.setOrganizationName('Aether OS')
+    app.setFont(QFont('Inter', 10))
+    window = Center()
+    window.show()
+    sys.exit(app.exec())

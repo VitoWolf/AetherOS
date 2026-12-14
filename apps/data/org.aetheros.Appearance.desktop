@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Aspetto Aether
+Exec=/usr/bin/aether-control --page appearance
+Icon=aether-appearance
+Terminal=false
+NoDisplay=true
+Categories=Settings;System;Qt;
+StartupNotify=true
+StartupWMClass=aether-control

@@ -22,7 +22,7 @@ import tempfile
 import time
 from typing import Any
 
-VERSION = "1.0.0-rc.1"
+VERSION = "1.0.0-rc.3"
 PROFILES = ("ultra", "efficiency", "balanced", "performance")
 DEFAULT_PROFILE = "efficiency"
 SAFE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C"}
@@ -159,6 +159,11 @@ class Telemetry:
             health = (min(100, 100 * energy["full"] / energy["full_design"])
                       if energy["full"] is not None and energy["full_design"] is not None and
                       energy["full_design"] > 0 else None)
+            cycles = number(path / "cycle_count")
+            thresholds = {}
+            for name in ("start", "end"):
+                threshold = number(path / f"charge_control_{name}_threshold")
+                thresholds[name + "_percent"] = int(threshold) if threshold is not None and threshold.is_integer() and 0 <= threshold <= 100 else None
             batteries.append({
                 "id": path.name, "status": status, "percent": rounded(percent, 1),
                 "energy_now_wh": rounded(energy["now"]),
@@ -167,6 +172,9 @@ class Telemetry:
                 "health_percent": rounded(health, 1),
                 "power_w": rounded(raw_power) if status == "Discharging" else None,
                 "charge_power_w": rounded(raw_power) if status == "Charging" else None,
+                "cycle_count": int(cycles) if cycles is not None and cycles.is_integer() and cycles >= 0 else None,
+                "charge_thresholds": dict(thresholds, reported=any(v is not None for v in thresholds.values()),
+                                          writable_via_aether=False),
                 "telemetry_basis": "energy" if number(path / "energy_full") is not None else "charge_voltage",
             })
         return batteries
@@ -248,6 +256,52 @@ class Telemetry:
             "swap_used_mib": rounded((values.get("SwapTotal", 0) - values.get("SwapFree", 0)) / 1024, 1),
         }
 
+    def pressure(self) -> dict[str, Any]:
+        """Kernel PSI reports workload stalls, not an invented health percentage."""
+        result: dict[str, Any] = {"available": False, "source": "Linux pressure stall information"}
+        for resource in ("cpu", "memory", "io"):
+            values = {"some": None, "full": None}
+            for line in (read_text(self.proc / "pressure" / resource, "") or "").splitlines():
+                parts = line.split()
+                if not parts or parts[0] not in values:
+                    continue
+                fields = dict(part.split("=", 1) for part in parts[1:] if "=" in part)
+                try:
+                    averages = {key + "_percent": float(fields[key]) for key in ("avg10", "avg60", "avg300")}
+                    total = int(fields["total"])
+                    if total < 0 or any(not math.isfinite(value) or not 0 <= value <= 100 for value in averages.values()):
+                        continue
+                    values[parts[0]] = dict(averages, total_us=total)
+                    result["available"] = True
+                except (KeyError, ValueError):
+                    pass
+            result[resource] = values
+        return result
+
+    def thermal(self) -> dict[str, Any]:
+        """Read passive CPU/ACPI sensors only; do not wake a discrete GPU or disk."""
+        sensors = []
+        accepted = {"x86_pkg_temp", "acpitz", "cpu-thermal", "cpu_thermal", "soc_thermal", "coretemp", "k10temp", "zenpower"}
+        def append(path: Path, label: str, origin: str) -> None:
+            raw = number(path)
+            if raw is not None and -20_000 <= raw <= 150_000:
+                sensors.append({"id": str(path.relative_to(self.sys)), "label": label[:80],
+                                "celsius": rounded(raw / 1000, 1), "source": origin})
+        for zone in sorted((self.sys / "class/thermal").glob("thermal_zone*")):
+            kind = read_text(zone / "type", "") or ""
+            if kind in accepted:
+                append(zone / "temp", kind, "thermal")
+        for device in sorted((self.sys / "class/hwmon").glob("hwmon*")):
+            kind = read_text(device / "name", "") or ""
+            if kind not in accepted:
+                continue
+            for path in sorted(device.glob("temp*_input")):
+                if re.fullmatch(r"temp[0-9]+_input", path.name):
+                    label = read_text(path.with_name(path.name.replace("_input", "_label")), kind) or kind
+                    append(path, label, "hwmon")
+        return {"available": bool(sensors), "cpu_max_c": max((item["celsius"] for item in sensors), default=None),
+                "sensors": sensors, "source": "Passive kernel CPU/ACPI sensors", "fan_control": False}
+
     def cpu_ticks(self) -> tuple[int, int] | None:
         for line in (read_text(self.proc / "stat", "") or "").splitlines():
             if line.startswith("cpu "):
@@ -325,7 +379,7 @@ class Telemetry:
         rapl = self.rapl()
         sleep = self.sleep()
         backend: dict[str, Any] = {"name": "tlp", "available": bool(installed_command("/usr/sbin/tlp", "/usr/bin/tlp")),
-                                   "version": None, "conflicts": []}
+                                   "version": None, "conflicts": [], "conflict_check_available": None}
         if external:
             if Path("/usr/bin/dpkg-query").exists():
                 try:
@@ -334,12 +388,21 @@ class Telemetry:
                 except PowerError:
                     pass
             if Path("/run/systemd/system").exists():
-                for service in ("power-profiles-daemon.service", "auto-cpufreq.service", "tuned.service"):
-                    try:
-                        if run(["/usr/bin/systemctl", "is-active", "--quiet", service], timeout=2).returncode == 0:
-                            backend["conflicts"].append(service)
-                    except PowerError:
-                        pass
+                try:
+                    services = ("power-profiles-daemon.service", "auto-cpufreq.service", "tuned.service")
+                    response = run(["/usr/bin/systemctl", "show", "--no-pager", "--property=Id,ActiveState"] + list(services), timeout=3)
+                    observed = set()
+                    for block in response.stdout.strip().split("\n\n"):
+                        fields = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
+                        if fields.get("Id") in services and fields.get("ActiveState") in ("active", "activating", "reloading", "inactive", "failed", "deactivating", "maintenance"):
+                            observed.add(fields["Id"])
+                        if fields.get("Id") in services and fields.get("ActiveState") in ("active", "activating", "reloading", "deactivating"):
+                            backend["conflicts"].append(fields["Id"])
+                    # Missing optional units can make systemctl return nonzero;
+                    # complete per-unit states are the evidence that matters.
+                    backend["conflict_check_available"] = observed == set(services)
+                except PowerError:
+                    backend["conflict_check_available"] = False
                 try:
                     response = run(["/usr/bin/busctl", "--system", "call", "org.freedesktop.login1",
                                     "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "CanHibernate"], timeout=3)
@@ -354,6 +417,7 @@ class Telemetry:
             "profile": self.profile(), "power_source": source,
             "battery": self.aggregate(batteries, source), "batteries": batteries,
             "memory": self.memory(), "cpu": cpu, "sleep": sleep,
+            "pressure": self.pressure(), "thermal": self.thermal(),
             "graphics": self.graphics(), "rapl_domains": rapl, "backend": backend,
             "capabilities": {"epp": any(p["available_epp"] for p in cpu["policies"]),
                              "platform_profile": bool(cpu["platform_profiles"]),
@@ -425,6 +489,8 @@ def apply_profile(profile: str, telemetry: Telemetry | None = None) -> dict[str,
     if not command:
         raise PowerError("TLP is not installed")
     status = telemetry.status()
+    if status["backend"].get("conflict_check_available") is False:
+        raise PowerError("Cannot verify the active power managers. Check systemd before applying a competing policy.")
     if status["backend"]["conflicts"]:
         raise PowerError("Another power manager is active: " + ", ".join(status["backend"]["conflicts"]))
     checked_directory(Path("/run/aether-power"))
@@ -472,7 +538,7 @@ def cpu_percent(before: tuple[int, int] | None, after: tuple[int, int] | None) -
     if before is None or after is None:
         return None
     total, idle = after[0] - before[0], after[1] - before[1]
-    return rounded(max(0, min(100, 100 * (total - idle) / total)), 2) if total > 0 and idle >= 0 else None
+    return rounded(100 * (total - idle) / total, 2) if total > 0 and 0 <= idle <= total else None
 
 
 def rapl_power(before: list[dict[str, Any]], after: list[dict[str, Any]], seconds: float) -> float | None:
@@ -502,7 +568,7 @@ def benchmark(telemetry: Telemetry, duration: float, interval: float) -> dict[st
     start = time.monotonic()
     status = telemetry.status()
     previous_cpu = telemetry.cpu_ticks()
-    previous_rapl = telemetry.rapl()
+    previous_rapl = status["rapl_domains"]
     previous_time = start
     samples = []
     while True:
@@ -513,27 +579,32 @@ def benchmark(telemetry: Telemetry, duration: float, interval: float) -> dict[st
         now = time.monotonic()
         current = telemetry.status(external=False)
         ticks = telemetry.cpu_ticks()
-        rapl = telemetry.rapl()
+        rapl = current["rapl_domains"]
         samples.append({"elapsed_s": rounded(now - start), "interval_s": rounded(now - previous_time),
                         "profile": current["profile"], "power_source": current["power_source"],
                         "battery_power_w": current["battery"]["power_w"],
                         "battery_energy_wh": current["battery"]["energy_now_wh"],
                         "cpu_percent": cpu_percent(previous_cpu, ticks),
                         "cpu_package_power_w": rapl_power(previous_rapl, rapl, now - previous_time),
-                        "memory_used_mib": current["memory"]["used_mib"]})
+                        "memory_used_mib": current["memory"]["used_mib"],
+                        "cpu_temperature_c": current["thermal"]["cpu_max_c"],
+                        "cpu_pressure_avg10_percent": (current["pressure"]["cpu"]["some"] or {}).get("avg10_percent"),
+                        "memory_pressure_avg10_percent": (current["pressure"]["memory"]["some"] or {}).get("avg10_percent")})
         previous_cpu, previous_rapl, previous_time = ticks, rapl, now
     valid_power = [s for s in samples if s["power_source"] == "battery" and s["battery_power_w"] is not None]
     weighted_duration = sum(s["interval_s"] for s in valid_power)
     mean_w = (sum(s["battery_power_w"] * s["interval_s"] for s in valid_power) / weighted_duration
               if weighted_duration > 0 else None)
-    cpus = [s["cpu_percent"] for s in samples if s["cpu_percent"] is not None]
+    cpus = [s for s in samples if s["cpu_percent"] is not None]
+    cpu_duration = sum(sample["interval_s"] for sample in cpus)
     report = {
         "schema_version": 1, "aether_version": VERSION, "kind": "on-demand-power-benchmark",
         "started_at_utc": status["timestamp_utc"], "duration_s": rounded(time.monotonic() - start),
         "profile_at_start": status["profile"], "sample_count": len(samples),
         "battery_measurement_seconds": rounded(weighted_duration),
         "mean_battery_discharge_w": rounded(mean_w),
-        "mean_cpu_percent": rounded(sum(cpus) / len(cpus), 2) if cpus else None,
+        "mean_cpu_percent": rounded(sum(sample["cpu_percent"] * sample["interval_s"] for sample in cpus) / cpu_duration, 2) if cpu_duration > 0 else None,
+        "cpu_measurement_seconds": rounded(cpu_duration),
         "initial_battery": status["battery"], "samples": samples,
         "notes": ["Battery telemetry measures whole-machine discharge; RAPL measures CPU packages only.",
                   "No hostname, username, battery serial, IP address or network names are collected.",

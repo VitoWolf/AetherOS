@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Backend.h"
+#include "Symbols.h"
 #include <QCommandLineParser>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -7,6 +8,8 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QImage>
+#include <QPainterPath>
+#include <QRegion>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickImageProvider>
@@ -54,7 +57,7 @@ int main(int argc, char **argv) {
     QQuickWindow::setDefaultAlphaBuffer(true);
     QGuiApplication app(argc, argv);
     QCoreApplication::setApplicationName("aether-control");
-    QCoreApplication::setApplicationVersion("1.0.0-rc.1");
+    QCoreApplication::setApplicationVersion(AETHER_CONTROL_VERSION);
     QCoreApplication::setOrganizationName("AetherOS");
     QGuiApplication::setDesktopFileName("org.aetheros.Control");
     QGuiApplication::setApplicationDisplayName("Aether Control");
@@ -71,6 +74,7 @@ int main(int argc, char **argv) {
     arguments.addHelpOption();
     arguments.addVersionOption();
     arguments.addOption({"page", "Apri una sezione", "page", "overview"});
+    arguments.addOption({"window-size", "Dimensioni iniziali (es. 1200x800)", "dimensions"});
     arguments.addOption({"smoke-test", "Carica tutte le sezioni, poi esci"});
     arguments.addOption({"screenshot", "Salva una schermata del rendering corrente, poi esci", "path"});
     arguments.process(app);
@@ -89,6 +93,7 @@ int main(int argc, char **argv) {
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.addImageProvider("icons", new IconProvider);
+    engine.addImageProvider("symbols", new SymbolProvider);
     bool qmlWarning = false;
     QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app, [&qmlWarning](const QList<QQmlError> &) {
         qmlWarning = true;
@@ -97,6 +102,14 @@ int main(int argc, char **argv) {
     if (engine.rootObjects().isEmpty()) return 1;
     auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (!window) return 1;
+    if (arguments.isSet("window-size")) {
+        const auto dimensions = arguments.value("window-size").split('x');
+        if (dimensions.size() != 2) return 4;
+        bool widthOk = false, heightOk = false;
+        const auto width = dimensions[0].toInt(&widthOk), height = dimensions[1].toInt(&heightOk);
+        if (!widthOk || !heightOk || width < window->minimumWidth() || height < window->minimumHeight() || width > 7680 || height > 4320) return 4;
+        window->resize(width, height);
+    }
 
     Instance instance;
     instance.backend = &backend;
@@ -105,12 +118,17 @@ int main(int argc, char **argv) {
 
 #ifdef AETHER_HAVE_WINDOWEFFECTS
     auto updateBlur = [&backend, window] {
-        const bool enabled = backend.theme() != "oled" && backend.effects() != "off" && backend.effects() != "reduced" &&
-            backend.power().value("profile").toString() != "ultra" && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
-        KWindowEffects::enableBlurBehind(window, enabled);
+        backend.setCompositorBlurAvailable(KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind));
+        QPainterPath outline;
+        const auto radius = window->visibility() == QWindow::Maximized ? 0 : 26;
+        outline.addRoundedRect(QRectF(0, 0, window->width(), window->height()), radius, radius);
+        KWindowEffects::enableBlurBehind(window, backend.glassEnabled(), QRegion(outline.toFillPolygon().toPolygon()));
     };
     QObject::connect(&backend, &Backend::themeChanged, window, updateBlur);
     QObject::connect(&backend, &Backend::powerChanged, window, updateBlur);
+    QObject::connect(window, &QWindow::widthChanged, window, updateBlur);
+    QObject::connect(window, &QWindow::heightChanged, window, updateBlur);
+    QObject::connect(window, &QWindow::visibilityChanged, window, updateBlur);
     QTimer::singleShot(200, window, updateBlur);
 #endif
 
@@ -122,10 +140,10 @@ int main(int argc, char **argv) {
         const bool contrastOk = !darkIcon.isNull() && !lightIcon.isNull() && darkIcon != lightIcon;
         qInfo("Smoke: theme icon contrast %s", contrastOk ? "PASS" : "FAIL");
         if (!contrastOk) qmlWarning = true;
-        const QStringList pages = {"overview", "control", "power", "monitor", "storage", "updates", "apps", "appearance", "security", "about"};
+        const QStringList pages = {"overview", "control", "power", "monitor", "storage", "updates", "apps", "appearance", "security", "about", "recovery", "gaming"};
         for (int i = 0; i < pages.size(); ++i)
             QTimer::singleShot(400 * i, &backend, [&backend, pages, i] { qInfo("Smoke: %s", qPrintable(pages.at(i))); backend.setPage(pages.at(i)); });
-        QTimer::singleShot(5000, &app, [&app, &qmlWarning] { app.exit(qmlWarning ? 2 : 0); });
+        QTimer::singleShot(6000, &app, [&app, &qmlWarning] { app.exit(qmlWarning ? 2 : 0); });
     }
     if (arguments.isSet("screenshot")) {
         const auto path = arguments.value("screenshot");

@@ -23,6 +23,9 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     menuBar.lengthMode = "fill";
     menuBar.hiding = "none";
     menuBar.opacity = "adaptive";
+    menuBar.currentConfigGroup = ["Aether"];
+    menuBar.writeConfig("role", "menu");
+    menuBar.writeConfig("layoutVersion", 3);
 
     var menu = menuBar.addWidget("org.kde.plasma.kickoff");
     menu.currentConfigGroup = ["General"];
@@ -70,9 +73,7 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
                                                   "org.kde.plasma.volume", "org.kde.plasma.notifications"]);
     }
 
-    var control = menuBar.addWidget("org.kde.plasma.icon");
-    control.currentConfigGroup = ["General"];
-    control.writeConfig("url", "file:///usr/share/applications/org.aetheros.Control.desktop");
+    menuBar.addWidget("org.aetheros.quickcenter");
 
     var clock = menuBar.addWidget("org.kde.plasma.digitalclock");
     clock.currentConfigGroup = ["Appearance"];
@@ -92,6 +93,9 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     dock.alignment = "center";
     dock.hiding = "dodgewindows";
     dock.opacity = "adaptive";
+    dock.currentConfigGroup = ["Aether"];
+    dock.writeConfig("role", "dock");
+    dock.writeConfig("layoutVersion", 3);
 
     var tasks = dock.addWidget("org.kde.plasma.icontasks");
     tasks.currentConfigGroup = ["General"];

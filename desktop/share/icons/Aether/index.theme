@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=Aether
+Comment=Aether application icons with the complete Breeze fallback
+Inherits=breeze,hicolor
+Directories=scalable/apps
+
+[scalable/apps]
+Size=48
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Applications

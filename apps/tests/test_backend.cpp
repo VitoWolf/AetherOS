@@ -47,6 +47,9 @@ int main(int argc, char **argv) {
     // Unknown command/profile/theme values must never launch a privileged job.
     backend.setProfile("not-a-profile");
     backend.systemAction("not-an-action");
+    backend.compatibilityAction("steam; reboot");
+    backend.removeSnapshot("../../etc");
+    backend.removeSnapshot("aether-20261214T110000Z-12345678\n");
     backend.setTheme("not-a-theme");
     backend.setEffects("not-an-effect");
     backend.setAccent("not-an-accent");
@@ -57,6 +60,15 @@ int main(int argc, char **argv) {
     backend.startBackup(QUrl("https://invalid.example/source"), QUrl::fromLocalFile("/tmp"));
     CHECK(!backend.busy());
     CHECK(backend.notificationError());
+    backend.setPage("recovery");
+    CHECK(backend.page() == "recovery");
+    CHECK(!backend.sampling());
+    backend.setPage("gaming");
+    CHECK(backend.page() == "gaming");
+    CHECK(!backend.sampling());
+    backend.setCompositorBlurAvailable(false);
+    CHECK(!backend.glassEnabled());
+    CHECK(backend.colors().value("glass").toBool() == false);
     backend.setWindowActive(false);
     eventsFor(100);
 

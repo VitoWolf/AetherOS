@@ -12,7 +12,7 @@ Terminal=false
 Categories=Settings;System;Qt;
 StartupNotify=true
 StartupWMClass=aether-control
-Actions=Power;Monitor;Storage;Appearance;
+Actions=Power;Monitor;Storage;Appearance;Recovery;Gaming;
 
 [Desktop Action Power]
 Name=Power & Battery
@@ -33,3 +33,13 @@ Exec=/usr/bin/aether-control --page storage
 Name=Appearance
 Name[it]=Aspetto
 Exec=/usr/bin/aether-control --page appearance
+
+[Desktop Action Recovery]
+Name=Recovery
+Name[it]=Ripristino
+Exec=/usr/bin/aether-control --page recovery
+
+[Desktop Action Gaming]
+Name=Gaming & Compatibility
+Name[it]=Gaming e compatibilità
+Exec=/usr/bin/aether-control --page gaming

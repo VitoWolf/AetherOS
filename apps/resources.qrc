@@ -1,15 +1,20 @@
 <RCC>
   <qresource prefix="/">
     <file>data/aether-control.svg</file>
+    <file>data/aether.svg</file>
     <file>qml/Main.qml</file>
     <file>qml/Format.js</file>
     <file>qml/Icon.qml</file>
     <file>qml/GlassCard.qml</file>
+    <file>qml/HistoryCard.qml</file>
+    <file>qml/ActionTile.qml</file>
+    <file>qml/ConfirmDialog.qml</file>
     <file>qml/AButton.qml</file>
     <file>qml/PageHeading.qml</file>
     <file>qml/MetricCard.qml</file>
     <file>qml/InfoRow.qml</file>
     <file>qml/Toggle.qml</file>
+    <file>qml/LevelSlider.qml</file>
     <file>qml/Sparkline.qml</file>
     <file>qml/Divider.qml</file>
     <file>qml/pages/Overview.qml</file>
@@ -22,5 +27,7 @@
     <file>qml/pages/Appearance.qml</file>
     <file>qml/pages/Security.qml</file>
     <file>qml/pages/About.qml</file>
+    <file>qml/pages/Recovery.qml</file>
+    <file>qml/pages/Gaming.qml</file>
   </qresource>
 </RCC>

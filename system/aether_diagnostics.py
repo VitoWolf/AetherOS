@@ -32,6 +32,26 @@ def command(args, timeout=30):
         return {"error": str(exc)}
 
 
+def redact_maintenance(value):
+    """Keep useful transaction outcomes without exporting APT output or private URLs."""
+    if not isinstance(value, dict):
+        return value
+    result = dict(value)
+    if isinstance(result.get("updates"), dict):
+        result["updates"] = dict(result["updates"])
+        repository = result["updates"].get("repository")
+        if isinstance(repository, dict):
+            result["updates"]["repository"] = {key: item for key, item in repository.items() if key != "url"}
+    if isinstance(result.get("history"), dict):
+        result["history"] = dict(result["history"])
+        allowed = {"id", "operation", "status", "started_at_utc", "finished_at_utc", "phase",
+                   "package_count", "packages_verified", "snapshot_id", "aether_version"}
+        result["history"]["items"] = [{key: item for key, item in entry.items() if key in allowed}
+                                       for entry in result["history"].get("items", []) if isinstance(entry, dict)]
+        result["history"]["details_redacted"] = True
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Export Aether hardware diagnostics without serials or network identifiers")
     parser.add_argument("--output", type=Path, help="New report file, never overwritten")
@@ -40,18 +60,18 @@ def main(argv=None):
     if args.benchmark and not 5 <= args.benchmark <= 3600:
         parser.error("--benchmark must be between 5 and 3600 seconds")
     report = {
-        "schema_version": 1, "aether_version": "1.0.0-rc.1",
+        "schema_version": 1, "aether_version": "1.0.0-rc.3",
         "generated_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "hardware": {"vendor": read("/sys/class/dmi/id/sys_vendor"),
                      "model": read("/sys/class/dmi/id/product_name"),
                      "kernel": os.uname().release, "architecture": os.uname().machine},
         "power": command(["/usr/bin/aether-power", "doctor", "--json"]),
-        "system": command(["/usr/bin/aether-system", "status", "--json"]),
+        "system": redact_maintenance(command(["/usr/bin/aether-system", "status", "--json"])),
         "physical_validation": {
             "suspend_resume": "not_run", "wifi_bluetooth": "not_run", "video_decode": "not_run",
             "audio": "not_run", "trackpad": "not_run", "external_displays": "not_run",
             "battery_runtime": "not_run", "installer_on_real_disk": "not_run"},
-        "privacy": "Includes hardware model and filesystem metadata. No device serials, MAC/IP addresses, SSIDs or personal files are requested. Review before sharing.",
+        "privacy": "Includes hardware model, filesystem metadata, Aether component versions and redacted maintenance outcomes. Maintenance output, repository URLs and boot IDs are omitted. No device serials, MAC/IP addresses, SSIDs or personal files are requested. Review before sharing.",
     }
     if args.benchmark:
         report["benchmark"] = command(["/usr/bin/aether-power", "benchmark", "--duration", str(args.benchmark)], args.benchmark + 30)

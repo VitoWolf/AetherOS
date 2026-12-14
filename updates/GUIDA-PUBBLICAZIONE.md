@@ -1,96 +1,211 @@
-# Aether OS — infrastruttura aggiornamenti RC2
+# Aether OS RC3 — build e pubblicazione degli aggiornamenti
 
-La RC1 originale ha tre pacchetti installati: `aether-power`, `aether-desktop`,
-`aether-control` e un helper amministrativo APT/Btrfs. Questo progetto aggiunge
-`aether-update` (Qt6/PyQt6), senza sostituire i tre pacchetti. Il file VERSION
-resta RC1: non e' stata costruita una nuova ISO o una nuova RC2 completa.
-Il sorgente della pagina Updates di Aether Control contiene anche un collegamento
-al nuovo centro; il binario RC1 non e' stato ricompilato.
+Questa guida riguarda l'aggiornamento coordinato **1.0.0-rc.3**, con versione
+Debian **`1.0.0~rc3`**, per Aether OS amd64 già installato su disco. La procedura
+produce e pubblica pacchetti APT; non costruisce una nuova ISO e non promuove la
+candidata a Stable.
 
-## Maintainer: configurazione una tantum
+## Stato del repository e della firma
 
-Usare Debian 13 o WSL Debian, NON una macchina client destinata all'uso quotidiano.
-Installare gli strumenti:
+Il repository [VitoWolf/AetherOS](https://github.com/VitoWolf/AetherOS) esiste e
+il canale pubblico **`preview` è già attivo** su GitHub Pages. L'infrastruttura
+OTA non deve essere inizializzata di nuovo.
+
+| Elemento | Valore |
+|---|---|
+| Repository APT | `https://vitowolf.github.io/AetherOS` |
+| Branch di pubblicazione | `gh-pages` |
+| Canale per RC3 | `preview` |
+| Chiave pubblica | `https://vitowolf.github.io/AetherOS/aether-release.gpg` |
+| Fingerprint completo verificato della chiave esistente | `1206944B41278832B3DF6568BA712D1AD1ABBC23` |
+| Pacchetti coordinati | `aether-release`, `aether-runtime`, `aether-power`, `aether-desktop`, `aether-control`, `aether-update` |
+
+Il fingerprint è quello della chiave pubblica presente sul branch `gh-pages`,
+verificato il **14 dicembre 2026**. La corrispondente chiave privata è conservata
+nella WSL del manutentore e non è disponibile nell'ambiente che ha preparato
+questo aggiornamento. **RC3 deve essere firmata con quella stessa chiave**:
+non generare una nuova identità di rilascio per questa pubblicazione.
+
+La presenza del canale Preview non significa che contenga già i pacchetti RC3.
+Questi diventano disponibili online dopo la firma, il push del publisher e il
+completamento del deploy GitHub Pages. L'installazione locale del bundle può
+avvenire prima della pubblicazione OTA.
+
+## Bundle compilato e sorgenti: due percorsi distinti
+
+**Chi aggiorna il proprio PC usa il bundle già compilato.** L'archivio
+`Aether-OS-RC3-Aggiornamento.zip` contiene i binari Aether, il manifest e
+`install-upgrade.py`; non richiede CMake o la compilazione di Qt. Le dipendenze
+mancanti vengono risolte da APT. Procedura e verifiche sono nella
+[guida all'aggiornamento RC3](../docs/RC3-UPGRADE.it.md).
+Le invocazioni dell'installer devono usare la modalità isolata:
+`python3 -I install-upgrade.py --check` per la verifica e
+`sudo python3 -I install-upgrade.py` per l'installazione.
+
+**Chi pubblica il bundle già compilato** può usare `Pubblica-RC3.sh`, incluso
+nell'archivio, dalla WSL che possiede la chiave di rilascio e l'accesso GitHub:
+
 ```bash
-sudo apt update
-sudo apt install git gh gnupg dpkg-dev python3 ca-certificates
-gh auth login
-git config --global user.name "Aether OS Maintainer"
-git config --global user.email "IL-TUO-INDIRIZZO-GITHUB"
+bash Pubblica-RC3.sh
 ```
-Verificare il contenuto del sorgente prima della pubblicazione.
-Lo script seguente crea intenzionalmente un repository **pubblico** e non
-sovrascrive un repository gia' presente:
-```bash
-cd Aether-OS
-bash updates/init-github.sh VitoWolf/AetherOS
-```
-Se il repository esiste gia', importare il codice in un branch separato e
-revisionare i cambiamenti prima del push. Il connector della sessione ha
-restituito 404 per questo repository e non consente la creazione di nuovi repo;
-nessuna pubblicazione remota e' stata effettuata.
 
-## Chiave permanente di rilascio
+**Chi modifica i sorgenti** segue invece la build descritta qui sotto e pubblica
+la directory `dist/rc3`. La semplice esecuzione di `updates/build-package.sh`
+crea soltanto `aether-update`: non ricompila il centro di controllo e non
+costruisce l'aggiornamento completo dei sei componenti.
 
-Generare una nuova chiave (non usare la chiave temporanea del kit):
-```bash
-gpg --quick-generate-key "Aether OS Release Signing" ed25519 sign 2y
-gpg --list-secret-keys --with-fingerprint
-```
-Conservare e proteggere la chiave privata sul maintainer, mai in GitHub, nei pacchetti
-o sui client. Salvare un backup sicuro e il certificato di revoca.
-Annotare il fingerprint completo.
+## Build dei sei pacchetti da sorgente
 
-## Build, test e pubblicazione
+Usare Debian 13 amd64, anche in una VM o WSL dedicata. Dalla radice del progetto,
+che contiene `VERSION`, installare gli strumenti di build e test:
 
 ```bash
-python3 updates/test_updates.py
-bash updates/build-package.sh '1.0.0~rc2' ./dist
-bash updates/publish.sh VitoWolf/AetherOS preview ./dist FINGERPRINT_COMPLETO
+sudo apt-get update
+sudo apt-get install --no-install-recommends \
+  build-essential cmake ninja-build python3 python3-pyqt6 python3-pil \
+  dpkg-dev gnupg gzip git gh curl ca-certificates nodejs \
+  qt6-base-dev qt6-declarative-dev libkf6windowsystem-dev \
+  qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+  qml6-module-qtquick-dialogs qml6-module-qtquick-window \
+  qml6-module-qtquick-templates qml6-module-qtqml-workerscript \
+  libqt6svg6 qt6-svg-plugins
 ```
-Il repository Pages e' pubblicato sul branch `gh-pages`, senza force push.
-Il publisher mantiene i pacchetti precedenti e genera metadata firmati
-`InRelease` e `Release.gpg`. Il file `aether-release.gpg` contiene solo la chiave
-pubblica. Controllare l'URL restituito e verificare che Pages abbia davvero
-pubblicato i file. Il primo canale e' Preview; Stable/Developer esistono soltanto
-quando si pubblicano pacchetti con i rispettivi comandi. Non pubblicare RC2 come
-Stable. I metadati scadono dopo 90 giorni; ripubblicarli prima della scadenza.
-La CI proposta compila/verifica il nuovo pacchetto e produce un artifact non
-firmato. La promozione firmata e' deliberatamente manuale: il segreto non va nella CI.
-La CI e la pubblicazione remota non sono state eseguite.
 
-## Client: collegamento al repository
+Compilare l'applicazione nativa ed eseguire le suite:
 
-Dopo la migrazione locale, ottenere dal maintainer il fingerprint tramite un
-canale fidato e il file della chiave pubblica. Verificare che l'URL reale sia
-raggiungibile. Esempio, **solo se il deploy e' avvenuto**:
 ```bash
-curl -fL https://vitowolf.github.io/AetherOS/aether-release.gpg -o aether-release.gpg
-sudo aether-update-admin enroll https://vitowolf.github.io/AetherOS ./aether-release.gpg FINGERPRINT_COMPLETO preview
+cmake -S apps -B .build/native-rc3 -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON
+cmake --build .build/native-rc3 --parallel 2
+ctest --test-dir .build/native-rc3 --output-on-failure
+python3 -I -m unittest discover -s system/tests -p 'test_*.py' -v
+python3 -I -m unittest discover -s desktop/tests -p 'test_*.py' -v
+QT_QPA_PLATFORM=offscreen python3 -I -m unittest discover -s updates -p 'test_*.py' -v
 ```
-La chiave viene verificata e copiata in `/usr/share/keyrings/aether-release.gpg`,
-la fonte APT usa Signed-By e architettura amd64. Non si disattiva apt-secure.
-Aether Update visualizza il canale configurato; cambiare canale non fa
-downgrade automatico. Se un canale non esiste la selezione fallisce.
-I pacchetti aggiornati verranno scaricati da APT senza una nuova ISO.
-Per aggiornare altri componenti Aether occorre compilare e pubblicare i
-rispettivi .deb con versioni superiori, verificando conffile e migrazioni.
-La struttura di build originale e' inclusa per questo scopo; non e' stata
-ricostruita in questo turno.
 
-## Recupero
+Costruire l'aggiornamento completo:
 
-Creare snapshot VMware prima del primo aggiornamento. Su Btrfs il vecchio
-helper crea snapshot root in sola lettura, con i limiti gia' documentati in
-`system/RECOVERY.md`. Per errori APT usare `dpkg --audit`, leggere i log e
-ripristinare la VM se necessario. Non e' implementato un rollback GRUB
-automatico. Non cambiare driver o policy di sospensione senza test fisici.
+```bash
+bash build-tools/build-upgrade.sh dist/rc3 .build/native-rc3
+python3 -I build-tools/validate-upgrade.py dist/rc3 '1.0.0~rc3'
+(cd dist/rc3 && sha256sum --check SHA256SUMS)
+```
 
-## Test effettuati in questa sessione
+`build-upgrade.sh` richiede il binario nativo già compilato. Legge `VERSION`,
+converte `1.0.0-rc.3` in `1.0.0~rc3`, crea i sei `.deb`, verifica il contratto
+fra componenti e scrive `SHA256SUMS`. `aether-control` è `amd64`; gli altri cinque
+pacchetti sono `all`. Le dipendenze collegano le versioni dei componenti per
+impedire un insieme incoerente. Pubblicare l'intera directory validata, senza
+mescolarla con pacchetti di build precedenti.
 
-Sei test unitari del nuovo backend e sintassi Python; build Debian;
-firma GPG e checksum; APT update da repository locale con stato isolato;
-lettura del candidato `1.0.0~rc2`; rifiuto della firma alterata; sintassi shell.
-Non e' stata eseguita una sessione grafica PyQt6 in questo ambiente, ne'
-la migrazione su una VM RC1. I comandi amministrativi reali richiedono
-test sulla macchina dell'utente. Nessun numero di RAM/watt viene dichiarato.
+La configurazione CI in
+[`.github/workflows/update-ci.yml`](../.github/workflows/update-ci.yml) compila
+ora il codice C++/Qt, esegue CTest e le suite di sistema, desktop e updater,
+quindi costruisce e verifica gli stessi sei pacchetti. Produce un artifact
+senza firma del repository. Alla stesura di questa guida, **la nuova pipeline
+RC3 non è ancora stata eseguita su GitHub Actions**: la configurazione del
+workflow e i test locali non equivalgono a una run remota riuscita. La firma di
+pubblicazione resta sulla macchina del manutentore.
+
+## Pubblicazione firmata dalla WSL del manutentore
+
+Prima di pubblicare, verificare l'accesso GitHub e la presenza della chiave
+privata già usata dal repository:
+
+```bash
+AETHER_SIGNING_FINGERPRINT=1206944B41278832B3DF6568BA712D1AD1ABBC23
+gh auth status
+gpg --list-secret-keys --with-fingerprint "$AETHER_SIGNING_FINGERPRINT"
+```
+
+Se la chiave non compare, usare la WSL in cui è già conservata. La chiave privata
+non deve essere inserita nel repository, nei pacchetti, nell'archivio distribuito
+o negli artifact CI. Il fingerprint pubblico non permette di ricrearla.
+
+Dalla checkout sorgente, dopo build e verifiche:
+
+```bash
+bash updates/publish.sh VitoWolf/AetherOS preview ./dist/rc3 \
+  "$AETHER_SIGNING_FINGERPRINT"
+```
+
+Il publisher recupera il branch `gh-pages` esistente, conserva i pacchetti
+precedenti, rigenera gli indici e firma `InRelease` e `Release.gpg`. Esporta
+soltanto la chiave pubblica e controlla che corrisponda al file già pubblicato.
+Il commit viene inviato con un push normale, **senza force push**. Non serve
+eseguire `init-github.sh` né ricreare il repository.
+
+Le versioni pubblicate sono immutabili: il generatore rifiuta un file `.deb`
+già presente con lo stesso nome e contenuto differente. Per una correzione
+successiva usare una nuova versione coordinata dei componenti; non cancellare
+o rinominare i pacchetti per aggirare il controllo. Conservare una copia dei
+sei `.deb` effettivamente pubblicati e dei loro checksum. La firma APT protegge
+gli indici e gli hash dei pacchetti; non è una firma separata di ogni `.deb`.
+
+I metadati generati hanno `Valid-Until` a 90 giorni. Per rinnovarli prima della
+scadenza è possibile ripubblicare gli stessi pacchetti immutati con la chiave
+esistente. RC3 va pubblicata su `preview`; la disponibilità degli altri canali
+dipende dai rispettivi indici pubblicati e non viene creata implicitamente da
+questo comando.
+
+## Verifica dopo il deploy e aggiornamento dei client
+
+Attendere il completamento del deploy GitHub Pages e verificare i metadati
+serviti dall'URL pubblico. In una directory temporanea:
+
+```bash
+curl --fail --location \
+  https://vitowolf.github.io/AetherOS/aether-release.gpg \
+  --output aether-release.gpg
+curl --fail --location \
+  https://vitowolf.github.io/AetherOS/dists/preview/InRelease \
+  --output InRelease
+gpg --show-keys --with-fingerprint ./aether-release.gpg
+gpgv --keyring "$PWD/aether-release.gpg" ./InRelease
+```
+
+Il fingerprint mostrato deve essere
+`1206944B41278832B3DF6568BA712D1AD1ABBC23`. La verifica della firma prova che i
+metadati sono firmati dalla chiave; controllare anche che il client veda i sei
+candidati RC3, poiché un deploy precedente può essere ancora raggiungibile.
+
+Un client già collegato al repository conserva la configurazione della chiave
+e non richiede un nuovo enrollment. In **Aether Update**, selezionare `preview`
+e usare **Controlla online**. Per controllare da terminale gli indici e le
+versioni candidate:
+
+```bash
+sudo apt-get update
+apt-cache policy aether-release aether-runtime aether-power \
+  aether-desktop aether-control aether-update
+```
+
+Per un client che non ha ancora il repository configurato, ottenere la chiave
+pubblica e verificarne il fingerprint come sopra, quindi:
+
+```bash
+sudo aether-update-admin enroll https://vitowolf.github.io/AetherOS \
+  ./aether-release.gpg 1206944B41278832B3DF6568BA712D1AD1ABBC23 preview
+```
+
+L'helper verifica il fingerprint e installa la chiave pubblica in
+`/usr/share/keyrings/aether-release.gpg`; la fonte usa `Signed-By` e architettura
+`amd64`. Le verifiche `apt-secure` restano abilitate. Cambiare canale non provoca
+un downgrade automatico. Gli aggiornamenti dei pacchetti arrivano tramite APT
+senza richiedere ogni volta una nuova ISO.
+
+## Collaudo e recupero
+
+La compilazione, i test automatizzati e la firma sono verifiche distinte dal
+collaudo della distribuzione installata. Consultare il
+[rapporto RC3](../docs/RC3-COLLAUDO.it.md) e il
+[rapporto desktop RC3](../desktop/VALIDATION-RC3.it.md) per gli esiti
+osservati. Il workflow remoto non sostituisce le prove di aggiornamento da una
+precedente installazione né i test su hardware fisico.
+
+Per la prima prova usare una VM di cui sia disponibile uno snapshot o un backup
+verificato. Su Btrfs gli snapshot Aether seguono i limiti descritti in
+[`system/RECOVERY.md`](../system/RECOVERY.md). In caso di problemi APT controllare
+`dpkg --audit` e i log prima di ripetere l'operazione. Il ripristino automatico
+tramite GRUB non è implementato. Non vengono dedotti numeri di autonomia, watt
+o requisiti minimi di RAM dal successo della build o della pubblicazione.

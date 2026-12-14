@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-version=${1:-1.0.0~rc2.1}
+version=${1:-1.0.0~rc3}
 if [[ $# -ge 2 ]]; then out=$(realpath -m "$2"); else out=$(realpath -m "$(dirname "$0")/../dist"); fi
 cd "$(dirname "$0")"
 dpkg --validate-version "$version"
@@ -13,7 +13,7 @@ Package: aether-update
 Version: $version
 Architecture: all
 Maintainer: Aether OS project <build@localhost>
-Depends: aether-control, aether-power, aether-desktop, python3, python3-pyqt6, pkexec, gnupg
+Depends: aether-control (= $version), aether-power (= $version), aether-desktop (= $version), aether-release (= $version), python3, python3-pyqt6, pkexec, gnupg
 Section: admin
 Priority: optional
 Description: Aether update infrastructure and compatibility center
@@ -21,6 +21,7 @@ Description: Aether update infrastructure and compatibility center
 EOF
 install -Dm755 aether-update-admin "$stage/usr/bin/aether-update-admin"
 install -Dm755 aether-update-ui "$stage/usr/bin/aether-update"
+install -Dm644 update_model.py "$stage/usr/lib/aether/update_model.py"
 mkdir -p "$stage/usr/share/applications"
 cat > "$stage/usr/share/applications/org.aetheros.Update.desktop" <<'EOF'
 [Desktop Entry]

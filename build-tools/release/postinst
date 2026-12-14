@@ -1,0 +1,42 @@
+#!/usr/bin/python3 -I
+"""Refresh Aether identity without changing host name, locale or user files."""
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+CURRENT = Path('/usr/lib/os-release')
+TEMPLATE = Path('/usr/share/aether/os-release')
+
+
+def refresh_identity():
+    if CURRENT.is_symlink() or not CURRENT.is_file():
+        raise ValueError('Aether release metadata is not a regular file.')
+    values = {}
+    for line in CURRENT.read_text().splitlines():
+        if '=' in line:
+            key, value = line.split('=', 1)
+            values[key] = value.strip('"\'')
+    if values.get('ID') != 'aether':
+        print('Aether: OS identity left unchanged; this system is not branded Aether.', file=sys.stderr)
+        return
+    diversion = subprocess.check_output(['/usr/bin/dpkg-divert', '--truename', str(CURRENT)], text=True).strip()
+    if diversion != '/usr/lib/os-release.debian':
+        print('Aether: OS identity left unchanged; expected Debian metadata diversion was not found.', file=sys.stderr)
+        return
+    fd, temporary = tempfile.mkstemp(prefix='.aether-release-', dir=CURRENT.parent)
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            stream.write(TEMPLATE.read_text())
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, CURRENT)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == 'configure':
+    refresh_identity()

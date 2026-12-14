@@ -131,6 +131,16 @@ class PackagingTests(unittest.TestCase):
         for forbidden in ('Timer {', 'DataSource {', 'XMLHttpRequest', 'ProcessRunner', 'loops: Animation.Infinite'):
             self.assertNotIn(forbidden, qml)
 
+    def test_quick_center_is_lazy_and_uses_native_launchers(self):
+        folder = BASE / 'share/plasma/plasmoids/org.aetheros.quickcenter/contents/ui'
+        main = (folder / 'main.qml').read_text()
+        popup = (folder / 'QuickCenter.qml').read_text()
+        self.assertIn('active: root.expanded', main)
+        self.assertIn('Kicker.FavoritesModel', popup)
+        self.assertIn('KCMUtils.KCMLauncher.openSystemSettings', popup)
+        for forbidden in ('Timer {', 'DataSource {', 'XMLHttpRequest', 'ProcessRunner', 'loops: Animation.Infinite'):
+            self.assertNotIn(forbidden, main + popup)
+
     def test_installer_does_not_allow_running_host_root(self):
         result = subprocess.run(['sh', str(BASE / 'install-desktop.sh'), '/'], capture_output=True)
         self.assertEqual(result.returncode, 2)
@@ -141,12 +151,15 @@ class PackagingTests(unittest.TestCase):
                            stdout=subprocess.DEVNULL)
             root = pathlib.Path(temporary)
             self.assertTrue((root / 'usr/bin/aether-appearance').stat().st_mode & 0o111)
+            self.assertTrue((root / 'usr/bin/aether-desktop-migrate').stat().st_mode & 0o111)
             self.assertTrue((root / 'usr/lib/systemd/user/aether-appearance.path').is_file())
+            self.assertTrue((root / 'usr/lib/systemd/user/aether-desktop-migration.service').is_file())
             self.assertFalse((root / 'etc/skel/.config/plasma-org.kde.plasma.desktop-appletsrc').exists())
             kde = configparser.ConfigParser(interpolation=None)
             kde.read(root / 'etc/skel/.config/kdeglobals')
             self.assertEqual(kde['KDE']['LookAndFeelPackage'], 'org.aetheros.glass.desktop')
             self.assertEqual(kde['General']['ColorScheme'], 'AetherDark')
+            self.assertEqual(kde['Icons']['Theme'], 'Aether')
 
 
 if __name__ == '__main__':

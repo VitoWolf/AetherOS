@@ -1,4 +1,4 @@
-# Aether OS 1.0.0-rc.1
+# Aether OS 1.0.0-rc.3
 
 Aether OS è una distribuzione Live e installabile per PC **x86-64**, basata su
 Debian 13, Plasma 6 e applicazioni native. Il progetto comprende un desktop
@@ -8,6 +8,17 @@ originale, il centro di controllo Qt/C++ e strumenti per energia e manutenzione.
 L'avvio e l'installazione in macchina virtuale sono verifiche distinte dalla
 compatibilità di un portatile e dall'autonomia della sua batteria. Consultare il
 rapporto di collaudo allegato alla ISO per gli esiti effettivamente ottenuti.
+
+## Aggiornamento RC3
+
+La nuova candidata aggiorna sei componenti coordinati, con centro di controllo
+nativo a dodici sezioni, Quick Center Plasma, migrazione del desktop e del profilo
+energetico, avanzamento APT per fase e cronologia verificata. I pacchetti compilati
+aggiornano una precedente installazione Aether su disco.
+
+- [Installazione, novità e pubblicazione OTA](docs/RC3-UPGRADE.it.md)
+- [Verifica del desktop RC3](desktop/VALIDATION-RC3.it.md)
+- [API energia e manutenzione](system/API.md)
 
 ## Documentazione
 
@@ -27,6 +38,7 @@ rapporto di collaudo allegato alla ISO per gli esiti effettivamente ottenuti.
 | `desktop/` | Tema, palette, pannelli, Island MPRIS, wallpaper, Plymouth e integrazione Plasma |
 | `system/` | Profili TLP, telemetria, diagnostica, manutenzione APT e snapshot Btrfs |
 | `build-tools/` | Builder Debian, installer Calamares, repository firmato sul supporto, ISO e collaudo QEMU |
+| `updates/` | Centro aggiornamenti Qt, firme APT, compatibilità e installer del bundle |
 | `docs/` | Guide, specifiche e limiti del rilascio |
 
 Il sistema include programmi mantenuti dai rispettivi progetti: Firefox ESR,

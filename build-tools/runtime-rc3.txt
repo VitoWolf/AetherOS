@@ -1,0 +1,26 @@
+# Dependencies used by the desktop and native applications. No build toolchain.
+qml6-module-qtquick-controls
+qml6-module-qtquick-layouts
+qml6-module-qtquick-dialogs
+qml6-module-qtquick-window
+qml6-module-qtquick-templates
+qml6-module-qtqml-workerscript
+qml6-module-org-kde-kcmutils
+qt6-image-formats-plugins
+qt6-svg-plugins
+libqt6svg6
+libspa-0.2-bluetooth
+pipewire-audio
+wireplumber
+ffmpeg
+7zip
+unzip
+zip
+unrar-free
+kio-extras
+kio-fuse
+openssh-client
+network-manager-openvpn
+wireguard-tools
+python3-pyqt6
+gnupg

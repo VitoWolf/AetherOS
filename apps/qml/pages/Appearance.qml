@@ -15,9 +15,9 @@ Column {
         spacing: 14
         Repeater {
             model: [
-                {key:"light", name:"Chiaro", bg:"#e7eaf3", panel:"#f8f9fd", side:"#eef0f7", line:"#d6dbea", accent:"#7569dc"},
-                {key:"dark", name:"Scuro", bg:"#131622", panel:"#202536", side:"#191d2b", line:"#353d51", accent:"#aaa0f1"},
-                {key:"oled", name:"OLED", bg:"#000000", panel:"#10131c", side:"#07080d", line:"#242a3b", accent:"#aaa0f1"}
+                {key:"light", name:"Chiaro", bg:"#f0f2f7", panel:"#ffffff", side:"#e8ecf3", line:"#d0d5df", accent:"#2868cf"},
+                {key:"dark", name:"Scuro", bg:"#101116", panel:"#191b23", side:"#1d202b", line:"#353844", accent:"#7bbaff"},
+                {key:"oled", name:"OLED", bg:"#000000", panel:"#10131c", side:"#07080d", line:"#242a3b", accent:"#7bbaff"}
             ]
             delegate: Button {
                 id: themeButton
@@ -88,7 +88,7 @@ Column {
         }
     }
 
-    PageHeading { width: parent.width; title: "Il movimento giusto."; subtitle: "Scegli come si comportano trasparenze e animazioni. Il profilo Ultra Endurance mantiene gli effetti al minimo."; Layout.fillWidth: true }
+    PageHeading { width: parent.width; title: "Il movimento giusto."; subtitle: "Trasparenze secondo il profilo energetico. Il vetro usa il compositore del desktop quando disponibile."; Layout.fillWidth: true }
     GridLayout { width: parent.width;
         Layout.fillWidth: true
         columns: 2
@@ -97,7 +97,7 @@ Column {
         Repeater {
             model: [
                 {key:"auto", name:"Automatici", detail:"Si adattano al profilo energetico."},
-                {key:"full", name:"Completi", detail:"Vetro e movimento, entro i limiti del profilo."},
+                {key:"full", name:"Completi", detail:"Vetro del compositore, entro i limiti del profilo."},
                 {key:"reduced", name:"Ridotti", detail:"Meno effetti per un desktop più essenziale."},
                 {key:"off", name:"Disattivati", detail:"Priorità alla sobrietà, senza animazioni."}
             ]
@@ -127,5 +127,17 @@ Column {
         AButton { text: "Impostazioni del desktop"; enabled: backend.actions.settings; onClicked: backend.openAction("settings") }
         Item { Layout.fillWidth: true }
     }
+    GlassCard {
+        width: parent.width; implicitHeight: desktopUpdate.implicitHeight + 44
+        ColumnLayout {
+            id: desktopUpdate
+            x: 22; y: 22; width: parent.width - 44; spacing: 15
+            Text { text: "Il desktop Aether RC3"; color: page.c.text; font.pixelSize: 17; font.weight: Font.DemiBold }
+            Text { text: "Aggiorna i pannelli Aether al nuovo centro rapido e al launcher. Prima viene salvata una copia della configurazione; le scelte personali di sfondo e tema rimangono disponibili."; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.3 }
+            InfoRow { Layout.fillWidth: true; label: "Materiale del centro di controllo"; value: backend.glassEnabled ? "Vetro del compositore" : "Superficie opaca · risparmio o compositore non disponibile" }
+            AButton { text: "Aggiorna il desktop RC3…"; iconName: "view-grid"; enabled: !!backend.actions["desktop-migrate"] && !backend.busy; onClicked: desktopConfirm.open() }
+        }
+    }
+    ConfirmDialog { id: desktopConfirm; heading: "Aggiornare i pannelli Aether?"; description: "Il desktop salva una copia della configurazione, aggiorna i pannelli Aether riconosciuti e mantiene le tue preferenze. I pannelli personalizzati estranei ad Aether vengono preservati. La sessione non verrà riavviata."; confirmText: "Aggiorna desktop"; onConfirmed: backend.migrateDesktop() }
     FileDialog { id: wallpaperPicker; title: "Scegli uno sfondo"; currentFolder: backend.systemInfo.homeUrl; nameFilters: ["Immagini (*.png *.jpg *.jpeg *.webp *.bmp *.svg)"]; onAccepted: backend.setWallpaper(selectedFile) }
 }

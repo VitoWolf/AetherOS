@@ -3,9 +3,9 @@
 <!-- Aether OS original nine-slice artwork. GPL-3.0-or-later. -->
 <defs>
  <style id="current-color-scheme" type="text/css">
-  .ColorScheme-Background { color:#161b26; }
-  .ColorScheme-Text { color:#edf2fb; }
-  .ColorScheme-Highlight { color:#82b0ff; }
+  .ColorScheme-Background { color:#191b23; }
+  .ColorScheme-Text { color:#f5f6fa; }
+  .ColorScheme-Highlight { color:#7bbaff; }
  </style>
  <linearGradient id="edge-top" x1="0" y1="0" x2="0" y2="1">
   <stop offset="0" stop-color="#ffffff" stop-opacity=".32"/>

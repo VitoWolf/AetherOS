@@ -3,6 +3,7 @@
 SPDX-License-Identifier: GPL-3.0-or-later
 """
 import json
+import os
 import signal
 
 import dbus
@@ -28,7 +29,7 @@ class TestPlayer(dbus.service.Object):
         return dbus.Dictionary({
             'mpris:trackid': dbus.ObjectPath('/aether/test/track' + str(self.index)),
             'mpris:length': dbus.Int64(180000000),
-            'mpris:artUrl': 'file:///usr/share/icons/hicolor/scalable/apps/aether.svg',
+            'mpris:artUrl': os.environ.get('AETHER_MPRIS_ART_URL', 'file:///usr/share/icons/hicolor/scalable/apps/aether.svg'),
             'xesam:title': 'Aether test track' if self.index == 1 else 'Aether next track',
             'xesam:artist': dbus.Array(['Aether QA'], signature='s'),
             'xesam:album': 'Isolated MPRIS smoke test',

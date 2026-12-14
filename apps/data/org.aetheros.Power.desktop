@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Energia e batteria
+Exec=/usr/bin/aether-control --page power
+Icon=battery
+Terminal=false
+NoDisplay=true
+Categories=Settings;System;Qt;
+StartupNotify=true
+StartupWMClass=aether-control

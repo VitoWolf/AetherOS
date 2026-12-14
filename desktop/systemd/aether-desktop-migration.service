@@ -1,0 +1,14 @@
+[Unit]
+Description=Apply the Aether desktop update once per release
+After=plasma-plasmashell.service
+PartOf=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/aether-desktop-migrate --login
+TimeoutStartSec=90
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true

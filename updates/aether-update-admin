@@ -1,16 +1,37 @@
 #!/usr/bin/python3 -I
 """Aether update maintenance. Fixed actions only; no shell expansion."""
+import contextlib
+import datetime as dt
 import json, os, re, subprocess, sys
 from pathlib import Path
 from urllib.parse import urlsplit
-ENV={"PATH":"/usr/sbin:/usr/bin:/sbin:/bin","LANG":"C.UTF-8","LC_ALL":"C.UTF-8","DEBIAN_FRONTEND":"noninteractive"}
+ENV={"PATH":"/usr/sbin:/usr/bin:/sbin:/bin","LANG":"C.UTF-8","LC_ALL":"C.UTF-8","DEBIAN_FRONTEND":"noninteractive","NEEDRESTART_MODE":"l"}
 CHANNELS=("stable","preview","developer")
 STATE=Path("/etc/aether-update/remote.json")
 KEY=Path("/usr/share/keyrings/aether-release.gpg")
 SOURCE=Path("/etc/apt/sources.list.d/aether-release.sources")
+REBOOT_STATE=Path("/run/aether-update/reboot.json")
+SYSTEM_SCHEDULE=Path("/run/systemd/shutdown/scheduled")
+BOOT_ID=Path("/proc/sys/kernel/random/boot_id")
 APT=["/usr/bin/apt-get","-o","APT::Get::AllowUnauthenticated=false","-o","Acquire::AllowInsecureRepositories=false","-o","Acquire::AllowDowngradeToInsecureRepositories=false","-o","Dpkg::Options::=--force-confold"]
+@contextlib.contextmanager
+def maintenance_lock():
+    import fcntl
+    parent=Path('/run/aether-system')
+    if parent.is_symlink(): raise ValueError('Directory di manutenzione non valida.')
+    parent.mkdir(mode=0o755,exist_ok=True)
+    st=parent.stat()
+    if st.st_uid!=0 or st.st_mode & 0o022: raise ValueError('Permessi della directory di manutenzione non validi.')
+    fd=os.open(str(parent/'maintenance.lock'),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try:
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        yield
+    finally: os.close(fd)
 def run(args, capture=False):
     print(">>> "+" ".join(args),flush=True,file=sys.stderr)
+    if args and args[0]=="/usr/bin/apt-get" and "install" in args:
+        args=["/usr/bin/systemd-inhibit","--what=sleep:shutdown","--mode=block",
+              "--who=Aether Update","--why=Installazione dei componenti di sistema"]+args
     return subprocess.run(args,env=ENV,check=True,text=True,capture_output=capture)
 def safe_file(path, data):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -29,10 +50,12 @@ def require_installed():
         if run(["/usr/bin/dpkg-query","-W","-f=${db:Status-Status}",pkg],True).stdout!="installed":
             raise ValueError("Sistema Aether installato non rilevato.")
 def remote():
-    if not STATE.is_file() or not KEY.is_file(): return None
+    if not STATE.is_file() or not KEY.is_file() or not SOURCE.is_file(): return None
     d=json.loads(STATE.read_text())
     d["url"]=validate_url(d["url"])
     if d["channel"] not in CHANNELS: raise ValueError("Canale non valido")
+    if not re.fullmatch(r"[A-Fa-f0-9]{40,64}",d.get("fingerprint","")): raise ValueError("Fingerprint non valido")
+    if SOURCE.read_text()!=source_text(d): raise ValueError("La configurazione del repository è stata modificata: verificare le fonti APT.")
     return d
 def validate_url(url):
     p=urlsplit(url)
@@ -45,15 +68,17 @@ def switch_channel(channel):
     if channel not in CHANNELS: raise ValueError("Canale non valido")
     d=remote()
     if not d: raise ValueError("Repository remoto non configurato.")
-    old=d.copy(); d["channel"]=channel
-    safe_file(SOURCE,source_text(d))
-    try: run(APT+["update","--error-on=any"])
-    except subprocess.CalledProcessError:
-        safe_file(SOURCE,source_text(old)); raise
-    safe_file(STATE,json.dumps(d)+"\n")
-def prepare():
+    with maintenance_lock():
+        old=d.copy(); d["channel"]=channel
+        safe_file(SOURCE,source_text(d))
+        try: run(APT+["update","--error-on=any"])
+        except subprocess.CalledProcessError:
+            safe_file(SOURCE,source_text(old)); raise
+        safe_file(STATE,json.dumps(d)+"\n")
+def prepare(require_steam=True):
     run(["/usr/bin/dpkg","--add-architecture","i386"])
     run(APT+["update","--error-on=any"])
+    if not require_steam: return
     p=run(["/usr/bin/apt-cache","policy","steam-installer"],True).stdout
     if "Candidate: (none)" in p or "Candidate:" not in p:
         raise ValueError("steam-installer non disponibile: verificare contrib nei repository Debian trixie.")
@@ -61,17 +86,53 @@ def prepare():
     if "Candidate: (none)" in p or "Candidate:" not in p:
         raise ValueError("Indice i386 mancante: controllare che le fonti Debian non limitino Architectures ad amd64.")
 def snapshot_if_supported():
+    readiness=json.loads(run(["/usr/bin/aether-system","preflight"],True).stdout)
+    if readiness.get("allowed") is not True:
+        raise ValueError("Installazione bloccata: "+"; ".join(str(x) for x in readiness.get("blockers",["preflight non disponibile"])))
     d=json.loads(run(["/usr/bin/aether-system","status"],True).stdout)
     if d["snapshots"]["supported"]: run(["/usr/bin/aether-system","snapshot"])
 def install_pkgs(names):
     snapshot_if_supported()
-    run(APT+["update","--error-on=any"])
-    run(APT+["--assume-yes","--no-remove","install"]+names)
+    with maintenance_lock():
+        run(APT+["update","--error-on=any"])
+        run(APT+["--assume-yes","--no-remove","install"]+names)
 def vmware():
     kind=run(["/usr/bin/systemd-detect-virt"],True).stdout.strip()
     if kind!="vmware": raise ValueError("VMware non rilevato: nessun driver installato.")
     install_pkgs(["open-vm-tools","open-vm-tools-desktop"])
     run(["/usr/bin/systemctl","enable","--now","open-vm-tools.service"])
+def scheduled_reboot():
+    try:
+        if REBOOT_STATE.is_symlink() or not REBOOT_STATE.is_file() or not SYSTEM_SCHEDULE.is_file(): return None
+        data=json.loads(REBOOT_STATE.read_text())
+        schedule=dict(line.split("=",1) for line in SYSTEM_SCHEDULE.read_text().splitlines() if "=" in line)
+        if (data.get("boot_id")!=BOOT_ID.read_text().strip() or schedule.get("MODE")!="reboot"
+                or schedule.get("USEC")!=data.get("usec")): return None
+        return {"scheduled_for":data["scheduled_for"],"minutes":data["minutes"]}
+    except (OSError,ValueError,KeyError): return None
+def schedule_reboot(minutes):
+    if minutes not in ("15","30","60"): raise ValueError("Sono consentiti 15, 30 o 60 minuti.")
+    if SYSTEM_SCHEDULE.exists(): raise ValueError("Esiste già un arresto o riavvio programmato. Verificarlo prima di continuare.")
+    parent=REBOOT_STATE.parent
+    if parent.is_symlink(): raise ValueError("Directory di stato non valida.")
+    parent.mkdir(mode=0o755,exist_ok=True)
+    st=parent.stat()
+    if st.st_uid!=0 or st.st_mode & 0o022: raise ValueError("Permessi della directory di stato non validi.")
+    run(["/usr/sbin/shutdown","-r","+"+minutes,"Riavvio richiesto da Aether Update. Salva il lavoro aperto."])
+    try:
+        values=dict(line.split("=",1) for line in SYSTEM_SCHEDULE.read_text().splitlines() if "=" in line)
+        if values.get("MODE")!="reboot": raise ValueError("Programmazione del riavvio non confermata.")
+        when=int(values["USEC"])/1_000_000
+        data={"boot_id":BOOT_ID.read_text().strip(),"minutes":int(minutes),"usec":values["USEC"],
+              "scheduled_for":dt.datetime.fromtimestamp(when,dt.timezone.utc).isoformat()}
+        safe_file(REBOOT_STATE,json.dumps(data)+"\n")
+    except (OSError,KeyError,ValueError):
+        run(["/usr/sbin/shutdown","-c"])
+        raise
+def cancel_reboot():
+    if not scheduled_reboot(): raise ValueError("Nessun riavvio programmato da Aether da annullare.")
+    run(["/usr/sbin/shutdown","-c"])
+    REBOOT_STATE.unlink(missing_ok=True)
 def enroll(url, key_path, fingerprint, channel):
     # CLI root only. Verify supplied public key before trusting it.
     url=validate_url(url)
@@ -98,27 +159,44 @@ def enroll(url, key_path, fingerprint, channel):
 def main():
     args=sys.argv[1:]
     if args==["status"]:
-        print(json.dumps({"remote":remote(),"version":run(["/usr/bin/dpkg-query","-W","-f=${Version}","aether-update"],True).stdout}))
+        print(json.dumps({"remote":remote(),"version":run(["/usr/bin/dpkg-query","-W","-f=${Version}","aether-update"],True).stdout,
+                          "scheduled_reboot":scheduled_reboot()}))
         return
     require_installed()
     # Serialize compatibility and channel operations. APT itself locks its database.
     import fcntl
     lock=os.open("/run/aether-update-admin.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-    if args==["prepare"]: prepare()
+    if args==["prepare"]:
+        with maintenance_lock(): prepare()
     elif args==["steam"]:
-        snapshot_if_supported();prepare()
-        # Vendor neutral client; Mesa packages can be added separately for AMD/Intel.
-        run(APT+["--assume-yes","--no-remove","install","steam-installer"])
+        snapshot_if_supported()
+        with maintenance_lock():
+            prepare()
+            # Vendor neutral client; Mesa packages can be added separately for AMD/Intel.
+            run(APT+["--assume-yes","--no-remove","install","steam-installer"])
     elif args==["mesa"]:
-        snapshot_if_supported();prepare()
-        run(APT+["--assume-yes","--no-remove","install","mesa-vulkan-drivers","libglx-mesa0:i386","mesa-vulkan-drivers:i386","libgl1-mesa-dri:i386"])
+        snapshot_if_supported()
+        with maintenance_lock():
+            prepare(require_steam=False)
+            run(APT+["--assume-yes","--no-remove","install","mesa-vulkan-drivers","libglx-mesa0:i386","mesa-vulkan-drivers:i386","libgl1-mesa-dri:i386"])
     elif args==["vmware"]: vmware()
     elif args==["flatpak"]:
         install_pkgs(["flatpak","plasma-discover-backend-flatpak"])
         run(["/usr/bin/flatpak","remote-add","--system","--if-not-exists","flathub","https://flathub.org/repo/flathub.flatpakrepo"])
+    elif args==["media"]: install_pkgs(["haruna","ffmpeg"])
+    elif args==["printing"]:
+        install_pkgs(["cups","system-config-printer","sane-utils","simple-scan"])
+        run(["/usr/bin/systemctl","enable","--now","cups.service"])
+    elif args==["reboot"]:
+        with maintenance_lock(): run(["/usr/bin/systemctl","reboot"])
+    elif len(args)==2 and args[0]=="schedule-reboot":
+        with maintenance_lock(): schedule_reboot(args[1])
+    elif args==["cancel-reboot"]:
+        with maintenance_lock(): cancel_reboot()
     elif len(args)==2 and args[0]=="channel": switch_channel(args[1])
-    elif len(args)==5 and args[0]=="enroll": enroll(*args[1:])
+    elif len(args)==5 and args[0]=="enroll":
+        with maintenance_lock(): enroll(*args[1:])
     else: raise ValueError("Azione non riconosciuta.")
 if __name__=="__main__":
     try: main()

@@ -15,9 +15,9 @@ Column {
         ColumnLayout {
             anchors.centerIn: parent
             spacing: 12
-            Image { source: "qrc:/data/aether-control.svg"; Layout.preferredWidth: 80; Layout.preferredHeight: 80; sourceSize.width: 160; sourceSize.height: 160; Layout.alignment: Qt.AlignHCenter }
+            Image { source: "qrc:/data/aether.svg"; Layout.preferredWidth: 80; Layout.preferredHeight: 80; sourceSize.width: 160; sourceSize.height: 160; Layout.alignment: Qt.AlignHCenter }
             Text { text: "Aether OS"; color: page.c.text; font.pixelSize: 34; font.letterSpacing: -1.2; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter }
-            Text { text: "1.0.0-rc.1"; color: page.c.accent; font.pixelSize: 14; Layout.alignment: Qt.AlignHCenter }
+            Text { text: "Control " + backend.systemInfo.controlVersion; color: page.c.accent; font.pixelSize: 14; Layout.alignment: Qt.AlignHCenter }
             Text { text: "Rilascio candidato · Collaudo hardware da completare"; color: page.c.secondary; font.pixelSize: 11; Layout.alignment: Qt.AlignHCenter }
         }
     }
@@ -30,7 +30,7 @@ Column {
             x: 22; y: 22; width: parent.width - 44
             spacing: 15
             Text { text: "Sistema"; color: page.c.text; font.pixelSize: 17; font.weight: Font.DemiBold }
-            InfoRow { label: "Base"; value: "Debian GNU/Linux 13 · trixie"; Layout.fillWidth: true }
+            InfoRow { label: "Base"; value: backend.systemInfo.base; Layout.fillWidth: true }
             InfoRow { label: "Architettura"; value: backend.systemInfo.architecture; Layout.fillWidth: true }
             InfoRow { label: "Kernel"; value: backend.systemInfo.kernel; Layout.fillWidth: true }
             InfoRow { label: "Sessione grafica"; value: backend.systemInfo.session; Layout.fillWidth: true }

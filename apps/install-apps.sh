@@ -23,7 +23,9 @@ fi
 install -d "$aether_apps_target/usr/bin" "$aether_apps_target/usr/share/applications" \
     "$aether_apps_target/usr/share/icons/hicolor/scalable/apps" "$aether_apps_target/usr/share/doc/aether-control"
 install -m 0755 "$aether_apps_build/aether-control" "$aether_apps_target/usr/bin/aether-control"
-install -m 0644 "$aether_apps_source/data/org.aetheros.Control.desktop" "$aether_apps_target/usr/share/applications/"
+for aether_apps_entry in "$aether_apps_source"/data/org.aetheros.*.desktop; do
+    install -m 0644 "$aether_apps_entry" "$aether_apps_target/usr/share/applications/"
+done
 install -m 0644 "$aether_apps_source/data/aether-control.svg" "$aether_apps_target/usr/share/icons/hicolor/scalable/apps/"
 install -m 0644 "$aether_apps_source/README.md" "$aether_apps_target/usr/share/doc/aether-control/README.md"
 echo "Aether Control installed into $aether_apps_target"

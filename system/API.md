@@ -12,7 +12,7 @@ Read-only status commands do not require root. Missing hardware measurements are
 ```json
 {
   "schema_version": 1,
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.3",
   "timestamp_utc": "ISO-8601 timestamp",
   "profile": "efficiency",
   "power_source": "unknown",
@@ -59,7 +59,8 @@ Read-only status commands do not require root. Missing hardware measurements are
     "name": "tlp",
     "available": false,
     "version": null,
-    "conflicts": []
+    "conflicts": [],
+    "conflict_check_available": null
   },
   "capabilities": {
     "epp": false,
@@ -83,6 +84,18 @@ instantaneous estimates, not measured endurance. `batteries` contains the same
 per-pack measurements and a `telemetry_basis` field. Peripheral batteries are
 excluded. RAPL reports package energy counters; package watts require two
 samples, so status does not invent an instantaneous CPU power value.
+
+RC3 additionally returns `thermal` and `pressure`. `thermal` contains
+`available`, nullable `cpu_max_c`, and `sensors:[{id,label,celsius,source}]`.
+Only passive CPU/ACPI sensor classes are read; disk and discrete-GPU temperature
+devices are excluded. It provides no fan-control or throttling guarantee.
+`pressure` contains `available`, `source`, and `cpu`, `memory`, `io`, each with
+nullable `some`/`full` objects. A populated object has `avg10_percent`,
+`avg60_percent`, `avg300_percent`, `total_us` from the kernel's PSI counters.
+These are workload-stall measurements, not RAM-use percentages or health scores.
+Each battery also includes nullable `cycle_count` and
+`charge_thresholds:{start_percent,end_percent,reported,writable_via_aether:false}`.
+Thresholds are reported only; this release does not change charge thresholds.
 
 Apply through Polkit with fixed arguments, never a shell:
 
@@ -110,6 +123,10 @@ are created mode 0600, and must be exported as a normal user. The report include
 interval samples, weighted mean battery watts, measured CPU utilization and
 RAPL package watts when readable. No hostname, username, battery serial, IP/MAC
 address or SSID is included. This command does not create a service or timer.
+CPU means are weighted by the actual measured interval, including a shorter
+final interval; `cpu_measurement_seconds` reports coverage. Samples add nullable
+CPU temperature and 10-second CPU/memory PSI observations. RAPL readings already
+obtained for a sample are reused without a second sensor read.
 
 ## Maintenance
 
@@ -119,8 +136,12 @@ address or SSID is included. This command does not create a service or timer.
 | --- | --- |
 | `storage` | `root_filesystem`, `root_source`, `root_subvolume`, `is_live`, `total_gib`, `available_gib`, `used_gib` |
 | `snapshots` | `supported`, `reason`, `count`, `items`, `rollback_available:false`, `recovery_method` |
-| `updates` | `backend:"apt"`, `available`, `upgrade_allowed`, `last_refresh_utc`, `authentication_checks_disabled:false`, `aether_release_repository:false`, `scope` |
+| `updates` | `backend:"apt"`, `available`, `upgrade_allowed`, `last_refresh_utc`, `authentication_checks_disabled:false`, `aether_release_repository`, `repository`, `scope` |
 | `security` | `secure_boot` (boolean or null), `kernel_lockdown` (text or null) |
+| `release` | `os:{name,id,version_id}`, `manifest:{version,name,base,channel}`, `components:[{name,version,status}]`, `running_kernel` |
+| `restart` | `level`, `required`, `recommended`, `reasons`, `packages`, `running_kernel`, `automatic_restart:false`, `certainty` |
+| `preflight` | `allowed`, `blockers`, `warnings`, `available_gib`, `battery:{present,percent,power_source}`, `minimum_battery_percent:30`, `package_database_checked` |
+| `history` | `count`, latest eight `items`, `limit:8`, `retention:40`, `source` |
 
 The top level also includes `schema_version` and `version`.
 
@@ -130,16 +151,83 @@ The top level also includes `schema_version` and `version`.
 | `storage --json` | User | Read root volume usage and filesystem |
 | `snapshots --json` | User | List known snapshots; no automatic recovery claim |
 | `check-updates --json` | User | APT simulation using existing indexes; no downloads |
+| `preflight --json` | User | Check installed-session, available space, battery and `dpkg --audit` |
+| `history --json` | User | Read up to 40 recent Aether maintenance transactions |
+| `recovery-plan ID --json` | User | Validate the selected manifest and show manual recovery scope |
 | `refresh` | `pkexec` | Refresh APT indexes with repository authentication checks enabled |
 | `upgrade` | `pkexec` | Refresh indexes, create Btrfs snapshot when supported, upgrade without package removals |
 | `snapshot` | `pkexec` | Create and verify a read-only Btrfs root snapshot |
+| `clean-cache` | `pkexec` | Run fixed `apt-get clean`, report measured archive bytes removed |
+| `remove-snapshot ID` | `pkexec` | Remove only a validated, manifest-owned, read-only Aether subvolume |
 
-Checking updates returns `{ok,count,packages:[{name,installed,candidate}],source,
-refreshed:false,message}`. The GUI should offer index refresh before treating a
-cached result as current. Mutations return `ok`, `operation`, `message` and their
-operation-specific data. Upgrade returns `snapshot` (or null), `upgraded`,
-`reboot_required` (true or null when no reliable marker exists) and
-`reboot_recommended` for a changed kernel. Read the message even after success.
+Checking updates returns `{ok,count,packages:[{name,installed,candidate,
+download_bytes}],source,refreshed:false,message,restart,download_bytes,
+download_size_kind,download_required_bytes,download_size_note}`. Sizes come
+from exact candidate versions in local APT package metadata. A missing or
+ambiguous size is `null`. `download_size_kind` is `archive-size-before-cache`:
+cached archives can reduce network traffic, so `download_required_bytes` remains
+null. The GUI must label this as package/archive size, not guaranteed remaining
+network transfer. Refresh indexes before treating cached availability as current.
+
+Mutations return `ok`, `operation`, `transaction_id`, `message` and their
+operation-specific data. Upgrade also returns `snapshot` (or null), `upgraded`,
+`restart`, `preflight`, `reboot_required` and `reboot_recommended`. It refreshes
+authenticated indexes, checks package state, holds a logind sleep/shutdown
+inhibitor on a running systemd system, snapshots supported Btrfs roots, upgrades
+without removals, and verifies every planned candidate against installed dpkg
+versions. A zero APT exit with incorrect or unconfigured versions is failure.
+APT itself still enforces its package database locks and disk-space requirements.
+
+`restart.level` is `none`, `app`, `session`, `reboot` or `unknown`. A real
+`/run/reboot-required` marker sets `required:true`. Otherwise `required` is
+`null`, never a certification that no restart is needed. Known Aether upgrades
+since this boot determine recommendations: application changes suggest reopening
+apps, desktop/graphics changes suggest a new session, and kernel, firmware,
+drivers or core runtime changes suggest rebooting. An unfinished operation adds
+an uncertainty reason. `certainty` is `system-marker` or
+`known-Aether-transactions-only`; changes made by other package managers are not
+inferred from absence of a marker. A session recommendation is retained until
+the next boot; no claim is made to track every application's lifetime. The
+maintenance helper never restarts the computer automatically.
+When no verified Aether upgrade transaction exists for this boot, `level` is
+`unknown` and `required` stays `null` unless the concrete system marker exists.
+In particular, the first local RC1/RC2 bundle installation does not invent an
+Aether transaction history. Its installer verifies component versions and gives
+explicit manual restart guidance; the next Update Center read remains honest
+about the missing transaction history.
+
+History items contain `id`, `operation`, `status`, `started_at_utc`,
+`finished_at_utc`, `aether_version`, `boot_id`, `phase`, `package_count`,
+`packages`, `snapshot_id`. Upgrade records add `packages_verified`,
+`packages_truncated`, `preflight`, `inhibitor`, and `restart`; failures add
+`error` and may add `verification_failures`. A record's `status` is `running`,
+`succeeded`, `failed` or `interrupted`. The next locked writer marks an abandoned
+running record interrupted. History is atomically replaced under the shared
+maintenance lock, capped at 40 records and 2 MiB. Displayed package lists are
+capped at 200; counts and restart classification use the full transaction.
+An Aether transaction history is not a complete audit of unrelated package tools.
+
+`release.manifest` prefers `/usr/share/aether/release.json`; installed component
+versions come from dpkg, not UI version labels. Repository status requires
+consistent remote configuration, Deb822 source and key presence. It does not
+replace APT's signature verification during actual index refresh.
+
+### Progress stream
+
+The final stdout is exactly one JSON value. During mutations, stderr can contain
+newline-delimited events prefixed with `AETHER_PROGRESS `:
+
+```json
+{"schema_version":1,"type":"progress","phase":"install","percent":42.5,"source":"APT::Status-Fd","message":"Configuring curl","package":"curl"}
+```
+
+This example documents the shape; it is not a measured result. Numeric progress
+comes only from APT `pmstatus`/`dlstatus` on a dedicated inherited descriptor.
+Ordinary package output cannot impersonate progress. Percentages apply to the
+current APT download/install phase. Preflight, refresh, check, snapshot, verify,
+clean-cache and complete phases normally have `percent:null` and `type:"phase"`.
+The frontend must not invent an overall completion percentage from elapsed time.
+Detailed APT logs are root-only and bounded in `/var/log/aether/maintenance.log`.
 
 Live upgrades are disabled because their overlay is temporary. Snapshot controls
 must be disabled when `snapshots.supported` is false. A Btrfs snapshot excludes
@@ -153,6 +241,8 @@ status and non-identifying hardware model information. An optional
 `--benchmark 60` adds a measured interval. New files only, normal user only.
 The report's physical-test fields remain `not_run`; users can attach their
 separate test results without representing fixtures or VM checks as real tests.
+Repository URLs, boot IDs and maintenance error/output details are omitted from
+exported history. The local GUI can still inspect the maintenance outcomes.
 
 GUI polling should be active only while a relevant window is visible. The
 utilities have no persistent background loop.

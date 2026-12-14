@@ -36,11 +36,18 @@ elif [ -f "$system_target/lib/systemd/system/tlp.service" ]; then
 fi
 # One owner of CPU/EPP/platform policies. KDE PowerDevil still owns brightness/lid UI.
 ln -sfn /dev/null "$system_target/etc/systemd/system/power-profiles-daemon.service"
-printf '%s\n' efficiency > "$system_target/var/lib/aether-power/profile"
-chmod 0644 "$system_target/var/lib/aether-power/profile"
+if [ -L "$system_target/var/lib/aether-power/profile" ]; then
+  echo 'Refusing a symbolic link for the saved energy profile.' >&2
+  exit 2
+fi
+if [ ! -e "$system_target/var/lib/aether-power/profile" ]; then
+  printf '%s\n' efficiency > "$system_target/var/lib/aether-power/profile"
+  chmod 0644 "$system_target/var/lib/aether-power/profile"
+fi
 for system_document in README.md API.md RECOVERY.md; do
   if [ -f "$system_source/$system_document" ]; then
     install -Dm644 "$system_source/$system_document" "$system_target/usr/share/doc/aether-os/power/$system_document"
   fi
 done
+install -Dm644 "$system_source/RECOVERY.md" "$system_target/usr/share/doc/aether-system/RECOVERY.md"
 echo 'Aether Power and maintenance utilities installed.'

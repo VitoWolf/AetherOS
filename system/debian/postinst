@@ -1,0 +1,122 @@
+#!/usr/bin/python3 -I
+"""Preserve the selected profile when the old package-owned state file is removed.
+
+This self-contained file is deliberately identical in preinst and postinst:
+preinst executes before the new package's Python modules have been unpacked.
+SPDX-License-Identifier: GPL-3.0-or-later
+"""
+import contextlib
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+
+PROFILES = ("ultra", "efficiency", "balanced", "performance")
+STATE = Path("/var/lib/aether-power")
+SAFE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C"}
+
+
+def checked_directory(path, owner=0):
+    if not path.is_absolute():
+        raise RuntimeError("The power state directory must be absolute")
+    current = Path("/")
+    for part in path.parts[1:]:
+        current /= part
+        if not current.exists() and not current.is_symlink():
+            current.mkdir(mode=0o755)
+        info = current.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != owner or info.st_mode & 0o022:
+            raise RuntimeError("Unsafe energy state directory: " + str(current))
+
+
+def read_profile(path, owner=0):
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(descriptor, "rb") as handle:
+        info = os.fstat(handle.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != owner or info.st_mode & 0o022 or info.st_nlink != 1:
+            raise RuntimeError("Unsafe saved energy profile: " + str(path))
+        value = handle.read(64).decode("ascii", errors="replace").strip()
+        return value if value in PROFILES else None
+
+
+def write_profile(path, profile):
+    if profile not in PROFILES or path.is_symlink():
+        raise RuntimeError("Refusing an invalid energy profile or symbolic link")
+    descriptor, temporary = tempfile.mkstemp(prefix=".profile-", dir=path.parent)
+    try:
+        os.fchmod(descriptor, 0o644)
+        with os.fdopen(descriptor, "w", encoding="ascii") as handle:
+            handle.write(profile + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        directory_fd = os.open(path.parent, os.O_DIRECTORY | os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(temporary)
+
+
+def migrate(stage, action, state=STATE):
+    # No CLI path override exists. The optional argument permits fixture tests.
+    if (stage, action) not in (("preinst", "install"), ("preinst", "upgrade"), ("postinst", "configure")):
+        return
+    checked_directory(state)
+    profile, preserved = state / "profile", state / "profile.upgrade-preserved"
+    if stage == "preinst":
+        selected = read_profile(profile)
+        if selected:
+            write_profile(preserved, selected)
+    else:
+        # A previous RC1 DEB shipped /var/lib/aether-power/profile as ordinary
+        # package data. dpkg removes that obsolete file during unpack; recover
+        # the user's choice from the separately captured, unowned state.
+        selected = read_profile(preserved) or read_profile(profile) or "efficiency"
+        write_profile(profile, selected)
+        preserved.unlink(missing_ok=True)
+
+
+def configure_service():
+    if not Path("/run/systemd/system").is_dir():
+        return
+    subprocess.run(["/usr/bin/systemctl", "daemon-reload"], env=SAFE_ENV, check=True, timeout=30)
+    # Respect policy-rc.d, administrator masks and chroot service policy. The
+    # existing oneshot reconciles supported hardware settings; no new poller.
+    helper = Path("/usr/bin/deb-systemd-invoke")
+    if helper.is_file():
+        result = subprocess.run([str(helper), "restart", "aether-power.service"], env=SAFE_ENV,
+                                check=False, timeout=100)
+        if result.returncode:
+            print("Aether: saved energy profile was retained, but applying it failed; inspect aether-power.service.", file=sys.stderr)
+
+
+def main(argv=None, stage=None):
+    if os.geteuid() != 0:
+        raise RuntimeError("The package energy migration requires root")
+    if os.environ.get("DPKG_ROOT", "") not in ("", "/"):
+        raise RuntimeError("Chrootless DPKG_ROOT installation is unsupported; refusing host modifications")
+    argv = sys.argv[1:] if argv is None else argv
+    stage = stage or Path(sys.argv[0]).name
+    if stage not in ("preinst", "postinst"):
+        raise RuntimeError("Expected a preinst or postinst maintainer script")
+    action = argv[0] if argv else ""
+    migrate(stage, action)
+    if stage == "postinst" and action == "configure":
+        configure_service()
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+        print("Aether energy profile migration failed: " + str(error), file=sys.stderr)
+        raise SystemExit(1)

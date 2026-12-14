@@ -7,9 +7,13 @@ Rectangle {
     radius: 22
     border.width: 1
     border.color: highlighted ? c.accent : c.border
-    gradient: Gradient {
-        GradientStop { position: 0; color: Qt.lighter(card.c.surface, 1.035) }
-        GradientStop { position: 1; color: card.c.surface }
-    }
+    color: c.surface
     antialiasing: true
+    // A static highlight, not an offscreen blur pass. KWin handles background
+    // translucency when available; the backend selects opaque fallback colors.
+    Rectangle {
+        x: 18; y: 1; width: Math.max(0, parent.width - 36); height: 1
+        color: card.c.highlight
+        opacity: card.highlighted ? 1 : 0.6
+    }
 }

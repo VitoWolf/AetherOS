@@ -28,3 +28,21 @@ function batteryState(value) {
     var names = {Discharging:"In uso", Charging:"In carica", Full:"Carica completa", "Not charging":"Carica sospesa", Unknown:"Stato non disponibile"};
     return names[value] || value || "Stato non disponibile";
 }
+
+function restart(value) {
+    var names = {reboot:"Riavvio richiesto", session:"Rientro nella sessione consigliato", app:"Riapri le applicazioni", none:"Nessun riavvio richiesto", unknown:"Nessuna richiesta rilevata"};
+    return names[value] || "Verifica del riavvio non disponibile";
+}
+function date(value) {
+    if (!value) return "Data non disponibile";
+    var d = new Date(value);
+    return isNaN(d.getTime()) ? String(value) : d.toLocaleString(Qt.locale("it_IT"), "dd MMM yyyy · HH:mm");
+}
+function operation(value) {
+    var names = {upgrade:"Aggiornamento pacchetti", refresh:"Indice aggiornamenti", snapshot:"Snapshot del sistema", "clean-cache":"Pulizia cache", "remove-snapshot":"Rimozione snapshot"};
+    return names[value] || value || "Operazione di sistema";
+}
+function operationStatus(value) {
+    var names = {success:"Completata", succeeded:"Completata", completed:"Completata", failed:"Non completata", running:"In corso", pending:"In attesa", interrupted:"Interrotta"};
+    return names[value] || value || "Stato non disponibile";
+}

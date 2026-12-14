@@ -26,7 +26,10 @@ class Backend final : public QObject {
     Q_PROPERTY(QVariantMap storage READ storage NOTIFY storageChanged)
     Q_PROPERTY(QVariantMap updates READ updates NOTIFY updatesChanged)
     Q_PROPERTY(QVariantMap security READ security NOTIFY securityChanged)
-    Q_PROPERTY(QVariantMap actions READ actions CONSTANT)
+    Q_PROPERTY(QVariantMap maintenance READ maintenance NOTIFY maintenanceChanged)
+    Q_PROPERTY(QVariantMap compatibility READ compatibility NOTIFY compatibilityChanged)
+    Q_PROPERTY(bool glassEnabled READ glassEnabled NOTIFY themeChanged)
+    Q_PROPERTY(QVariantMap actions READ actions NOTIFY actionsChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY operationChanged)
     Q_PROPERTY(bool cancellable READ cancellable NOTIFY operationChanged)
     Q_PROPERTY(QString operationTitle READ operationTitle NOTIFY operationChanged)
@@ -50,6 +53,10 @@ public:
     QVariantMap storage() const { return m_storage; }
     QVariantMap updates() const { return m_updates; }
     QVariantMap security() const { return m_security; }
+    QVariantMap maintenance() const { return m_maintenance; }
+    QVariantMap compatibility() const { return m_compatibility; }
+    bool glassEnabled() const;
+    void setCompositorBlurAvailable(bool available);
     QVariantMap actions() const { return m_actions; }
     bool busy() const { return m_operation != nullptr; }
     bool cancellable() const { return m_cancellable && busy(); }
@@ -69,11 +76,15 @@ public:
     Q_INVOKABLE void setAccent(const QString &accent);
     Q_INVOKABLE void setWallpaper(const QUrl &wallpaper);
     Q_INVOKABLE void setWifi(bool enabled);
+    Q_INVOKABLE void setBluetooth(bool enabled);
     Q_INVOKABLE void setVolume(int percent);
     Q_INVOKABLE void toggleMute();
     Q_INVOKABLE void setBrightness(int percent);
     Q_INVOKABLE void sessionAction(const QString &action);
     Q_INVOKABLE void systemAction(const QString &action);
+    Q_INVOKABLE void removeSnapshot(const QString &identifier);
+    Q_INVOKABLE void migrateDesktop();
+    Q_INVOKABLE void compatibilityAction(const QString &action);
     Q_INVOKABLE void startBackup(const QUrl &source, const QUrl &destination);
     Q_INVOKABLE void cancelOperation();
     Q_INVOKABLE void exportDiagnostics();
@@ -88,12 +99,16 @@ signals:
     void storageChanged();
     void updatesChanged();
     void securityChanged();
+    void maintenanceChanged();
+    void compatibilityChanged();
+    void actionsChanged();
     void operationChanged();
     void notificationChanged();
     void samplingChanged();
 
 private slots:
     void networkPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
+    void bluetoothPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
 
 private:
     using Completion = std::function<void(bool, const QByteArray &, const QString &)>;
@@ -106,6 +121,9 @@ private:
     void readControls();
     void readStorage();
     void readUpdates();
+    void readMaintenance();
+    void readCompatibility();
+    void readBluetooth();
     void readAppearance();
     void readSecurity();
     void applyAppearance(const QString &argument);
@@ -120,7 +138,10 @@ private:
     QString m_wallpaper;
     QString m_customAccent;
     bool m_windowActive = false;
+    bool m_compositorBlurAvailable = false;
+    QString m_bluetoothAdapter;
     QVariantMap m_system, m_power, m_monitor, m_controls, m_storage, m_updates, m_security, m_actions;
+    QVariantMap m_maintenance, m_compatibility;
     QTimer m_monitorTimer, m_powerTimer;
     QFileSystemWatcher m_settingsWatch;
     QSet<QString> m_reads;

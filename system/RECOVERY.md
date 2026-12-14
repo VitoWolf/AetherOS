@@ -1,4 +1,4 @@
-# Recovery scope for Aether OS 1.0.0-rc.1
+# Recovery scope for Aether OS 1.0.0-rc.3
 
 This build creates read-only Btrfs root snapshots when installed on Btrfs.
 It does **not** provide a tested automatic boot-menu rollback, an immutable
@@ -18,6 +18,20 @@ multiple package managers in parallel. Finishing the interrupted package
 operation is often sufficient; choosing to replace the root filesystem is a
 separate recovery action.
 
+RC3 records its maintenance outcomes in `/var/lib/aether-system/history.json`.
+Read `aether-system history --json` for the latest operation, phase, timestamps,
+package count and error. `aether-system preflight --json` performs a read-only
+package audit. A `failed`, `interrupted` or unfinished `running` record is not a
+completed update. The next locked maintenance operation marks an abandoned
+running record interrupted; a power loss can therefore leave a running record
+visible until another operation starts. Full APT output is in the administrator
+log `/var/log/aether/maintenance.log`.
+
+Updating files and loading them into the running session are separate events.
+RC3 reports application, session and reboot recommendations. It does not reboot
+automatically. `/run/reboot-required` is positive evidence when present; its
+absence alone does not certify that the running kernel and services are current.
+
 ## Snapshot contents
 
 Snapshots are stored below `/.aether-snapshots/`. Their identifiers use
@@ -28,6 +42,22 @@ A root snapshot includes ordinary files in that root subvolume. It does not
 include nested subvolumes such as a separate home subvolume, other mounted
 filesystems, separate `/boot`, or the EFI System Partition. A snapshot on the
 same disk does not protect against that disk failing.
+
+`aether-system recovery-plan SNAPSHOT_ID --json` validates the matching Aether
+manifest and returns the manual recovery scope without modifying the machine.
+The installed guide is `/usr/share/doc/aether-system/RECOVERY.md`.
+
+To reclaim space from an unwanted Aether snapshot, select it in Recovery and
+confirm removal, or run `pkexec /usr/bin/aether-system remove-snapshot SNAPSHOT_ID`.
+The helper accepts only exact Aether IDs below `/.aether-snapshots`, rejects
+symlinks, requires a matching ownership manifest and verifies the actual Btrfs
+read-only property. It never accepts an arbitrary filesystem path. A failed
+Btrfs deletion retains its manifest; block reclamation after success can be
+asynchronous. There is no automatic snapshot pruning in this release.
+
+`pkexec /usr/bin/aether-system clean-cache` clears downloaded APT archives and
+reports measured cache bytes removed. It does not uninstall software, run an
+automatic package autoremove or delete personal files.
 
 ## Manual restoration from Live media
 

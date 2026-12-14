@@ -1,6 +1,6 @@
 # Aether Power and maintenance
 
-Native Linux power integration for Aether OS `1.0.0-rc.1`, targeting Debian 13
+Native Linux power integration for Aether OS `1.0.0-rc.3`, targeting Debian 13
 with TLP 1.8. The implementation uses standard-library Python for short-lived
 control operations and telemetry. It does not run a resident Python service.
 The desktop itself is Qt/Plasma; these utilities are a command backend.
@@ -12,14 +12,22 @@ The desktop itself is Qt/Plasma; these utilities are a command backend.
   discharge, charging power, dual-battery aggregation and runtime estimates.
 - CPU driver/EPP/platform capabilities, memory use, GPU runtime state and
   on-demand RAPL package-energy sampling where permitted.
+- Passive CPU/ACPI temperatures, CPU/memory/I/O pressure, reported battery
+  cycle counts and read-only charge-threshold telemetry. Missing data stays null.
 - One-shot boot reconciliation; TLP owns kernel tunables and handles hardware
   events. A separate desktop path watcher adapts visual effects without polling.
 - Signed-repository APT update checks, manual upgrades and honest capability
   reporting. No unsigned Aether release repository or OTA server is invented.
+- Actual APT phase progress on a separate pipe, package archive-size estimates,
+  low-battery/disk/package-state preflight, sleep/shutdown inhibition during
+  upgrades, and verification of installed candidate versions after APT finishes.
+- Bounded transaction history, installed component versions and conservative
+  app/session/reboot recommendations. Failed or interrupted work remains visible.
 - Read-only Btrfs snapshots on installed Btrfs systems, including verification
   of the resulting read-only property. Live and ext4 are explicitly unsupported
   for this snapshot operation. No automatic bootable rollback is claimed.
 - Privacy-conscious local diagnostics and on-demand power benchmark reports.
+- Explicit APT-cache cleanup and guarded removal of selected owned snapshots.
 - AC-only index maintenance/trim/indexer service overrides. Automatic package
   installation is disabled; the user initiates upgrades.
 
@@ -48,7 +56,11 @@ in Ultra. During Live USB sessions, USB autosuspend is disabled to keep the
 running system's backing medium available. Test an installed system before
 comparing final endurance with another OS.
 
-The profile writer refuses to act while a competing power manager is active.
+The profile writer refuses to act while a competing power manager is active or
+its state cannot be verified on a running systemd installation. A single batch
+service query replaces three separate systemctl invocations. Existing selected
+profiles are preserved through package upgrades, including migration away from
+RC1's package-owned `/var/lib/aether-power/profile` file.
 The image masks `power-profiles-daemon.service`; KDE PowerDevil still owns
 brightness, screen blanking, user idle and lid interactions. TLP handles CPU
 and device tunables. `aether-power.service` is `Type=oneshot`, then exits.
@@ -130,8 +142,25 @@ is presented as achieved by this code alone.
 APT uses existing Debian repositories with authentication checks enabled. The
 upgrader refreshes indexes, optionally snapshots a supported Btrfs root, and
 uses `upgrade --with-new-pkgs --no-remove`. It preserves modified configuration
-files and does not automatically reboot. APT errors are surfaced to the GUI;
+files and does not automatically reboot. Low battery below 30% off AC, Live
+sessions, insufficient initial root space and unfinished dpkg configuration
+prevent an upgrade before installation begins. A logind inhibitor is held only
+for the upgrade; it is released on completion or failure. APT exit status and
+actual installed versions must both confirm success. APT errors are surfaced to the GUI;
 logs are stored root-only in `/var/log/aether/maintenance.log`.
+
+The updater reports the actual APT download or installation phase. Index refresh
+and verification can remain indeterminate; there is no elapsed-time completion
+simulation. Package archive sizes come from APT indexes and may exceed the
+actual network download when packages are cached. Up to 40 Aether transactions
+are retained under an atomic maintenance lock. A failed operation does not
+become a success merely because the desktop continues running.
+
+`aether-system status --json` separates currently installed component versions
+from the running kernel and from restart advice. The absence of Debian's
+optional reboot marker is not proof that every running process is current.
+The helper distinguishes app/session/reboot recommendations, keeps uncertain
+states explicit and never schedules a restart by itself.
 
 Snapshotted root data is not a full machine backup. Separate `/home`, `/boot`
 and EFI partitions are not included. Recoverability requires matching kernel,
@@ -144,6 +173,12 @@ Required packages: `python3`, `tlp`, `polkitd`, `pkexec`, `util-linux` and the
 standard Debian APT stack. Add `btrfs-progs` for Btrfs snapshots. `powertop` is
 useful for optional manual investigation but is never run with blanket autotune.
 The installer is for a prepared image tree and refuses `/` as the build target.
+The binary package uses `Pre-Depends: python3` for isolated maintainer scripts.
+Its new payload must omit `/var/lib/aether-power/profile`; preinst captures
+existing state before dpkg removes obsolete RC1 package data, and postinst
+restores it atomically, reloads systemd and requests the existing oneshot service
+through `deb-systemd-invoke`, respecting service policy. A fresh install defaults
+to Efficiency. Image staging preserves a profile that already exists.
 
 ```sh
 sh system/install-system.sh /absolute/path/to/rootfs
@@ -152,7 +187,9 @@ python3 -m unittest discover -s system/tests -v
 
 Tests cover sensor conversion, multiple batteries, absence/error cases,
 privilege boundaries, TLP failure rollback, signed APT options, snapshot guards,
-counter calculations, Polkit scope and the TLP/systemd boot ordering. They do not prove physical battery or
+counter calculations, real child-process progress pipes, interrupted history,
+package version verification, profile migration, sensor nullability, weighted
+benchmark intervals, Polkit scope and the TLP/systemd boot ordering. They do not prove physical battery or
 resume behavior. [API.md](API.md) defines the UI integration contract.
 
 ## Primary implementation references
@@ -163,6 +200,9 @@ resume behavior. [API.md](API.md) defines the UI integration contract.
 - [TLP USB exclusions](https://linrunner.de/tlp/settings/usb.html)
 - [TLP suspend-mode compatibility guidance](https://linrunner.de/tlp/settings/platform.html)
 - [Linux power supply class](https://docs.kernel.org/power/power_supply_class.html)
+- [Linux pressure stall information](https://docs.kernel.org/accounting/psi.html)
+- [APT's machine-readable progress protocol](https://github.com/Debian/apt/blob/main/doc/progress-reporting.md)
+- [systemd sleep/shutdown inhibition](https://www.freedesktop.org/software/systemd/man/latest/systemd-inhibit.html)
 - [Btrfs subvolume documentation](https://btrfs.readthedocs.io/en/latest/btrfs-subvolume.html)
 - [Polkit pkexec manual](https://www.freedesktop.org/software/polkit/docs/latest/pkexec.1.html)
 - [KDE PowerDevil DDC/CI documentation](https://github.com/KDE/powerdevil#troubleshooting-ddcci-monitor-brightness-controls)

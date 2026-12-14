@@ -19,6 +19,7 @@ PlasmoidItem {
     readonly property bool playing: playbackStatus === Mpris.PlaybackStatus.Playing
     readonly property string trackTitle: player?.track || player?.identity || i18n("Nessun contenuto")
     readonly property string artistName: player?.artist ?? ""
+    readonly property string albumName: player?.album ?? ""
     readonly property string artwork: player?.artUrl ?? ""
     readonly property bool canToggle: !!player && (playing ? player.canPause : player.canPlay)
 
@@ -91,11 +92,13 @@ PlasmoidItem {
             }
 
             PlasmaComponents.ToolButton {
+                property bool wasExpanded: false
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 8
                 flat: true
                 Accessible.name: i18n("Apri i controlli multimediali: %1", root.trackTitle)
-                onClicked: root.expanded = !root.expanded
+                onPressed: wasExpanded = root.expanded
+                onClicked: root.expanded = !wasExpanded
                 contentItem: ColumnLayout {
                     spacing: 0
                     PlasmaComponents.Label {
@@ -133,22 +136,30 @@ PlasmoidItem {
     }
 
     fullRepresentation: Item {
-        implicitWidth: Kirigami.Units.gridUnit * 20
-        implicitHeight: Kirigami.Units.gridUnit * 16
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 16
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 14
+        implicitWidth: Kirigami.Units.gridUnit * 24
+        implicitHeight: Kirigami.Units.gridUnit * 20
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 20
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 17
 
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: Kirigami.Units.largeSpacing * 2
             spacing: Kirigami.Units.smallSpacing
 
-            PlasmaComponents.Label {
+            RowLayout {
                 Layout.fillWidth: true
-                text: i18n("AETHER ISLAND")
-                font.pixelSize: 10
-                font.letterSpacing: 2
-                opacity: 0.65
+                PlasmaComponents.Label {
+                    Layout.fillWidth: true
+                    text: i18n("AETHER ISLAND")
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    font.letterSpacing: 1.8
+                    opacity: 0.65
+                }
+                PlasmaComponents.Label {
+                    text: root.playing ? i18n("In riproduzione") : i18n("In pausa")
+                    font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    color: Kirigami.Theme.highlightColor
+                }
             }
             Item { Layout.fillHeight: true }
             RowLayout {
@@ -157,7 +168,7 @@ PlasmoidItem {
                 Rectangle {
                     Layout.preferredWidth: 100
                     Layout.preferredHeight: 100
-                    radius: 12
+                    radius: 20
                     color: root.alphaColor(Kirigami.Theme.textColor, 0.06)
                     Kirigami.Icon {
                         anchors.centerIn: parent
@@ -200,6 +211,15 @@ PlasmoidItem {
                     }
                     PlasmaComponents.Label {
                         Layout.fillWidth: true
+                        text: root.albumName
+                        visible: text.length > 0
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                        opacity: 0.6
+                    }
+                    PlasmaComponents.Label {
+                        Layout.fillWidth: true
                         text: root.player?.identity ?? ""
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
@@ -209,6 +229,18 @@ PlasmoidItem {
                 }
             }
             Item { Layout.fillHeight: true }
+            // Index 0 is the native automatic player multiplexer. The model
+            // follows an explicitly selected player until that player exits.
+            PlasmaComponents.ComboBox {
+                id: playerSelector
+                Layout.fillWidth: true
+                model: mediaModel
+                textRole: "identity"
+                currentIndex: mediaModel.currentIndex
+                visible: count > 2
+                Accessible.name: i18n("Scegli il lettore multimediale")
+                onActivated: index => { mediaModel.currentIndex = index; }
+            }
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 20

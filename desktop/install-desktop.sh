@@ -19,9 +19,11 @@ install -d "$root/usr/share" "$root/usr/bin" "$root/usr/libexec" \
 cp -R "$base/share/." "$root/usr/share/"
 cp -R "$base/skel/." "$root/etc/skel/"
 install -m 0755 "$base/bin/aether-appearance" "$root/usr/bin/aether-appearance"
+install -m 0755 "$base/bin/aether-desktop-migrate" "$root/usr/bin/aether-desktop-migrate"
 install -m 0755 "$base/bin/aether-session-start" "$root/usr/libexec/aether-session-start"
 install -m 0644 "$base/systemd/aether-appearance.path" "$root/usr/lib/systemd/user/"
 install -m 0644 "$base/systemd/aether-appearance.service" "$root/usr/lib/systemd/user/"
+install -m 0644 "$base/systemd/aether-desktop-migration.service" "$root/usr/lib/systemd/user/"
 install -m 0644 "$base/autostart/aether-session.desktop" "$root/etc/xdg/autostart/"
 
 # Seed the full palette. Qt and GTK integration see the right colours from the
@@ -46,7 +48,7 @@ config['General']['fixed'] = 'Monospace,10,-1,5,50,0,0,0,0,0'
 config['KDE'].update({'LookAndFeelPackage': 'org.aetheros.glass.desktop',
                       'widgetStyle': 'Breeze', 'SingleClick': 'false',
                       'AnimationDurationFactor': '0'})
-config['Icons'] = {'Theme': 'breeze'}
+config['Icons'] = {'Theme': 'Aether'}
 config['Toolbar style'] = {'ToolButtonStyle': 'IconOnly'}
 config['KFileDialog Settings'] = {'Show Preview': 'true', 'Show hidden files': 'false'}
 destination = target / 'etc/skel/.config/kdeglobals'

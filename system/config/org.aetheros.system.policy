@@ -26,4 +26,20 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">snapshot</annotate>
   </action>
+  <action id="org.aetheros.system.clean-cache">
+    <description>Clean downloaded package archives</description>
+    <description xml:lang="it">Libera la cache dei pacchetti scaricati</description>
+    <message>Administrator authentication is required to clean the APT package cache.</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">clean-cache</annotate>
+  </action>
+  <action id="org.aetheros.system.remove-snapshot">
+    <description>Remove a selected Aether system snapshot</description>
+    <description xml:lang="it">Rimuovi lo snapshot Aether selezionato</description>
+    <message>Administrator authentication is required to remove this read-only Aether snapshot.</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove-snapshot</annotate>
+  </action>
 </policyconfig>

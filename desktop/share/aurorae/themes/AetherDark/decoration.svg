@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="280" height="100"><defs>
  <style id="current-color-scheme" type="text/css">
-  .ColorScheme-Background { color:#1a202d; }
-  .ColorScheme-Text { color:#edf2fb; }
-  .ColorScheme-Highlight { color:#82b0ff; }
+  .ColorScheme-Background { color:#191b23; }
+  .ColorScheme-Text { color:#f5f6fa; }
+  .ColorScheme-Highlight { color:#7bbaff; }
  </style>
  <linearGradient id="edge-top" x1="0" y1="0" x2="0" y2="1">
   <stop offset="0" stop-color="#ffffff" stop-opacity=".32"/>
@@ -42,4 +42,4 @@
 <rect id="decoration-inactive-hint-top-margin" x="100" y="80" width="6" height="6" fill="#ff00ff"/>
 <rect id="decoration-inactive-hint-bottom-margin" x="100" y="80" width="6" height="6" fill="#ff00ff"/>
 <rect id="decoration-inactive-hint-left-margin" x="100" y="80" width="6" height="6" fill="#ff00ff"/>
-<rect id="decoration-inactive-hint-right-margin" x="100" y="80" width="6" height="6" fill="#ff00ff"/><rect id="decoration-maximized-center" x="200" y="0" width="64" height="64" fill="#1a202d"/></svg>
+<rect id="decoration-inactive-hint-right-margin" x="100" y="80" width="6" height="6" fill="#ff00ff"/><rect id="decoration-maximized-center" x="200" y="0" width="64" height="64" fill="#191b23"/></svg>

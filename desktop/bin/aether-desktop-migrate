@@ -1,0 +1,245 @@
+#!/usr/bin/python3
+"""Upgrade existing Aether panels on request, with a private backup first.
+
+Run as the signed-in desktop user. At login, the version-gated service upgrades
+only existing Aether panels, with a backup; the same operation can be requested
+from Control. Wallpaper, dock launchers and appearance.json remain untouched.
+stdout is a single JSON object for Aether Control.
+SPDX-License-Identifier: GPL-3.0-or-later
+"""
+from __future__ import annotations
+
+import argparse
+import configparser
+from datetime import datetime, timezone
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+VERSION = "1.0.0-rc.3"
+SCRIPT = Path("/usr/share/aether/desktop/rc3-layout.js")
+FILES = ("plasma-org.kde.plasma.desktop-appletsrc", "kdeglobals", "kwinrc",
+         "plasmarc", "kglobalshortcutsrc", "aether/appearance.json")
+MAX_CONFIG_BYTES = 16 * 1024 * 1024
+SCHEMES = ("AetherDark", "AetherLight", "AetherOLED")
+
+
+def xdg_path(variable: str, fallback: str) -> Path:
+    path = Path(os.environ.get(variable, str(Path.home() / fallback)))
+    return path if path.is_absolute() else Path.home() / fallback
+
+
+def run(arguments: list[str]) -> str:
+    try:
+        result = subprocess.run(arguments, text=True, capture_output=True, check=False,
+                                timeout=20, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise RuntimeError(f"Comando non disponibile: {arguments[0]} ({error})") from error
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip()[:500]
+        raise RuntimeError(f"{Path(arguments[0]).name}: {detail or 'operazione non riuscita'}")
+    return result.stdout.strip()
+
+
+def dbus_tool() -> str:
+    if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        raise RuntimeError("Apri questa funzione dalla tua sessione desktop Plasma.")
+    for candidate in ("qdbus6", "qdbus-qt6", "/usr/lib/qt6/bin/qdbus"):
+        found = shutil.which(candidate)
+        if found:
+            return found
+    raise RuntimeError("qdbus per Qt 6 non è installato.")
+
+
+def inspect_layout(tool: str, *, apply: bool = False, script_path: Path = SCRIPT) -> dict:
+    source = script_path.read_text(encoding="utf-8")
+    if len(source) > 256 * 1024:
+        raise RuntimeError("Lo script di aggiornamento del desktop non è valido.")
+    script = "var AETHER_APPLY = " + ("true" if apply else "false") + ";\n" + source
+    output = run([tool, "org.kde.plasmashell", "/PlasmaShell",
+                  "org.kde.PlasmaShell.evaluateScript", script])
+    try:
+        data = json.loads(output)
+        if not isinstance(data, dict) or not isinstance(data.get("recognized"), list):
+            raise ValueError("Invalid layout inventory")
+    except (ValueError, TypeError) as error:
+        raise RuntimeError("Plasma non ha restituito un inventario del desktop valido.") from error
+    return data
+
+
+def read_state(state_dir: Path) -> dict:
+    try:
+        value = json.loads((state_dir / "desktop-v3.json").read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_json(path: Path, value: dict) -> None:
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(prefix=".aether-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump(value, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def backup_config(config_dir: Path, state_dir: Path, layout: dict) -> Path:
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    destination = state_dir / "desktop-backups" / (stamp + "-" + secrets.token_hex(4))
+    destination.mkdir(parents=True, mode=0o700)
+    manifest = {"version": VERSION, "created": stamp, "configDirectory": str(config_dir),
+                "files": {}, "layoutBefore": layout,
+                "scope": "On-disk configuration snapshot; restore only with Plasma stopped."}
+    try:
+        for relative in FILES:
+            source = config_dir / relative
+            try:
+                descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except FileNotFoundError:
+                manifest["files"][relative] = {"present": False}
+                continue
+            with os.fdopen(descriptor, "rb") as handle:
+                info = os.fstat(handle.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CONFIG_BYTES:
+                    raise RuntimeError(f"Configurazione non copiabile in sicurezza: {relative}")
+                data = handle.read(MAX_CONFIG_BYTES + 1)
+                if len(data) > MAX_CONFIG_BYTES:
+                    raise RuntimeError(f"Configurazione troppo grande: {relative}")
+            target = destination / "config" / relative
+            target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+            with target.open("xb") as handle:
+                os.fchmod(handle.fileno(), 0o600)
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            manifest["files"][relative] = {"present": True, "size": len(data),
+                                          "sha256": hashlib.sha256(data).hexdigest()}
+        write_json(destination / "manifest.json", manifest)
+        return destination
+    except Exception:
+        shutil.rmtree(destination)
+        raise
+
+
+def current_kde_settings(config_dir: Path) -> tuple[str, str]:
+    config = configparser.ConfigParser(interpolation=None, strict=False)
+    config.optionxform = str
+    try:
+        config.read(config_dir / "kdeglobals", encoding="utf-8")
+        return (config.get("General", "ColorScheme", fallback=""),
+                config.get("Icons", "Theme", fallback=""))
+    except (OSError, UnicodeError, configparser.Error):
+        # A custom or externally managed palette is never replaced by guessing.
+        return "", ""
+
+
+def pending(layout: dict, state_dir: Path) -> bool:
+    return bool(layout["recognized"]) and (read_state(state_dir).get("version") != VERSION
+        or any(not panel.get("hasQuickCenter", False) for panel in layout["recognized"]))
+
+
+def migrate(config_dir: Path, state_dir: Path, tool: str, *, script_path: Path = SCRIPT,
+            login: bool = False) -> dict:
+    if os.geteuid() == 0:
+        raise RuntimeError("Esegui l'aggiornamento come utente desktop, senza sudo.")
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock_fd = os.open(state_dir / "desktop-v3.lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(lock_fd, "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError("È già in corso un aggiornamento del desktop.") from error
+        before = inspect_layout(tool, script_path=script_path)
+        count = len(before["recognized"])
+        if not count:
+            if login and before.get("otherPanels", 0) > 0:
+                write_json(state_dir / "desktop-v3.json", {"version": VERSION, "preservedCustomLayout": True})
+                return {"ok": True, "changed": False, "panels": 0, "backup": None,
+                        "message": "Layout personale preservato: nessun pannello Aether da migrare."}
+            return {"ok": False, "changed": False, "panels": 0, "backup": None,
+                    "message": "Nessun pannello Aether riconosciuto: il layout personale è stato preservato. Puoi aggiungere Centro rapido dal menu Widget di Plasma."}
+        if login and all(panel.get("hasQuickCenter", False) for panel in before["recognized"]):
+            # A newly created RC3 session already uses current assets. Record
+            # completion without a redundant backup or preference rewrite.
+            write_json(state_dir / "desktop-v3.json", {"version": VERSION, "panels": before["recognized"]})
+            return {"ok": True, "changed": False, "panels": count, "backup": None,
+                    "message": "Il desktop usa già il layout Aether RC3."}
+        if not pending(before, state_dir):
+            return {"ok": True, "changed": False, "panels": count, "backup": None,
+                    "message": "Il desktop Aether RC3 è già aggiornato."}
+        backup = backup_config(config_dir, state_dir, before)
+        try:
+            # Keep the proven Breeze animation workaround before notifying any
+            # palette change. This does not reset unrelated KWin preferences.
+            run(["kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "KDE",
+                 "--key", "AnimationDurationFactor", "0"])
+            scheme, icons = current_kde_settings(config_dir)
+            if scheme in SCHEMES:
+                run(["plasma-apply-colorscheme", scheme])
+            if icons in ("breeze", "Aether"):
+                run(["kwriteconfig6", "--notify", "--file", "kdeglobals", "--group", "Icons",
+                     "--key", "Theme", "Aether"])
+            after = inspect_layout(tool, apply=True, script_path=script_path)
+            if not after["recognized"]:
+                raise RuntimeError("Il layout è cambiato durante l'aggiornamento. Ripeti dalla sessione Plasma.")
+            # Re-read the live shell before recording success. A stale marker
+            # must never hide a missing widget after a failed D-Bus operation.
+            verified = inspect_layout(tool, script_path=script_path)
+            if not verified["recognized"] or any(not panel.get("hasQuickCenter", False) for panel in verified["recognized"]):
+                raise RuntimeError("Centro rapido non risulta presente in tutti i pannelli Aether.")
+            write_json(state_dir / "desktop-v3.json", {"version": VERSION, "backup": str(backup),
+                                                       "panels": verified["recognized"]})
+        except Exception as error:
+            return {"ok": False, "changed": True, "panels": count, "backup": str(backup),
+                    "message": f"Aggiornamento incompleto. Il backup è disponibile: {error}"}
+        return {"ok": True, "changed": True, "panels": count, "backup": str(backup),
+                "message": "Desktop RC3 aggiornato. Sfondo, preferenze, applicazioni nel dock e pannelli personali sono stati preservati. Non serve riavviare il PC."}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--apply", action="store_true", help="Aggiorna i pannelli Aether dopo il backup")
+    group.add_argument("--status", action="store_true", help="Mostra lo stato, senza modifiche")
+    group.add_argument("--login", action="store_true", help="Migrazione una volta per versione, dalla sessione utente")
+    args = parser.parse_args(argv)
+    config_dir = xdg_path("XDG_CONFIG_HOME", ".config")
+    state_dir = xdg_path("XDG_STATE_HOME", ".local/state") / "aether"
+    try:
+        if args.login and read_state(state_dir).get("version") == VERSION:
+            result = {"ok": True, "changed": False, "panels": 0, "backup": None,
+                      "message": "Migrazione RC3 già completata per questo utente."}
+        else:
+            tool = dbus_tool()
+            if args.apply or args.login:
+                result = migrate(config_dir, state_dir, tool, login=args.login)
+            else:
+                layout = inspect_layout(tool)
+                count = len(layout["recognized"])
+                result = {"ok": True, "changed": False, "panels": count, "backup": None,
+                          "available": count > 0, "pending": pending(layout, state_dir),
+                          "message": "Pannelli Aether rilevati." if count else "Layout personale preservato."}
+    except (OSError, RuntimeError, ValueError) as error:
+        result = {"ok": False, "changed": False, "panels": 0, "backup": None, "message": str(error)}
+    result["version"] = VERSION
+    print(json.dumps(result, ensure_ascii=False))
+    return 0 if result["ok"] else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

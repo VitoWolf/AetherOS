@@ -57,7 +57,7 @@ from pathlib import Path
 import hashlib, json, os, re, subprocess, sys
 project, work = map(Path, sys.argv[1:])
 packages = set()
-for name in ('packages-runtime.txt', 'packages-build.txt'):
+for name in ('packages-runtime.txt', 'runtime-rc3.txt', 'packages-build.txt'):
     for line in (project / 'build-tools' / name).read_text().splitlines():
         value = line.split('#', 1)[0].strip()
         if not value:
@@ -170,7 +170,7 @@ image_command /bin/bash /aether-source/build-tools/configure-image.sh build \
 "$project/build-tools/build-component-packages.sh" "$rootfs" "$work/components" \
   2>&1 | tee "$work/evidence/component-packages.log"
 image_command /bin/bash -euo pipefail -c '
-  dpkg --force-confold -i /aether-components/aether-power_*.deb /aether-components/aether-desktop_*.deb /aether-components/aether-control_*.deb
+  dpkg --force-confold -i /aether-components/*.deb
 ' 2>&1 | tee "$work/evidence/component-install.log"
 image_command /bin/bash /aether-source/build-tools/configure-image.sh finalize \
   2>&1 | tee "$work/evidence/configure-finalize.log"

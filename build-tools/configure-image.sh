@@ -39,7 +39,7 @@ if [[ $1 == build ]]; then
 fi
 
 [[ -s "$evidence/native-build-complete" ]] || { echo 'The native build stage has not completed.' >&2; exit 1; }
-for package in aether-power aether-desktop aether-control; do
+for package in aether-runtime aether-release aether-power aether-desktop aether-control aether-update; do
   [[ $(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null) == installed ]] || {
     echo "Install the generated component package before finalizing: $package" >&2
     exit 1

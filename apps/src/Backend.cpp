@@ -5,6 +5,7 @@
 #include <QDateTime>
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDBusMetaType>
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
@@ -31,6 +32,15 @@
 #include <unistd.h>
 #include <pwd.h>
 
+using BluezInterfaces = QMap<QString, QVariantMap>;
+using BluezObjects = QMap<QDBusObjectPath, BluezInterfaces>;
+Q_DECLARE_METATYPE(BluezInterfaces)
+Q_DECLARE_METATYPE(BluezObjects)
+
+#ifndef AETHER_CONTROL_VERSION
+#define AETHER_CONTROL_VERSION "1.0.0-rc.3"
+#endif
+
 namespace {
 const QString powerCommand = QStringLiteral("/usr/bin/aether-power");
 const QString systemCommand = QStringLiteral("/usr/bin/aether-system");
@@ -42,6 +52,9 @@ const QString brightnessService = QStringLiteral("org.kde.Solid.PowerManagement"
 const QString brightnessPath = QStringLiteral("/org/kde/Solid/PowerManagement/Actions/BrightnessControl");
 const QString brightnessInterface = QStringLiteral("org.kde.Solid.PowerManagement.Actions.BrightnessControl");
 
+QString configRoot() {
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+}
 QString textFile(const QString &path) {
     return QString::fromStdString(aether::readText(path.toStdString())).trimmed();
 }
@@ -77,6 +90,8 @@ const QMap<QString, Action> &launchers() {
         {"music", {"/usr/bin/elisa", {}}},
         {"video", {"/usr/bin/haruna", {}}},
         {"screenshot", {"/usr/bin/spectacle", {}}},
+        {"steam", {"/usr/games/steam", {}}},
+        {"recovery-guide", {"/usr/bin/kate", {"/usr/share/doc/aether-system/RECOVERY.md"}}},
         {"installer", {"/usr/bin/aether-installer", {}}}
     };
     return values;
@@ -90,6 +105,8 @@ QProcessEnvironment processEnvironment() {
 }
 
 Backend::Backend(QObject *parent) : QObject(parent) {
+    qDBusRegisterMetaType<BluezInterfaces>();
+    qDBusRegisterMetaType<BluezObjects>();
     initializeSystem();
     m_power = {{"available", false}, {"error", "Lettura dei dati energetici…"}, {"battery", QVariantMap{}}};
     m_controls = {{"wifiSupported", false}, {"wifiEnabled", false}, {"volumeSupported", false}, {"brightnessSupported", false}};
@@ -105,6 +122,9 @@ Backend::Backend(QObject *parent) : QObject(parent) {
     QDBusConnection::systemBus().connect(networkService, networkPath,
         QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("PropertiesChanged"),
         this, SLOT(networkPropertiesChanged(QString,QVariantMap,QStringList)));
+    QDBusConnection::systemBus().connect("org.bluez", QString(),
+        "org.freedesktop.DBus.Properties", "PropertiesChanged",
+        this, SLOT(bluetoothPropertiesChanged(QString,QVariantMap,QStringList)));
     readAppearance();
     readMonitor();
     QTimer::singleShot(0, this, &Backend::refresh);
@@ -117,13 +137,17 @@ void Backend::initializeSystem() {
     for (const auto &line : textFile("/proc/cpuinfo").split('\n')) {
         if (line.startsWith("model name")) { cpuModel = line.section(':', 1).trimmed(); break; }
     }
-    QString distro = "Aether OS";
+    QString distro = "Aether OS", osVersion;
+    const auto account = getpwuid(geteuid());
+    const auto displayName = account ? QString::fromLocal8Bit(account->pw_gecos).section(',', 0, 0).trimmed() : QString();
     for (const auto &line : textFile("/etc/os-release").split('\n')) {
-        if (line.startsWith("PRETTY_NAME=")) { distro = line.mid(12).remove('"'); break; }
+        if (line.startsWith("PRETTY_NAME=")) distro = line.mid(12).remove('"');
+        if (line.startsWith("VERSION_ID=")) osVersion = line.mid(11).remove('"');
     }
     const bool live = QFileInfo::exists("/run/live/medium") || textFile("/proc/cmdline").contains("boot=live");
     m_system = {
-        {"name", "Aether OS"}, {"version", "1.0.0-rc.1"}, {"base", distro},
+        {"name", "Aether OS"}, {"version", osVersion.isEmpty() ? QString("Non rilevata") : osVersion}, {"base", distro},
+        {"controlVersion", AETHER_CONTROL_VERSION}, {"displayName", displayName},
         {"kernel", QString::fromLocal8Bit(kernel.release)}, {"architecture", QSysInfo::currentCpuArchitecture()},
         {"device", textFile("/sys/class/dmi/id/product_name")},
         {"cpu", cpuModel.isEmpty() ? QString("Non rilevata") : cpuModel},
@@ -134,39 +158,59 @@ void Backend::initializeSystem() {
     };
     for (auto item = launchers().cbegin(); item != launchers().cend(); ++item) {
         bool available = executable(item.value().program);
+        if (item.key() == "steam") available = executable("/usr/bin/steam") || executable("/usr/games/steam");
         if (item.key() == "installer") available = available && live && executable("/usr/bin/calamares");
+        if (item.key() == "recovery-guide") available = available && QFileInfo("/usr/share/doc/aether-system/RECOVERY.md").isReadable();
         m_actions[item.key()] = available;
     }
     m_actions["backup"] = executable("/usr/bin/rsync");
     m_actions["power"] = executable(powerCommand);
     m_actions["system"] = executable(systemCommand);
     m_actions["appearance"] = executable(appearanceCommand);
+    m_actions["desktop-migrate"] = executable("/usr/bin/aether-desktop-migrate");
+    m_actions["compatibility"] = executable("/usr/bin/aether-update-admin") && !live;
+    emit actionsChanged();
+}
+
+bool Backend::glassEnabled() const {
+    return m_compositorBlurAvailable && m_theme != "oled" && m_effects != "off" &&
+        m_effects != "reduced" && m_power.value("profile").toString() != "ultra";
+}
+
+void Backend::setCompositorBlurAvailable(bool available) {
+    if (m_compositorBlurAvailable == available) return;
+    m_compositorBlurAvailable = available;
+    emit themeChanged();
 }
 
 QVariantMap Backend::colors() const {
     const bool light = m_theme == "light";
     const bool oled = m_theme == "oled";
+    const bool glass = glassEnabled();
+    const auto accent = m_customAccent.isEmpty() ? (light ? "#2868cf" : "#7bbaff") : m_customAccent;
     return {
-        {"background", light ? "#edf0f7" : oled ? "#000000" : "#10131c"},
-        {"sidebar", light ? "#eef0f7" : oled ? "#08090d" : "#151924"},
-        {"surface", light ? "#f8f9fd" : oled ? "#111319" : "#1c2230"},
-        {"surfaceRaised", light ? "#ffffff" : oled ? "#171b24" : "#252d3e"},
-        {"border", light ? "#d8ddeb" : "#363e51"},
-        {"text", light ? "#161b2c" : "#f0f3ff"},
-        {"secondary", light ? "#5c647a" : "#a4aec5"},
-        {"tertiary", light ? "#727e96" : "#76839e"},
-        {"accent", m_customAccent.isEmpty() ? (light ? "#6257dd" : "#b0a7ff") : m_customAccent},
-        {"accentBg", light ? "#e4e1fc" : "#302c4b"},
-        {"green", light ? "#16825f" : "#6bddb1"},
-        {"greenBg", light ? "#def5eb" : "#183a31"},
-        {"amber", light ? "#997019" : "#f4cb82"},
-        {"red", light ? "#bf3d56" : "#ff91a4"},
-        {"light", light}, {"oled", oled}
+        {"background", light ? (glass ? "#e8f0f2f7" : "#f0f2f7") : oled ? "#000000" : (glass ? "#e6101116" : "#101116")},
+        {"sidebar", light ? (glass ? "#ccf5f7fb" : "#e8ecf3") : oled ? "#090a0d" : (glass ? "#d01d202b" : "#191b23")},
+        {"surface", light ? (glass ? "#c8ffffff" : "#ffffff") : oled ? "#101115" : (glass ? "#b5232935" : "#191b23")},
+        {"surfaceRaised", light ? "#ffffff" : oled ? "#17191f" : "#272c3b"},
+        {"border", light ? "#d0d5df" : "#353844"},
+        {"text", light ? "#171a25" : "#f5f6fa"},
+        {"secondary", light ? "#50586b" : "#a8adbf"},
+        {"tertiary", light ? "#747d8e" : "#7c859c"},
+        {"accent", accent}, {"accentBg", light ? "#e0eaff" : "#21344e"},
+        {"green", light ? "#14775b" : "#83d7bd"},
+        {"greenBg", light ? "#def3eb" : "#1c352f"},
+        {"amber", light ? "#9b6818" : "#f1cb85"},
+        {"red", light ? "#b7344c" : "#ff99ad"},
+        {"violet", light ? "#7b54cc" : "#b9a2ef"},
+        {"cyan", light ? "#087d92" : "#7dcdd9"},
+        {"highlight", light ? "#baffffff" : "#24ffffff"},
+        {"light", light}, {"oled", oled}, {"glass", glass}
     };
 }
 
 void Backend::setPage(const QString &page) {
-    static const QSet<QString> pages = {"overview", "control", "power", "monitor", "storage", "updates", "apps", "appearance", "security", "about"};
+    static const QSet<QString> pages = {"overview", "control", "power", "monitor", "storage", "updates", "apps", "appearance", "security", "about", "gaming", "recovery"};
     if (!pages.contains(page) || m_page == page) return;
     m_page = page;
     emit pageChanged();
@@ -203,6 +247,8 @@ void Backend::refresh() {
     if (m_page == "updates") readUpdates();
     if (m_page == "appearance") readAppearance();
     if (m_page == "security") readSecurity();
+    if (m_page == "overview" || m_page == "updates" || m_page == "recovery" || m_page == "about") readMaintenance();
+    if (m_page == "gaming") { readCompatibility(); readPower(); }
 }
 
 void Backend::runRead(const QString &key, const QString &program, const QStringList &args, Completion done) {
@@ -240,6 +286,7 @@ void Backend::runRead(const QString &key, const QString &program, const QStringL
 void Backend::readPower() {
     runRead("power", powerCommand, {"status", "--json"}, [this](bool ok, const QByteArray &data, const QString &error) {
         const auto result = jsonObject(data);
+        const auto previousProfile = m_power.value("profile").toString();
         if (ok && result.contains("battery")) {
             m_power = result;
             m_power["available"] = true;
@@ -250,6 +297,7 @@ void Backend::readPower() {
                 {"error", error.isEmpty() ? "Dati energetici non disponibili su questo sistema." : error}};
         }
         emit powerChanged();
+        if (previousProfile != m_power.value("profile").toString()) emit themeChanged();
     });
 }
 
@@ -346,6 +394,7 @@ void Backend::readControls() {
     });
     readVolume();
     readBrightness();
+    readBluetooth();
 }
 
 void Backend::networkPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &) {
@@ -475,13 +524,132 @@ void Backend::readUpdates() {
     });
 }
 
+void Backend::readMaintenance() {
+    runRead("maintenance", systemCommand, {"status", "--json"}, [this](bool ok, const QByteArray &data, const QString &error) {
+        m_maintenance = ok ? jsonObject(data) : QVariantMap{{"error", error}};
+        m_maintenance["available"] = ok;
+        emit maintenanceChanged();
+    });
+}
+
+void Backend::readCompatibility() {
+    if (m_reads.contains("compatibility")) return;
+    QVariantList components;
+    const QList<QVariantMap> definitions = {
+        {{"key", "steam"}, {"name", "Steam"}, {"icon", "input-gaming"}, {"packages", QStringList{"steam-installer"}}},
+        {{"key", "mesa"}, {"name", "Mesa e Vulkan a 32 bit"}, {"icon", "video-display"},
+            {"packages", QStringList{"mesa-vulkan-drivers:i386", "libglx-mesa0:i386", "libgl1-mesa-dri:i386"}}},
+        {{"key", "vmware"}, {"name", "Integrazione VMware"}, {"icon", "computer"}, {"packages", QStringList{"open-vm-tools-desktop"}}},
+        {{"key", "flatpak"}, {"name", "Flatpak"}, {"icon", "applications-all"}, {"packages", QStringList{"flatpak"}}}
+    };
+    QStringList query = {"-W", "-f=${Package}\t${Architecture}\t${db:Status-Status}\t${Version}\n"};
+    const auto machine = textFile("/sys/class/dmi/id/product_name") + " " + textFile("/sys/class/dmi/id/sys_vendor");
+    for (auto component : definitions) {
+        component["supported"] = component.value("key").toString() == "vmware"
+            ? machine.contains("vmware", Qt::CaseInsensitive)
+            : (component.value("key").toString() == "flatpak" || QSysInfo::currentCpuArchitecture() == "x86_64");
+        component["installed"] = false;
+        component["version"] = QVariant();
+        query.append(component.value("packages").toStringList());
+        components.push_back(component);
+    }
+    m_compatibility = {{"items", components}, {"checking", true}, {"helperAvailable", m_actions.value("compatibility")}, {"error", ""}};
+    emit compatibilityChanged();
+    runRead("compatibility", "/usr/bin/dpkg-query", query,
+        [this](bool ok, const QByteArray &data, const QString &error) {
+            QMap<QString, QString> installed;
+            // dpkg-query exits 1 if any optional package is absent. Parse valid
+            // installed rows, and require every package of a component set.
+            for (const auto &line : QString::fromUtf8(data).split('\n')) {
+                const auto fields = line.split('\t');
+                if (fields.size() != 4 || fields[2] != "installed") continue;
+                installed[fields[0]] = fields[3];
+                installed[fields[0] + ":" + fields[1]] = fields[3];
+            }
+            auto components = m_compatibility.value("items").toList();
+            for (auto &value : components) {
+                auto component = value.toMap();
+                const auto packages = component.value("packages").toStringList();
+                bool complete = !packages.isEmpty();
+                for (const auto &package : packages) complete = complete && installed.contains(package);
+                component["installed"] = complete;
+                component["version"] = complete ? QVariant(installed.value(packages.first())) : QVariant();
+                value = component;
+            }
+            m_compatibility["items"] = components;
+            m_compatibility["checking"] = false;
+            if (!ok && data.isEmpty() && !error.contains("no packages found matching")) m_compatibility["error"] = error;
+            emit compatibilityChanged();
+        });
+}
+
+void Backend::compatibilityAction(const QString &action) {
+    static const QMap<QString, QString> actions = {
+        {"steam", "Installazione di Steam"}, {"mesa", "Installazione delle librerie grafiche a 32 bit"},
+        {"vmware", "Installazione dell'integrazione VMware"}, {"flatpak", "Installazione di Flatpak e configurazione Flathub"}
+    };
+    if (!actions.contains(action) || !m_actions.value("compatibility").toBool()) return;
+    runOperation(actions.value(action), "/usr/bin/pkexec", {"/usr/bin/aether-update-admin", action});
+}
+
+void Backend::readBluetooth() {
+    auto message = QDBusMessage::createMethodCall("org.bluez", "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects");
+    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 3000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        QDBusPendingReply<BluezObjects> reply = *watcher;
+        m_controls["bluetoothSupported"] = false;
+        m_controls["bluetoothEnabled"] = false;
+        m_controls["bluetoothConnected"] = 0;
+        m_bluetoothAdapter.clear();
+        if (!reply.isError()) {
+            const auto objects = reply.value();
+            for (auto item = objects.cbegin(); item != objects.cend(); ++item) {
+                if (!item.value().contains("org.bluez.Adapter1")) continue;
+                const auto adapter = item.value().value("org.bluez.Adapter1");
+                m_bluetoothAdapter = item.key().path();
+                m_controls["bluetoothSupported"] = true;
+                m_controls["bluetoothEnabled"] = adapter.value("Powered").toBool();
+                m_controls["bluetoothName"] = adapter.value("Alias");
+                break;
+            }
+            int connected = 0;
+            for (auto item = objects.cbegin(); item != objects.cend(); ++item)
+                if (item.value().contains("org.bluez.Device1") && item.value().value("org.bluez.Device1").value("Connected").toBool()) ++connected;
+            m_controls["bluetoothConnected"] = connected;
+        }
+        emit controlsChanged();
+        watcher->deleteLater();
+    });
+}
+
+void Backend::bluetoothPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &) {
+    if (interface == "org.bluez.Adapter1" && changed.contains("Powered")) {
+        if (m_page == "control" && m_windowActive) readBluetooth();
+    } else if (interface == "org.bluez.Device1" && changed.contains("Connected")) {
+        if (m_page == "control" && m_windowActive) readBluetooth();
+    }
+}
+
+void Backend::setBluetooth(bool enabled) {
+    if (m_bluetoothAdapter.isEmpty() || !m_controls.value("bluetoothSupported").toBool()) return;
+    auto message = QDBusMessage::createMethodCall("org.bluez", m_bluetoothAdapter, "org.freedesktop.DBus.Properties", "Set");
+    message << QString("org.bluez.Adapter1") << QString("Powered") << QVariant::fromValue(QDBusVariant(enabled));
+    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message, 5000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        QDBusPendingReply<> reply = *watcher;
+        if (reply.isError()) notify("Bluetooth non modificato: " + reply.error().message(), true);
+        readBluetooth();
+        watcher->deleteLater();
+    });
+}
+
 void Backend::readAppearance() {
-    const QStringList watchPaths = {QDir::homePath() + "/.config", QDir::homePath() + "/.config/aether",
-        QDir::homePath() + "/.config/aether/appearance.json", QDir::homePath() + "/.config/kdeglobals"};
+    const QStringList watchPaths = {configRoot(), configRoot() + "/aether",
+        configRoot() + "/aether/appearance.json", configRoot() + "/kdeglobals"};
     for (const auto &path : watchPaths)
         if (QFileInfo::exists(path) && !m_settingsWatch.files().contains(path) && !m_settingsWatch.directories().contains(path))
             m_settingsWatch.addPath(path);
-    auto preferences = jsonObject(textFile(QDir::homePath() + "/.config/aether/appearance.json").toUtf8());
+    auto preferences = jsonObject(textFile(configRoot() + "/aether/appearance.json").toUtf8());
     const auto scheme = preferences.value("scheme").toString();
     if (scheme == "dark" || scheme == "light" || scheme == "oled") m_theme = scheme;
     const auto effects = preferences.value("effects").toString();
@@ -490,7 +658,7 @@ void Backend::readAppearance() {
     m_wallpaper = preferences.value("wallpaper").toString();
     m_customAccent.clear();
     if (m_accent == "wallpaper") {
-        QSettings settings(QDir::homePath() + "/.config/kdeglobals", QSettings::IniFormat);
+        QSettings settings(configRoot() + "/kdeglobals", QSettings::IniFormat);
         auto components = settings.value("General/AccentColor").toStringList();
         if (components.size() == 1) components = components.first().split(',');
         if (components.size() >= 3) {
@@ -507,7 +675,7 @@ void Backend::readAppearance() {
 }
 
 void Backend::readSecurity() {
-    QSettings lock(QDir::homePath() + "/.config/kscreenlockerrc", QSettings::IniFormat);
+    QSettings lock(configRoot() + "/kscreenlockerrc", QSettings::IniFormat);
     const auto account = getpwuid(geteuid());
     m_security = {{"account", account ? QString::fromLocal8Bit(account->pw_name) : QString("Non rilevato")},
         {"uid", static_cast<qulonglong>(geteuid())},
@@ -567,7 +735,8 @@ void Backend::openAction(const QString &action) {
         notify("Questa applicazione non è installata nell'immagine corrente.", true);
         return;
     }
-    const auto command = launchers().value(action);
+    auto command = launchers().value(action);
+    if (action == "steam") command.program = executable("/usr/games/steam") ? "/usr/games/steam" : "/usr/bin/steam";
     if (!QProcess::startDetached(command.program, command.args)) notify("Impossibile avviare l'applicazione.", true);
 }
 
@@ -583,6 +752,10 @@ void Backend::sessionAction(const QString &action) {
     if (action == "lock") {
         bus = QDBusConnection::sessionBus();
         message = QDBusMessage::createMethodCall("org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.ScreenSaver", "Lock");
+    } else if (action == "reboot") {
+        if (busy()) { notify("Attendi la conclusione dell’operazione prima di riavviare.", true); return; }
+        message = QDBusMessage::createMethodCall("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "Reboot");
+        message << true;
     } else if (action == "suspend" || action == "hibernate") {
         message = QDBusMessage::createMethodCall("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager",
             action == "suspend" ? "Suspend" : "Hibernate");
@@ -600,10 +773,22 @@ void Backend::systemAction(const QString &action) {
     static const QMap<QString, QString> titles = {
         {"refresh", "Aggiornamento dell'indice dei pacchetti"},
         {"upgrade", "Installazione degli aggiornamenti"},
-        {"snapshot", "Creazione dello snapshot"}
+        {"snapshot", "Creazione dello snapshot"},
+        {"clean-cache", "Pulizia dei pacchetti scaricati"}
     };
     if (!titles.contains(action)) return;
     runOperation(titles.value(action), "/usr/bin/pkexec", {systemCommand, action});
+}
+
+void Backend::removeSnapshot(const QString &identifier) {
+    static const QRegularExpression allowed("^aether-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}\\z");
+    if (!allowed.match(identifier).hasMatch()) return;
+    runOperation("Rimozione dello snapshot", "/usr/bin/pkexec", {systemCommand, "remove-snapshot", identifier});
+}
+
+void Backend::migrateDesktop() {
+    if (!m_actions.value("desktop-migrate").toBool() || busy()) return;
+    runOperation("Aggiornamento del desktop Aether", "/usr/bin/aether-desktop-migrate", {"--apply"});
 }
 
 void Backend::runOperation(const QString &title, const QString &program, const QStringList &args, bool cancellable) {
@@ -621,7 +806,7 @@ void Backend::runOperation(const QString &title, const QString &program, const Q
         if (m_operationLog.size() > 32000) m_operationLog = m_operationLog.right(32000);
         emit operationChanged();
     });
-    const auto finish = [this, process](int code, const QString &message) {
+    const auto finish = [this, process, program](int code, const QString &message) {
         if (process->property("finished-handled").toBool()) return;
         process->setProperty("finished-handled", true);
         m_operationLog.append(QString::fromLocal8Bit(process->readAllStandardOutput()));
@@ -631,12 +816,20 @@ void Backend::runOperation(const QString &title, const QString &program, const Q
         m_cancellable = false;
         emit operationChanged();
         if (cancelled) notify("Copia interrotta. La cartella di destinazione contiene un backup parziale.", true);
+        else if (code == 0 && program == "/usr/bin/aether-desktop-migrate") {
+            const auto outcome = jsonObject(m_operationLog.toUtf8());
+            const auto backup = outcome.value("backup").toString();
+            notify(outcome.value("message", "Desktop aggiornato.").toString() + (backup.isEmpty() ? QString() : " Copia salvata: " + backup));
+            readAppearance();
+        }
         else if (code == 0) notify("Operazione completata.");
         else if (code == 126 || code == 127) notify("Operazione annullata o autorizzazione non concessa.", true);
         else notify("L'operazione non è stata completata. Consulta i dettagli.", true);
         readPower();
         if (m_page == "storage") readStorage();
         if (m_page == "updates") readUpdates();
+        if (m_page == "updates" || m_page == "recovery" || m_page == "overview") readMaintenance();
+        if (m_page == "gaming") { initializeSystem(); readCompatibility(); }
         process->deleteLater();
     };
     connect(process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
@@ -678,7 +871,7 @@ void Backend::exportDiagnostics() {
         systemReport.remove("homeUrl");
         QJsonObject report{
             {"created_at", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
-            {"application", "Aether Control 1.0.0-rc.1"},
+            {"application", QString("Aether Control ") + AETHER_CONTROL_VERSION},
             {"system", QJsonObject::fromVariantMap(systemReport)},
             {"power", QJsonObject::fromVariantMap(m_power)},
             {"monitor", QJsonObject::fromVariantMap(m_monitor)},

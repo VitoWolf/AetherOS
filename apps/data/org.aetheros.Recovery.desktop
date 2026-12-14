@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ripristino Aether
+Exec=/usr/bin/aether-control --page recovery
+Icon=aether-recovery
+Terminal=false
+NoDisplay=true
+Categories=Settings;System;Qt;
+StartupNotify=true
+StartupWMClass=aether-control

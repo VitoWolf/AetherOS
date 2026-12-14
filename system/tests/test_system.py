@@ -45,7 +45,8 @@ class MaintenanceTests(unittest.TestCase):
 
     def test_non_root_cannot_run_mutations(self):
         with mock.patch.object(system.os, "geteuid", return_value=1000), mock.patch.object(system, "run") as command:
-            for operation in (system.refresh, system.upgrade, system.snapshot):
+            for operation in (system.refresh, system.upgrade, system.snapshot, system.clean_cache,
+                              lambda: system.remove_snapshot("aether-20261214T120000Z-0123abcd")):
                 with self.assertRaises(system.SystemError):
                     operation()
             command.assert_not_called()
@@ -139,9 +140,9 @@ class MaintenanceTests(unittest.TestCase):
                 self.assertEqual(defaults.findtext("allow_active"), "auth_admin_keep")
                 annotations = {item.attrib["key"]: item.text for item in action.findall("annotate")}
                 self.assertIn(annotations.get("org.freedesktop.policykit.exec.path"), ["/usr/bin/aether-power", "/usr/bin/aether-system"])
-                self.assertIn(annotations.get("org.freedesktop.policykit.exec.argv1"), ["apply", "refresh", "upgrade", "snapshot"])
+                self.assertIn(annotations.get("org.freedesktop.policykit.exec.argv1"), ["apply", "refresh", "upgrade", "snapshot", "clean-cache", "remove-snapshot"])
                 actions.append(action.attrib["id"])
-        self.assertEqual(len(actions), 4)
+        self.assertEqual(len(actions), 6)
 
     def test_all_privileged_entry_points_use_isolated_python(self):
         root = Path(__file__).resolve().parents[1]
