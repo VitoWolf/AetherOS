@@ -1,30 +1,33 @@
 #!/usr/bin/python3 -I
 import json,sys,subprocess
-from PyQt6.QtWidgets import QApplication,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QPlainTextEdit,QComboBox,QMessageBox,QFrame
-from PyQt6.QtCore import QProcess,Qt
+from PyQt6.QtWidgets import QApplication,QWidget,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QPlainTextEdit,QComboBox,QMessageBox,QFrame,QTableWidget,QTableWidgetItem,QHeaderView,QAbstractItemView
+from PyQt6.QtCore import QProcess,Qt,QTimer
 from PyQt6.QtGui import QFont
 class Center(QWidget):
     def __init__(self):
-        super().__init__();self.setWindowTitle("Aether • Aggiornamento software"); self.resize(790,660)
-        self.p=QProcess(self);self.p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
-        self.p.readyReadStandardOutput.connect(self.output);self.p.finished.connect(self.finished)
+        super().__init__();self.setWindowTitle("Aether • Aggiornamento software"); self.resize(840,760); self.setMinimumSize(720,580)
+        self.p=QProcess(self);self.p.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
+        self.p.readyReadStandardOutput.connect(self.output);self.p.readyReadStandardError.connect(self.errors);self.p.finished.connect(self.finished)
         self.p.errorOccurred.connect(self.error)
-        self.buttons=[];self.last=""
+        self.buttons=[];self.last="";self.raw=bytearray();self.auto_check=False;self.loaded_version=None
         root=QVBoxLayout(self);root.setContentsMargins(26,24,26,24);root.setSpacing(12)
         h=QLabel("AETHER / SOFTWARE UPDATE");h.setObjectName("eyebrow");root.addWidget(h)
         h=QLabel("Il tuo sistema. Sempre aggiornato.");h.setObjectName("headline");root.addWidget(h)
         self.status=QLabel();self.status.setWordWrap(True);root.addWidget(self.status)
+        self.summary=QLabel("Controlla online per cercare nuove versioni.");self.summary.setWordWrap(True);self.summary.setObjectName("summary");root.addWidget(self.summary)
         panel=QFrame();panel.setObjectName("panel");v=QVBoxLayout(panel)
         self.label=QLabel("Aggiornamenti di sistema");self.label.setObjectName("section");v.addWidget(self.label)
         row=QHBoxLayout();self.add(row,"Controlla online","refresh",system=True);self.add(row,"Verifica pacchetti","check-updates",system=True);self.add(row,"Installa aggiornamenti","upgrade",system=True,confirm=True,primary=True);self.add(row,"Snapshot","snapshot",system=True,confirm=True);v.addLayout(row)
         row=QHBoxLayout();row.addWidget(QLabel("Canale Aether"));self.channels=QComboBox();self.channels.addItems(["stable","preview","developer"]);row.addWidget(self.channels)
         self.channel_button=QPushButton("Applica canale");self.channel_button.clicked.connect(self.channel);row.addWidget(self.channel_button);v.addLayout(row)
         self.remote_label=QLabel();self.remote_label.setWordWrap(True);v.addWidget(self.remote_label);root.addWidget(panel)
+        self.table=QTableWidget(0,3);self.table.setHorizontalHeaderLabels(["Pacchetto","Installato","Disponibile"]);self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers);self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows);self.table.verticalHeader().hide();self.table.setMaximumHeight(155);self.table.hide();root.addWidget(self.table)
+        notes=QLabel("Novità RC2.1: controllo online in un solo passaggio, elenco delle versioni e verifica di riapertura dopo un aggiornamento.");notes.setWordWrap(True);notes.setObjectName("foot");root.addWidget(notes)
         panel2=QFrame();panel2.setObjectName("panel");v2=QVBoxLayout(panel2);h=QLabel("Compatibilità su richiesta");h.setObjectName("section");v2.addWidget(h)
         row=QHBoxLayout();self.add(row,"Steam","steam",confirm=True);self.add(row,"Mesa 32 bit","mesa",confirm=True);self.add(row,"VMware Tools","vmware",confirm=True);self.add(row,"Flatpak + Flathub","flatpak",confirm=True);v2.addLayout(row);root.addWidget(panel2)
         self.log=QPlainTextEdit();self.log.setReadOnly(True);self.log.document().setMaximumBlockCount(1200);root.addWidget(self.log,1)
         footer=QLabel("Nessun servizio residente del centro. APT verifica le firme; gli snapshot non sono un backup completo.");footer.setWordWrap(True);footer.setObjectName("foot");root.addWidget(footer)
-        self.setStyleSheet("""QWidget{background:#121721;color:#e8edf7;font-size:13px} QFrame#panel{background:#1c2534;border:1px solid #35445a;border-radius:16px} QFrame#panel QLabel{background:transparent} QLabel#headline{font-size:27px;font-weight:600} QLabel#eyebrow{color:#8faae9;font-size:11px;font-weight:700} QLabel#section{font-size:17px;font-weight:600} QLabel#foot{color:#9baac0;font-size:11px} QPushButton,QComboBox{padding:9px 12px;border:1px solid #455672;border-radius:9px;background:#27354a} QPushButton:hover{background:#344a67} QPushButton#primary{background:#4b6dc6;color:white} QPushButton:disabled,QComboBox:disabled{color:#778291;background:#202632} QPlainTextEdit{border:1px solid #35445a;border-radius:10px;background:#0d121a;color:#c5d4eb;font-family:monospace;font-size:11px}""")
+        self.setStyleSheet("""QWidget{background:#121721;color:#e8edf7;font-size:13px} QFrame#panel{background:#1c2534;border:1px solid #35445a;border-radius:16px} QFrame#panel QLabel{background:transparent} QLabel#headline{font-size:27px;font-weight:600} QLabel#eyebrow{color:#8faae9;font-size:11px;font-weight:700} QLabel#section{font-size:17px;font-weight:600} QLabel#foot{color:#9baac0;font-size:11px} QPushButton,QComboBox{padding:9px 12px;border:1px solid #455672;border-radius:9px;background:#27354a} QPushButton:hover{background:#344a67} QPushButton#primary{background:#4b6dc6;color:white} QPushButton:disabled,QComboBox:disabled{color:#778291;background:#202632} QLabel#summary{color:#c3d6fd;font-size:15px;font-weight:600} QTableWidget{background:#0d121a;border:1px solid #35445a;border-radius:8px;gridline-color:#28384b} QHeaderView::section{background:#27354a;color:#c5d4eb;padding:6px;border:0} QPlainTextEdit{border:1px solid #35445a;border-radius:10px;background:#0d121a;color:#c5d4eb;font-family:monospace;font-size:11px}""")
         self.read_status()
     def add(self,row,title,action,system=False,confirm=False,primary=False):
         b=QPushButton(title);self.buttons.append(b)
@@ -33,7 +36,9 @@ class Center(QWidget):
     def read_status(self):
         try:
             d=json.loads(subprocess.check_output(["/usr/bin/aether-update-admin","status"],text=True,stderr=subprocess.DEVNULL,timeout=4))
-            r=d["remote"];self.status.setText("Update Infrastructure • "+d["version"])
+            r=d["remote"];version=d["version"]
+            if self.loaded_version is None:self.loaded_version=version
+            self.status.setText("Update Center • "+self.loaded_version+(" | installato: "+version+" — riapri il centro" if version!=self.loaded_version else ""))
             self.remote_label.setText("Repository configurato: "+r["url"] if r else "Repository Aether remoto non configurato. Sono disponibili gli aggiornamenti Debian; nessun canale online simulato.")
             self.channels.setEnabled(bool(r));self.channel_button.setEnabled(bool(r))
             if r:self.channels.setCurrentText(r["channel"])
@@ -47,7 +52,10 @@ class Center(QWidget):
         self.launch(["/usr/bin/aether-system" if system else "/usr/bin/aether-update-admin",a])
     def launch(self,args):
         if self.p.state()!=QProcess.ProcessState.NotRunning:return
-        self.last=args[-1];self.log.clear()
+        self.last=args[-1];self.raw=bytearray();self.log.clear()
+        self.auto_check=self.last=="refresh"
+        self.summary.setText("Operazione in corso…")
+        if self.last in ("refresh","check-updates","upgrade"):self.table.hide()
         for b in self.buttons:b.setEnabled(False)
         self.channel_button.setEnabled(False);self.channels.setEnabled(False)
         self.log.appendPlainText("Operazione in corso: "+self.last+" ...")
@@ -55,12 +63,33 @@ class Center(QWidget):
             self.p.start(args[0],args[1:])
         else:
             self.p.start("/usr/bin/pkexec",args)
-    def output(self):self.log.appendPlainText(bytes(self.p.readAllStandardOutput()).decode("utf-8","replace"))
+    def output(self):
+        b=bytes(self.p.readAllStandardOutput());self.raw.extend(b)
+        self.log.appendPlainText(b.decode("utf-8","replace"))
+    def errors(self):
+        b=bytes(self.p.readAllStandardError());self.log.appendPlainText(b.decode("utf-8","replace"))
+    def render_packages(self,d):
+        packages=d.get("packages",[]);self.table.setRowCount(len(packages))
+        for row,p in enumerate(packages):
+            for col,k in enumerate(("name","installed","candidate")):
+                item=QTableWidgetItem(str(p.get(k) or "—"));self.table.setItem(row,col,item)
+        self.table.setVisible(bool(packages))
+        self.summary.setText(f"{len(packages)} aggiornamenti disponibili" if packages else "Nessun aggiornamento disponibile negli indici locali.")
     def finished(self,code,status):
-        self.output();self.log.appendPlainText("\n"+("Operazione completata." if code==0 and status==QProcess.ExitStatus.NormalExit else "Operazione non completata. Codice: "+str(code)))
+        self.output();self.errors();ok=code==0 and status==QProcess.ExitStatus.NormalExit
+        self.log.appendPlainText("\n"+("Operazione completata." if ok else "Operazione non completata. Codice: "+str(code)))
+        if ok and self.last=="refresh" and self.auto_check:
+            self.auto_check=False;QTimer.singleShot(0,lambda:self.launch(["/usr/bin/aether-system","check-updates"]));return
+        if ok and self.last=="check-updates":
+            try:self.render_packages(json.loads(self.raw.decode("utf-8")))
+            except (ValueError,TypeError):self.summary.setText("Risultato non interpretabile: consulta il registro.")
+        elif ok and self.last=="upgrade":
+            self.summary.setText("Aggiornamento completato. Riapri il centro se è stato aggiornato.")
+        else:self.summary.setText("Operazione completata." if ok else "Operazione non riuscita: consulta il registro.")
         for b in self.buttons:b.setEnabled(True)
         self.read_status()
     def error(self,e):
+        self.summary.setText("Impossibile avviare l’operazione.")
         self.log.appendPlainText("Errore di avvio: "+self.p.errorString())
         for b in self.buttons:b.setEnabled(True)
         self.read_status()
