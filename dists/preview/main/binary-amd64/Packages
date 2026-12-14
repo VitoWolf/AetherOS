@@ -13,3 +13,18 @@ Priority: optional
 Description: Aether update infrastructure and compatibility center
  Native Qt frontend, signed APT channel configuration and optional compatibility actions.
 
+Package: aether-update
+Version: 1.0.0~rc2.1
+Architecture: all
+Maintainer: Aether OS project <build@localhost>
+Depends: aether-control, aether-power, aether-desktop, python3, python3-pyqt6, pkexec, gnupg
+Filename: pool/preview/aether-update_1.0.0~rc2.1_all.deb
+Size: 17924
+MD5sum: 8ee6ceb21a5f9df669fb0f2d04dd60ca
+SHA1: 8eed6e3fe4f14c8e95a33c0f09c67abe7f1d90f0
+SHA256: 1d9de2465ec6948d526daae7dca643c10419be901151a1c1809ca5fd3f12f43f
+Section: admin
+Priority: optional
+Description: Aether update infrastructure and compatibility center
+ Native Qt frontend, signed APT channel configuration and optional compatibility actions.
+

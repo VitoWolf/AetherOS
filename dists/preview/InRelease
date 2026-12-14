@@ -5,18 +5,18 @@ Origin: Aether OS
 Label: Aether OS
 Suite: preview
 Codename: preview
-Date: Mon, 14 Dec 2026 15:46:12 GMT
+Date: Mon, 14 Dec 2026 16:11:29 GMT
 Architectures: amd64
 Components: main
 Description: Aether OS signed updates
-Valid-Until: Sun, 14 Mar 2027 15:46:12 GMT
+Valid-Until: Sun, 14 Mar 2027 16:11:29 GMT
 SHA256:
- 89cc10f8655ab4b596b4a50863ed8d3da32cabce4a6807a6bee57d7f1e633c24              621 main/binary-amd64/Packages
- cdb24fd1554277eb5b03a9dbbcfdc90d8c0a88a4d12307d8f4e3cd74d0bd20be              433 main/binary-amd64/Packages.gz
+ 75dd6f59d78dc4f0f381e4911b01c3fd5e6cf4743f80de177ec1331d4afebd8b             1246 main/binary-amd64/Packages
+ 6695d8c512e7f2f8cdcb86182d96addd968a8c715cd176cfbfbba98ad00a77f9              547 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYIAB0WIQQSBpRLQSeIMrPfZWi6cS0a0au8IwUCayAPRAAKCRC6cS0a0au8
-I6CHAQCdF6Xmev2vS4NpcYN/XMfNGsmYcvfNXcvO6E8y6vXnMAD/UYbha7zyJm+4
-pTA1OOumPskdpUBVghx4XrM4emyXrQY=
-=ggd5
+iHUEARYIAB0WIQQSBpRLQSeIMrPfZWi6cS0a0au8IwUCayAVMQAKCRC6cS0a0au8
+IyfTAP4lDfc1Zw+pOMdHOQtVwl0ZQvynWYPAAhrMZfk+OpqoSwEAiHBOS8Vk4VD9
+KInwXf7wc8Bj2WGAfGJSjX9AGfvRaQg=
+=suAK
 -----END PGP SIGNATURE-----
