@@ -1,6 +1,8 @@
 #!/usr/bin/python3 -I
 """Refresh Aether identity without changing host name, locale or user files."""
 import os
+import pwd
+import stat
 import subprocess
 import sys
 import tempfile
@@ -8,9 +10,49 @@ from pathlib import Path
 
 CURRENT = Path('/usr/lib/os-release')
 TEMPLATE = Path('/usr/share/aether/os-release')
+BOOTSTRAP_APT = Path('/etc/apt/apt.conf.d/99mmdebstrap')
+BOOTSTRAP_CONTENT = b'APT::Sandbox::User "root";\nAPT::Install-Recommends "false";\n'
+
+
+def cleanup_bootstrap_apt(path=BOOTSTRAP_APT):
+    """Remove only the exact RC1 build residue; retain administrator changes.
+
+    The permanent 10aether policy already retains Install-Recommends=false.
+    Removing this leftover restores APT's normal unprivileged _apt downloader.
+    """
+    try:
+        account = pwd.getpwnam('_apt')
+    except KeyError:
+        print('Aether: bootstrap APT settings retained because _apt is unavailable.', file=sys.stderr)
+        return False
+    if account.pw_uid == 0:
+        return False
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        print('Aether: custom or unreadable bootstrap APT settings left unchanged.', file=sys.stderr)
+        return False
+    with os.fdopen(descriptor, 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
+                or info.st_mode & 0o022 or info.st_nlink != 1
+                or stream.read(len(BOOTSTRAP_CONTENT) + 1) != BOOTSTRAP_CONTENT):
+            print('Aether: modified bootstrap APT settings left unchanged.', file=sys.stderr)
+            return False
+        current = path.lstat()
+        if (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
+            raise RuntimeError('Bootstrap APT settings changed during migration.')
+        path.unlink()
+    return True
 
 
 def refresh_identity():
+    if os.geteuid() != 0:
+        raise RuntimeError('Aether release migration requires root.')
+    if os.environ.get('DPKG_ROOT', '') not in ('', '/'):
+        raise RuntimeError('Chrootless DPKG_ROOT installation is unsupported; refusing host modifications.')
     if CURRENT.is_symlink() or not CURRENT.is_file():
         raise ValueError('Aether release metadata is not a regular file.')
     values = {}
@@ -36,6 +78,7 @@ def refresh_identity():
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
+    cleanup_bootstrap_apt()
 
 
 if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == 'configure':

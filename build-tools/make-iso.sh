@@ -31,8 +31,9 @@ mksquashfs "$rootfs" "$stage/live/filesystem.squashfs" \
   cd "$stage"
   find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
 )
+volume_id=$(printf '%s' "AETHER_OS_$version" | tr '[:lower:]' '[:upper:]' | tr -c 'A-Z0-9_' '_' | cut -c1-32)
 grub-mkrescue --product-name='Aether OS' --product-version="$version" \
-  -o "$output" "$stage" -- -volid AETHER_OS_100_RC1
+  -o "$output" "$stage" -- -volid "$volume_id"
 (cd "$(dirname "$output")"; sha256sum "$(basename "$output")") > "$output.sha256"
 cp "$rootfs/usr/share/aether/package-manifest.tsv" "${output%.iso}-packages.tsv"
 

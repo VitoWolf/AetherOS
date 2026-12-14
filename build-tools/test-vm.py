@@ -220,15 +220,27 @@ def main(argv=None):
                 termination_reason = 'qemu_exit' if process.poll() is not None else 'timeout'
             if process.poll() is None:
                 stage = 'final_qmp'
-                client = QMP(qmp_port)
-                client.call('screendump', {'filename': str((args.output/'last-frame.ppm').resolve())})
                 try:
-                    client.call('quit')
-                except (ConnectionResetError, BrokenPipeError, json.JSONDecodeError):
-                    # QEMU may close QMP immediately after acknowledging shutdown.
-                    pass
-                client.close()
-                client = None
+                    client = QMP(qmp_port)
+                    client.call('screendump', {'filename': str((args.output/'last-frame.ppm').resolve())})
+                    try:
+                        client.call('quit')
+                    except (ConnectionResetError, BrokenPipeError, json.JSONDecodeError):
+                        # QEMU may close QMP immediately after acknowledging shutdown.
+                        pass
+                    client.close()
+                    client = None
+                except (OSError, json.JSONDecodeError):
+                    # Guest poweroff can close QMP between poll() and connect().
+                    # Accept only an observed clean process exit; keep live QMP
+                    # failures and nonzero exits visible to the test harness.
+                    try:
+                        clean_exit = process.wait(timeout=2) == 0
+                    except subprocess.TimeoutExpired:
+                        clean_exit = False
+                    if not clean_exit:
+                        raise
+                    termination_reason = 'qemu_exit'
             stage = 'wait_exit'
             returncode = process.wait(timeout=20)
             if returncode != 0:

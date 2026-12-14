@@ -104,7 +104,13 @@ def main(argv=None, stage=None):
     if os.environ.get("DPKG_ROOT", "") not in ("", "/"):
         raise RuntimeError("Chrootless DPKG_ROOT installation is unsupported; refusing host modifications")
     argv = sys.argv[1:] if argv is None else argv
-    stage = stage or Path(sys.argv[0]).name
+    # dpkg invokes a new preinst from tmp.ci/preinst, but installed scripts
+    # from /var/lib/dpkg/info/aether-power.postinst (including reconfigure).
+    # Accept both exact names; do not infer a stage from an arbitrary suffix.
+    stage = stage or {
+        "preinst": "preinst", "postinst": "postinst",
+        "aether-power.preinst": "preinst", "aether-power.postinst": "postinst",
+    }.get(Path(sys.argv[0]).name)
     if stage not in ("preinst", "postinst"):
         raise RuntimeError("Expected a preinst or postinst maintainer script")
     action = argv[0] if argv else ""

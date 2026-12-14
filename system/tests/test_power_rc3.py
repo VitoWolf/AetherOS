@@ -199,6 +199,32 @@ class PackageMigrationTests(unittest.TestCase):
     def test_both_debian_stages_use_the_same_verified_migration(self):
         self.assertEqual((ROOT / "debian/preinst").read_bytes(), (ROOT / "debian/postinst").read_bytes())
 
+    def test_real_dpkg_script_names_dispatch_without_an_injected_stage(self):
+        for script, stage, action in (
+            ("/var/lib/dpkg/tmp.ci/preinst", "preinst", "upgrade"),
+            ("/var/lib/dpkg/tmp.ci/postinst", "postinst", "configure"),
+            ("/var/lib/dpkg/info/aether-power.preinst", "preinst", "upgrade"),
+            ("/var/lib/dpkg/info/aether-power.postinst", "postinst", "configure"),
+        ):
+            with self.subTest(script=script), \
+                 mock.patch.object(migration.os, "geteuid", return_value=0), \
+                 mock.patch.dict(migration.os.environ, {"DPKG_ROOT": ""}), \
+                 mock.patch.object(migration.sys, "argv", [script, action]), \
+                 mock.patch.object(migration, "migrate") as change, \
+                 mock.patch.object(migration, "configure_service") as service:
+                self.assertEqual(migration.main(), 0)
+                change.assert_called_once_with(stage, action)
+                self.assertEqual(service.call_count, int(stage == "postinst"))
+
+    def test_unrelated_package_script_name_is_not_accepted(self):
+        with mock.patch.object(migration.os, "geteuid", return_value=0), \
+             mock.patch.dict(migration.os.environ, {"DPKG_ROOT": ""}), \
+             mock.patch.object(migration.sys, "argv", ["/var/lib/dpkg/info/other.postinst", "configure"]), \
+             mock.patch.object(migration, "migrate") as change:
+            with self.assertRaisesRegex(RuntimeError, "Expected a preinst or postinst"):
+                migration.main()
+            change.assert_not_called()
+
 
 class DiagnosticsTests(unittest.TestCase):
     def test_export_omits_error_output_private_repository_url_and_boot_id(self):
