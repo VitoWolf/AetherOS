@@ -32,7 +32,9 @@ if ! git -C "$scratch/site" diff --cached --quiet; then
 fi
 # Pages may need to be enabled by the repository administrator.
 if ! gh api "repos/$repo/pages" >/dev/null 2>&1; then
-  printf '%s' '{"source":{"branch":"gh-pages","path":"/"}}' | gh api -X POST "repos/$repo/pages" --input -
+  if ! printf '%s' '{"source":{"branch":"gh-pages","path":"/"}}' | gh api -X POST "repos/$repo/pages" --input -; then
+    gh api "repos/$repo/pages" >/dev/null || { echo "Pages configuration unavailable"; exit 1; }
+  fi
 fi
 echo "Pages URL (check deployment before enrollment):"
 gh api "repos/$repo/pages" --jq .html_url
