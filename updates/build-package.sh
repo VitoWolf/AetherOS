@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+version=${1:-1.0.0~rc2.1}
+if [[ $# -ge 2 ]]; then out=$(realpath -m "$2"); else out=$(realpath -m "$(dirname "$0")/../dist"); fi
 cd "$(dirname "$0")"
-version=${1:-1.0.0~rc2}
-out=$(realpath -m "${2:-../dist}")
+dpkg --validate-version "$version"
 mkdir -p "$out"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
