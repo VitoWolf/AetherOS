@@ -142,6 +142,15 @@ def verify_repository(medium: Path, keyring: Path, firmware: str,
             raise InstallerError("Offline bootloader installation would unexpectedly remove: " + ", ".join(sorted(unexpected)))
 
 
+def verify_runtime_tools() -> None:
+    # Calamares' hwclock job uses /sbin/hwclock in the unpacked image. Debian 13
+    # ships it in util-linux-extra; --version does not read or modify the RTC.
+    clock = Path("/sbin/hwclock")
+    if not clock.is_file() or not os.access(clock, os.X_OK):
+        raise InstallerError("The image is missing executable /sbin/hwclock (Debian util-linux-extra)")
+    command([str(clock), "--version"], timeout=10)
+
+
 def planned_removals(output: str) -> set[str]:
     return set(re.findall(r"^(?:Remv|Purg)\s+(\S+)", output, flags=re.MULTILINE))
 
@@ -375,6 +384,7 @@ def run_phase(phase: str):
         platform = Path("/sys/firmware/efi/fw_platform_size")
         bits = platform.read_text().strip() if platform.exists() else "64"
         if phase == "preflight":
+            verify_runtime_tools()
             if not MEDIA.is_mount() or not (MEDIA / "live/filesystem.squashfs").is_file():
                 raise InstallerError("Aether Live installation media is not mounted at /run/live/medium")
             verify_repository(MEDIA, KEYRING, firmware, bits)

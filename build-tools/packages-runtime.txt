@@ -20,6 +20,7 @@ keyboard-configuration
 console-setup
 ca-certificates
 gpgv
+util-linux-extra
 curl
 less
 nano

@@ -187,6 +187,8 @@ import importlib.util
 spec = importlib.util.spec_from_file_location('installer', '/usr/share/calamares/aether/installer.py')
 installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
+installer.verify_runtime_tools()
+print('Installer runtime preflight PASS: executable hwclock --version (no RTC access)')
 for firmware in ('bios', 'efi'):
     installer.verify_repository(Path('/aether-media'), Path('/usr/share/keyrings/aether-media-keyring.gpg'), firmware)
     print('Signed offline repository preflight PASS:', firmware)

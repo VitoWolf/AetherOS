@@ -19,6 +19,31 @@ CONFIG_SPEC.loader.exec_module(configure)
 
 
 class InstallerGuards(unittest.TestCase):
+    def test_missing_hwclock_is_rejected_without_running_a_command(self):
+        with mock.patch.object(installer.Path, "is_file", return_value=False), \
+             mock.patch.object(installer, "command") as command:
+            with self.assertRaises(installer.InstallerError):
+                installer.verify_runtime_tools()
+            command.assert_not_called()
+
+    def test_nonexecutable_hwclock_is_rejected(self):
+        with mock.patch.object(installer.Path, "is_file", return_value=True), \
+             mock.patch.object(installer.os, "access", return_value=False), \
+             mock.patch.object(installer, "command") as command:
+            with self.assertRaises(installer.InstallerError):
+                installer.verify_runtime_tools()
+            command.assert_not_called()
+
+    def test_hwclock_preflight_only_requests_version_and_propagates_loader_failure(self):
+        with mock.patch.object(installer.Path, "is_file", return_value=True), \
+             mock.patch.object(installer.os, "access", return_value=True), \
+             mock.patch.object(installer, "command") as command:
+            installer.verify_runtime_tools()
+            command.assert_called_once_with(["/sbin/hwclock", "--version"], timeout=10)
+            command.side_effect = installer.InstallerError("loader failed")
+            with self.assertRaises(installer.InstallerError):
+                installer.verify_runtime_tools()
+
     def test_running_system_root_is_rejected(self):
         for value in ("/", "//", "/tmp/..", "relative", "", None):
             with self.assertRaises(installer.InstallerError):
