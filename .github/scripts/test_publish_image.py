@@ -153,6 +153,46 @@ class PublicationGuards(unittest.TestCase):
         self.manifest["artifact_digest"] = self.artifact["digest"]
         self.manifest["assets"] = {name: {"size": len(data), "sha256": sha(data)} for name, data in self.payloads.items() if name != publisher.ISO}
 
+    def test_ci_git_trust_is_limited_to_the_expected_repository_workspace(self):
+        # Git's own ownership-test hook executes the real safe.directory guard
+        # even in an unprivileged, single-UID namespace where chown is impossible.
+        real_run = subprocess.run
+        global_config = self.base / "isolated-global.gitconfig"
+        global_config.write_text("")
+        unrelated = self.base / "unrelated-checkout"
+        unrelated.mkdir()
+        real_run(["git", "-C", str(unrelated), "init", "-q"], check=True)
+        observations = []
+
+        def different_owner_run(command, **kwargs):
+            environment = dict(kwargs["env"])
+            environment.update(GIT_TEST_ASSUME_DIFFERENT_OWNER="1", GIT_CONFIG_NOSYSTEM="1",
+                               GIT_CONFIG_GLOBAL=str(global_config))
+            result = real_run(command, **{**kwargs, "env": environment})
+            observations.append((command, result))
+            return result
+
+        context = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": publisher.REPOSITORY,
+                   "GITHUB_WORKSPACE": str(self.checkout)}
+        with mock.patch.dict(publisher.os.environ, context), \
+             mock.patch.object(publisher.subprocess, "run", side_effect=different_owner_run):
+            self.assertEqual(publisher.git(self.checkout, "rev-parse", "HEAD").stdout.decode().strip(), self.release)
+            with self.assertRaises(publisher.Rejected):
+                publisher.git(unrelated, "rev-parse", "--show-toplevel")
+            for changed in ({"GITHUB_REPOSITORY": "someone-else/AetherOS"},
+                            {"GITHUB_ACTIONS": "false"},
+                            {"GITHUB_WORKSPACE": str(unrelated)}):
+                with self.subTest(context=changed), mock.patch.dict(publisher.os.environ, changed):
+                    with self.assertRaises(publisher.Rejected):
+                        publisher.git(self.checkout, "rev-parse", "HEAD")
+        self.assertIn("safe.directory=" + str(self.checkout.resolve()), observations[0][0])
+        self.assertEqual(len(observations), 5)
+        for command, result in observations[1:]:
+            self.assertEqual(result.returncode, 128)
+            self.assertIn(b"dubious ownership", result.stderr)
+            self.assertFalse(any(argument.startswith("safe.directory=") for argument in command))
+        self.assertEqual(global_config.read_text(), "")
+
     def test_complete_offline_verification_is_read_only_and_never_uses_a_token(self):
         run_path, artifact_path = self.base / "run.json", self.base / "artifact.json"
         run_path.write_text(json.dumps(self.run))

@@ -116,7 +116,16 @@ def load_manifest(path):
 
 
 def git(checkout, *arguments, allowed=(0,)):
-    process = subprocess.run(["git", "-C", str(checkout), *arguments], capture_output=True,
+    command = ["git"]
+    workspace = os.environ.get("GITHUB_WORKSPACE", "")
+    # checkout's safe.directory lives in a temporary HOME that it removes.
+    # A container checkout can retain the host UID. Trust only this run's
+    # exact workspace, for this command; never change persistent Git trust.
+    if (os.environ.get("GITHUB_ACTIONS") == "true" and
+            os.environ.get("GITHUB_REPOSITORY") == REPOSITORY and workspace and
+            Path(workspace).is_absolute() and Path(workspace).resolve() == Path(checkout).resolve()):
+        command.extend(("-c", "safe.directory=" + str(Path(checkout).resolve())))
+    process = subprocess.run([*command, "-C", str(checkout), *arguments], capture_output=True,
                              stdin=subprocess.DEVNULL, timeout=60, check=False,
                              env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0"})
     require(process.returncode in allowed, "Git source ancestry or clean-tree verification failed")
