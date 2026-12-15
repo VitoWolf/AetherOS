@@ -195,6 +195,65 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual((backup / 'data' / migration.DATA_FILES[0]).read_text(), 'private override')
         self.assertEqual(manifest['dataFiles'][migration.DATA_FILES[0]]['sha256'], hashlib.sha256(b'private override').hexdigest())
 
+    def test_native_activation_refresh_precedes_success_and_failure_is_retryable(self):
+        data = self.root / 'data'
+        service = data / migration.DATA_FILES[0]
+        attempts = []
+        def configure(directory):
+            self.assertEqual(directory, data)
+            migration.atomic_text(service, migration.PRESENTATION_MARKER +
+                                  '[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=/usr/bin/aether-control --app files\n')
+        def command(argv):
+            if argv[-1] == 'org.freedesktop.DBus.ReloadConfig':
+                self.assertIn('Exec=/usr/bin/aether-control --app files', service.read_text())
+                self.assertFalse((self.state / 'desktop-v5.json').exists())
+                attempts.append(argv)
+                if len(attempts) == 1:
+                    raise RuntimeError('fixture: session reload failed')
+            return ''
+        with mock.patch.object(migration.os, 'geteuid', return_value=1000), \
+             mock.patch.object(migration, 'configure_native_apps', side_effect=configure), \
+             mock.patch.object(migration, 'run', side_effect=command):
+            with mock.patch.object(migration, 'inspect_layout', return_value=self.before):
+                failed = migration.migrate(self.config, self.state, '/usr/bin/qdbus6', data_dir=data)
+            self.assertFalse(failed['ok'])
+            self.assertTrue(Path(failed['backup']).is_dir())
+            self.assertFalse((self.state / 'desktop-v5.json').exists())
+            with mock.patch.object(migration, 'inspect_layout', side_effect=[self.before, self.after, self.after]):
+                retried = migration.migrate(self.config, self.state, '/usr/bin/qdbus6', data_dir=data)
+        self.assertTrue(retried['ok'])
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(attempts[-1], ['/usr/bin/qdbus6', 'org.freedesktop.DBus',
+                                      '/org/freedesktop/DBus', 'org.freedesktop.DBus.ReloadConfig'])
+
+    def test_completed_login_refreshes_owned_activation_without_rewriting_plasma(self):
+        migration.write_json(self.state / 'aether/desktop-v5.json', {'version': migration.VERSION})
+        service = self.state / migration.DATA_FILES[0]
+        migration.atomic_text(service, migration.PRESENTATION_MARKER + '[D-BUS Service]\n')
+        before = service.read_bytes()
+        with mock.patch.object(migration, 'xdg_path', return_value=self.state), \
+             mock.patch.object(migration, 'dbus_tool', return_value='/usr/bin/qdbus6'), \
+             mock.patch.object(migration, 'inspect_layout', side_effect=AssertionError('unexpected Plasma rewrite')), \
+             mock.patch.object(migration, 'run', return_value='') as command, \
+             mock.patch('sys.stdout', new_callable=io.StringIO):
+            self.assertEqual(migration.main(['--login']), 0)
+        command.assert_called_once_with(['/usr/bin/qdbus6', 'org.freedesktop.DBus',
+                                         '/org/freedesktop/DBus', 'org.freedesktop.DBus.ReloadConfig'])
+        self.assertEqual(service.read_bytes(), before)
+        self.assertFalse((self.state / 'desktop-backups').exists())
+
+    def test_activation_refresh_leaves_custom_service_and_unavailable_bus_untouched(self):
+        data = self.root / 'data'
+        service = data / migration.DATA_FILES[0]
+        custom = '[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=/home/user/own-manager\n'
+        migration.atomic_text(service, custom)
+        with mock.patch.object(migration, 'dbus_tool', side_effect=AssertionError('custom service needs no bus operation')):
+            migration.refresh_native_activation(data)
+            self.assertEqual(service.read_text(), custom)
+            service.unlink()
+            migration.refresh_native_activation(data)
+        self.assertFalse(service.exists())
+
     @unittest.skipUnless(shutil.which('node'), 'Node is only needed for the isolated Plasma script model')
     def test_stage_group_workflows_preserve_user_state_and_monitor_scope(self):
         subprocess.run(['node', str(BASE / 'tests/stage-groups-test.js'),
