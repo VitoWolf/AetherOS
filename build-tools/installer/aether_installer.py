@@ -184,6 +184,55 @@ def configure_target_account(root, user, mode):
     os.chown(path, uid, gid)
 
 
+def configure_target_graphics(root, user, selected=None):
+    """Carry the Live compatibility selection into a fresh installation only."""
+    import configparser
+    import io
+    if selected is None:
+        marker = Path("/run/aether-graphics-session")
+        selected = marker.read_text().strip() if marker.is_file() else "plasma.desktop"
+    if selected != "plasmax11.desktop":
+        return
+    if not isinstance(user, str) or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user):
+        raise InstallerError("Invalid user for graphical compatibility configuration")
+    if not target(root, "usr/share/xsessions/plasmax11.desktop").is_file():
+        raise InstallerError("The selected X11 compatibility session is missing")
+    for relative in ("etc/sddm.conf", "etc/sddm.conf.d/90-aether-personal.conf"):
+        path = target(root, relative)
+        if not path.is_file():
+            continue
+        config = configparser.ConfigParser(interpolation=None)
+        config.optionxform = str
+        config.read_string(path.read_text())
+        if config.get("Autologin", "User", fallback="") == user:
+            config.set("Autologin", "Session", selected)
+            output = io.StringIO()
+            config.write(output)
+            write(root, relative, output.getvalue())
+    # SDDM's remembered session selects the compatibility session at a normal
+    # password-based login as well; no autologin is enabled by this helper.
+    state = target(root, "var/lib/sddm/state.conf")
+    if state.parent.is_dir():
+        config = configparser.ConfigParser(interpolation=None)
+        config.optionxform = str
+        if state.is_file():
+            config.read_string(state.read_text())
+        if not config.has_section("Last"):
+            config.add_section("Last")
+        config.set("Last", "Session", "/usr/share/xsessions/" + selected)
+        output = io.StringIO()
+        config.write(output)
+        owner = state.stat() if state.is_file() else state.parent.stat()
+        write(root, "var/lib/sddm/state.conf", output.getvalue())
+        os.chown(state, owner.st_uid, owner.st_gid)
+    spec = importlib.util.spec_from_file_location("live_graphics_policy", Path(__file__).with_name("live-setup.py"))
+    policy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(policy)
+    for filename, group, key, value in policy.safe_graphics_commands(Path("/home") / user):
+        chroot(root, ["/usr/sbin/runuser", "-u", user, "--", "/usr/bin/kwriteconfig6",
+                      "--file", f"/home/{user}/.config/{filename}", "--group", group, "--key", key, value])
+
+
 def command(args: list[str], timeout: int = 600, input_text: str | None = None,
             check: bool = True) -> subprocess.CompletedProcess[str]:
     try:
@@ -545,6 +594,7 @@ def run_phase(phase: str):
         elif phase == "cleanup":
             configure_target_account(root, libcalamares.globalstorage.value("username"),
                                      libcalamares.globalstorage.value("aetherAccountMode"))
+            configure_target_graphics(root, libcalamares.globalstorage.value("username"))
             remove_live_components(root)
         elif phase == "finalize":
             finalize(root, firmware, libcalamares.globalstorage.value("bootLoader"))

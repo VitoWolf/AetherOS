@@ -13,6 +13,34 @@ import subprocess
 import sys
 
 
+def select_graphics_session(cmdline, drm=Path("/sys/class/drm")):
+    """Conservative X11 fallback when no physical DRM render device exists."""
+    options = cmdline.split()
+    if "aether.session=x11" in options:
+        return "plasmax11.desktop"
+    if "aether.session=wayland" in options:
+        return "plasma.desktop"
+    virtual = {"virtio_gpu", "qxl", "bochs", "vmwgfx", "vboxvideo"}
+    for node in drm.glob("renderD*"):
+        driver = node / "device/driver"
+        if driver.is_symlink() and driver.resolve().name not in virtual:
+            return "plasma.desktop"
+    return "plasmax11.desktop"
+
+
+def safe_graphics_commands(home):
+    # Avoid the Wayland DRM + software GL compositor path that crashed Plasma.
+    # Preserve the Aether panels and applications, but use opaque materials.
+    return [
+        ["kwinrc", "Compositing", "Enabled", "false"],
+        ["kwinrc", "Plugins", "blurEnabled", "false"],
+        ["kwinrc", "Plugins", "contrastEnabled", "false"],
+        ["kwinrc", "org.kde.kdecoration2", "library", "org.kde.breeze"],
+        ["kwinrc", "org.kde.kdecoration2", "theme", "Breeze"],
+        ["plasmarc", "Theme", "name", "aether-solid"],
+    ]
+
+
 def main():
     medium = Path("/run/live/medium")
     if (os.geteuid() != 0 or len(sys.argv) != 2 or not medium.is_mount()
@@ -62,12 +90,18 @@ def main():
         "    return polkit.Result.NOT_HANDLED;\n"
         "});\n")
     core.atomic_write(Path("/etc/polkit-1/rules.d/39-aether-live-installer.rules"), installer_rule)
+    session = select_graphics_session(Path("/proc/cmdline").read_text())
+    session_path = Path("/usr/share/xsessions" if session == "plasmax11.desktop" else "/usr/share/wayland-sessions") / session
+    if not session_path.is_file():
+        raise RuntimeError("The selected Plasma session is missing: " + session)
+    core.atomic_write(Path("/run/aether-graphics-session"), session + "\n")
     sddm_path = Path("/etc/sddm.conf")
     original = access.owned_text(core, sddm_path)
     config = configparser.ConfigParser(interpolation=None)
     config.optionxform = str
     config.read_string(original)
     if config.get("Autologin", "User", fallback="").strip() == user:
+        config.set("Autologin", "Session", session)
         config.set("Autologin", "Relogin", "true")
         import io
         output = io.StringIO()
@@ -87,6 +121,11 @@ def main():
     screenlock.chmod(0o600)
     os.chown(directory, account.pw_uid, account.pw_gid)
     os.chown(screenlock, account.pw_uid, account.pw_gid)
+    if session == "plasmax11.desktop":
+        for filename, group, key, value in safe_graphics_commands(home):
+            subprocess.run(["/usr/sbin/runuser", "-u", user, "--", "/usr/bin/kwriteconfig6",
+                            "--file", str(directory / filename), "--group", group, "--key", key, value],
+                           env=core.SAFE_ENV, stdin=subprocess.DEVNULL, timeout=15, check=True)
 
 
 if __name__ == "__main__":

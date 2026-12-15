@@ -24,6 +24,10 @@ menuentry "Aether OS — Compatibilita X11 e video sicuro" {
     linux /live/vmlinuz boot=live components username=aether hostname=aether locales=it_IT.UTF-8 keyboard-layouts=it timezone=Europe/Rome aether.session=x11 nomodeset
     initrd /live/initrd.img
 }
+menuentry "Aether OS — Wayland (forza sessione accelerata)" {
+    linux /live/vmlinuz boot=live components username=aether hostname=aether locales=it_IT.UTF-8 keyboard-layouts=it timezone=Europe/Rome aether.session=wayland
+    initrd /live/initrd.img
+}
 menuentry "Aether OS — Diagnostica avvio" --hotkey=d {
     linux /live/vmlinuz boot=live components username=aether hostname=aether locales=it_IT.UTF-8 keyboard-layouts=it timezone=Europe/Rome console=tty0 console=ttyS0,115200 aether.smoke=1
     initrd /live/initrd.img

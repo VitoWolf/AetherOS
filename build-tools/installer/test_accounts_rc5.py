@@ -15,6 +15,40 @@ installer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(installer)
 
 
+GRAPHICS_SPEC = importlib.util.spec_from_file_location("live_graphics", HERE / "live-setup.py")
+graphics = importlib.util.module_from_spec(GRAPHICS_SPEC)
+GRAPHICS_SPEC.loader.exec_module(graphics)
+
+
+class GraphicsPolicy(unittest.TestCase):
+    def test_explicit_session_overrides_auto(self):
+        with tempfile.TemporaryDirectory() as name:
+            drm = Path(name)
+            self.assertEqual(graphics.select_graphics_session("aether.session=wayland", drm), "plasma.desktop")
+            self.assertEqual(graphics.select_graphics_session("aether.session=x11", drm), "plasmax11.desktop")
+
+    def test_virtual_or_missing_render_node_selects_x11(self):
+        with tempfile.TemporaryDirectory() as name:
+            drm = Path(name)
+            self.assertEqual(graphics.select_graphics_session("", drm), "plasmax11.desktop")
+            driver = drm / "virtio_gpu"
+            driver.mkdir()
+            node = drm / "renderD128/device"
+            node.mkdir(parents=True)
+            (node / "driver").symlink_to(driver)
+            self.assertEqual(graphics.select_graphics_session("", drm), "plasmax11.desktop")
+            real = drm / "i915"
+            real.mkdir()
+            (node / "driver").unlink()
+            (node / "driver").symlink_to(real)
+            self.assertEqual(graphics.select_graphics_session("", drm), "plasma.desktop")
+
+    def test_compatibility_policy_keeps_opaque_material(self):
+        commands = graphics.safe_graphics_commands(Path("/home/vito"))
+        self.assertIn(["kwinrc", "Compositing", "Enabled", "false"], commands)
+        self.assertIn(["plasmarc", "Theme", "name", "aether-solid"], commands)
+
+
 class AccountProfiles(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -111,6 +145,23 @@ class InstalledAccount(unittest.TestCase):
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
+
+    def test_graphics_compatibility_preserves_autologin_user_and_selects_x11(self):
+        session = self.root / "usr/share/xsessions/plasmax11.desktop"
+        session.parent.mkdir(parents=True)
+        session.write_text("[Desktop Entry]\nName=Plasma X11\n")
+        with mock.patch.object(installer, "chroot") as run:
+            installer.configure_target_graphics(self.root, "vito", "plasmax11.desktop")
+        self.assertIn("Session = plasmax11.desktop", (self.root / "etc/sddm.conf").read_text())
+        self.assertIn("User = vito", (self.root / "etc/sddm.conf").read_text())
+        self.assertEqual(run.call_count, 6)
+
+    def test_wayland_selection_does_not_change_fresh_installation(self):
+        before = (self.root / "etc/sddm.conf").read_bytes()
+        with mock.patch.object(installer, "chroot") as run:
+            installer.configure_target_graphics(self.root, "vito", "plasma.desktop")
+        run.assert_not_called()
+        self.assertEqual(before, (self.root / "etc/sddm.conf").read_bytes())
 
     def test_normal_installation_preserves_password_autologin_and_system_policy(self):
         before = {str(p.relative_to(self.root)): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
