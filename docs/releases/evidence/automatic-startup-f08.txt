@@ -1,0 +1,20 @@
+Estratto di qualifica: accesso normale a SDDM, nessun comando manuale di avvio o migrazione.
+Il collaudo ha osservato lo stato generato e inventariato i pannelli via D-Bus.
+SHA256 del log sanitizzato completo di origine: ad50bbce3d9c962f57db32e98a65c4344daf76a725d7b910565f896b56f70fa2
+
+{"version": "1.0.0-rc.4", "backup": "/home/aetherqa/.local/state/aether/desktop-backups/20261215T113325Z-a6b7d63d", "panels": [{"id": 2, "screen": 0, "role": "menu", "layoutVersion": 4, "hasQuickCenter": true, "hasLaunchpad": true, "widgets": ["org.kde.plasma.appmenu", "org.kde.plasma.panelspacer", "org.aetheros.island", "org.kde.plasma.panelspacer", "org.kde.plasma.systemtray", "org.aetheros.quickcenter", "org.kde.plasma.digitalclock", "org.aetheros.launchpad"]}, {"id": 22, "screen": 0, "role": "dock", "layoutVersion": 4, "hasQuickCenter": false, "hasLaunchpad": true, "widgets": ["org.kde.plasma.icontasks", "org.aetheros.launchpad"]}]}
+QA_AUTOMATIC_MIGRATION_OBSERVATION_PASS
+
+Result=success
+NRestarts=0
+
+dic 15 12:33:23 aetherqa aether-session-start[2816]: {"scheme": "dark", "effects": "off", "accent": "wallpaper", "wallpaper": "", "profile": "efficiency", "blurEnabled": false, "blurStrength": 0, "desktopTheme": "aether-solid", "animationDurationFactor": 0.0, "backgroundContrastEnabled": false, "rendererFallback": true, "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)", "materialReason": "software-renderer", "sessionNotified": true}
+dic 15 12:33:23 aetherqa systemd[998]: Starting aether-desktop-migration.service - Apply the Aether desktop update once per release...
+dic 15 12:33:42 aetherqa aether-desktop-migrate[2890]: {"ok": true, "changed": true, "panels": 2, "backup": "/home/aetherqa/.local/state/aether/desktop-backups/20261215T113325Z-a6b7d63d", "message": "Desktop RC4 aggiornato. Preferenze e pannelli personali sono stati preservati; il dock standard ora apre File Aether. Non serve riavviare il PC.", "version": "1.0.0-rc.4"}
+dic 15 12:33:42 aetherqa systemd[998]: Finished aether-desktop-migration.service - Apply the Aether desktop update once per release.
+dic 15 12:33:42 aetherqa systemd[998]: aether-desktop-migration.service: Consumed 1.793s CPU time, 17.9M memory peak.
+
+QA_SHELL_LAYOUT_BEGIN
+[{"id":2,"location":"top","height":40,"role":"menu","widgets":[{"id":4,"type":"org.kde.plasma.appmenu","launchers":[]},{"id":5,"type":"org.kde.plasma.panelspacer","launchers":[]},{"id":6,"type":"org.aetheros.island","launchers":[]},{"id":7,"type":"org.kde.plasma.panelspacer","launchers":[]},{"id":8,"type":"org.kde.plasma.systemtray","launchers":[]},{"id":20,"type":"org.aetheros.quickcenter","launchers":[]},{"id":21,"type":"org.kde.plasma.digitalclock","launchers":[]},{"id":47,"type":"org.aetheros.launchpad","launchers":[]}]},{"id":22,"location":"bottom","height":78,"role":"dock","widgets":[{"id":23,"type":"org.kde.plasma.icontasks","launchers":["applications:org.aetheros.Files.desktop","applications:firefox-esr.desktop","applications:org.kde.konsole.desktop","applications:org.kde.gwenview.desktop","applications:org.kde.discover.desktop","applications:org.aetheros.Control.desktop"]},{"id":48,"type":"org.aetheros.launchpad","launchers":[]}]}]
+QA_SHELL_LAYOUT_END
+QA_HOME_PREFERENCES_PRESERVED {"sha256": "2138866af7e094756b1f09b20b9caebcf6d66f82a4833d43b8c75d0ffefa83db", "scheme": "dark", "effects": "off"}

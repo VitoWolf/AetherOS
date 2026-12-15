@@ -1,0 +1,94 @@
+# SHA256 del log sorgente sanitizzato: 32375243693271b98e530715a82bf2b6350a9639a515c090694ff0640f4c4ef0
+Fresh ISO f08 installed Control; genuine UI buttons and ordinary polkit authentication.
+
+AFTER CONTROLLA:
+root:root 644
+{
+  "schema_version": 1,
+  "mode": "check",
+  "conditions": {
+    "ac_only": true,
+    "unmetered_only": true,
+    "idle_minutes": 15
+  },
+  "scope": "aether-components",
+  "automatic_restart": false,
+  "changed_at_utc": "2026-12-15T12:25:59.283382+00:00"
+}
+{
+  "schema_version": 1,
+  "mode": "check",
+  "conditions": {
+    "ac_only": true,
+    "unmetered_only": true,
+    "idle_minutes": 15
+  },
+  "scope": "aether-components",
+  "automatic_restart": false,
+  "enabled": true,
+  "available": true,
+  "reason": "Ready for signed Aether component updates",
+  "last_run": {},
+  "recovery": {
+    "scope": "aether-package-transaction",
+    "state": "none",
+    "available": false,
+    "automatic_available": false,
+    "reason": "A protected Aether update will prepare verified previous packages before installing",
+    "full_system_rollback": false,
+    "automatic_restart": false
+  },
+  "schedule": "Twice daily, with randomized delay; skipped conditions are retried at the next scheduled check",
+  "debian_updates": "Manual system updates remain available in Aether Control"
+}
+QA_AUTOMATION_TIMER_ENABLED
+enabled
+QA_AUTOMATION_TIMER_ACTIVE
+active
+
+AFTER DECIDO IO:
+root:root 644
+{
+  "schema_version": 1,
+  "mode": "off",
+  "conditions": {
+    "ac_only": true,
+    "unmetered_only": true,
+    "idle_minutes": 15
+  },
+  "scope": "aether-components",
+  "automatic_restart": false,
+  "changed_at_utc": "2026-12-15T12:26:44.113175+00:00"
+}
+{
+  "schema_version": 1,
+  "mode": "off",
+  "conditions": {
+    "ac_only": true,
+    "unmetered_only": true,
+    "idle_minutes": 15
+  },
+  "scope": "aether-components",
+  "automatic_restart": false,
+  "enabled": false,
+  "available": true,
+  "reason": "Ready for signed Aether component updates",
+  "last_run": {},
+  "recovery": {
+    "scope": "aether-package-transaction",
+    "state": "none",
+    "available": false,
+    "automatic_available": false,
+    "reason": "A protected Aether update will prepare verified previous packages before installing",
+    "full_system_rollback": false,
+    "automatic_restart": false
+  },
+  "schedule": "Twice daily, with randomized delay; skipped conditions are retried at the next scheduled check",
+  "debian_updates": "Manual system updates remain available in Aether Control"
+}
+QA_AUTOMATION_TIMER_ENABLED
+disabled
+QA_AUTOMATION_TIMER_ACTIVE
+inactive
+
+No Install button, APT command or automation-run was invoked.

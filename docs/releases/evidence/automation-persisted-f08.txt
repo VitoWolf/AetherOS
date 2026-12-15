@@ -1,0 +1,46 @@
+# Log sanitizzato; SHA256 del sorgente: 59168c2d4570e632b8376e6867967f472e0d06479b9e565f6793e4ab2aaa4960
+QA_AUTOMATION_UI_STATE_BEGIN
+root:root 644
+{
+  "schema_version": 1,
+  "mode": "off",
+  "conditions": {
+    "ac_only": true,
+    "unmetered_only": true,
+    "idle_minutes": 15
+  },
+  "scope": "aether-components",
+  "automatic_restart": false,
+  "changed_at_utc": "2026-12-15T12:26:44.113175+00:00"
+}
+{
+  "schema_version": 1,
+  "mode": "off",
+  "conditions": {
+    "ac_only": true,
+    "unmetered_only": true,
+    "idle_minutes": 15
+  },
+  "scope": "aether-components",
+  "automatic_restart": false,
+  "enabled": false,
+  "available": true,
+  "reason": "Ready for signed Aether component updates",
+  "last_run": {},
+  "recovery": {
+    "scope": "aether-package-transaction",
+    "state": "none",
+    "available": false,
+    "automatic_available": false,
+    "reason": "A protected Aether update will prepare verified previous packages before installing",
+    "full_system_rollback": false,
+    "automatic_restart": false
+  },
+  "schedule": "Twice daily, with randomized delay; skipped conditions are retried at the next scheduled check",
+  "debian_updates": "Manual system updates remain available in Aether Control"
+}
+QA_AUTOMATION_TIMER_ENABLED
+disabled
+QA_AUTOMATION_TIMER_ACTIVE
+inactive
+QA_AUTOMATION_UI_STATE_END

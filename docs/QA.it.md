@@ -1,3 +1,7 @@
+> **Rapporto storico RC1.** Per il candidato attuale consultare il
+> [rapporto RC4](releases/RC4-QUALIFICATION.it.md). I risultati e gli hash
+> riportati sotto appartengono esclusivamente alle immagini RC1.
+
 # Aether OS 1.0.0-rc.1 — rapporto di collaudo
 
 **14 dicembre 2026 · x86-64 · Debian 13 · Plasma 6 / Wayland**

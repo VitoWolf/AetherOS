@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "repository": "VitoWolf/AetherOS",
+  "version": "1.0.0-rc.4",
+  "architecture": "amd64",
+  "source_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+  "tag": "v1.0.0-rc.4",
+  "run_id": 49529231708,
+  "run_attempt": 1,
+  "artifact_id": 16873286710,
+  "artifact_name": "Aether-OS-1.0.0-rc.4-amd64",
+  "artifact_digest": "sha256:4592262169e041b4bdb15a6ef3332b3d36bd9b56eaa0be254a55599408b0ccfc",
+  "iso": {
+    "name": "Aether-OS-1.0.0-rc.4-amd64.iso",
+    "size": 1622841344,
+    "sha256": "71f07434b07d6d4adc0f272da1bf470fa1774d39074c590e15801457573fab82"
+  },
+  "assets": {
+    "Aether-OS-1.0.0-rc.4-amd64.iso.sha256": {
+      "size": 97,
+      "sha256": "4de4601a21c8a5f9fa05a3c3c0f4e87d862dfd692c3e0025aba6ee42c405a909"
+    },
+    "Aether-OS-1.0.0-rc.4-amd64-packages.tsv": {
+      "size": 71491,
+      "sha256": "25abebd8617dcb099de1f3fe48e80875f3b297b1b317a307c7a92f7bdbf30907"
+    },
+    "Aether-OS-1.0.0-rc.4-amd64-provenance.json": {
+      "size": 1983,
+      "sha256": "8ed0d57bc6aba6cc9d0b95bf8484993ed2101788f1709a657af84de4bd04e1a3"
+    }
+  },
+  "qualification": {
+    "boot_verified": true,
+    "installation_verified": true,
+    "report": "docs/releases/RC4-QUALIFICATION.it.md",
+    "report_sha256": "f097780c56e6055f3b51f1efdddea61f53365814e2caeaa6120b053c94fa17d9"
+  }
+}

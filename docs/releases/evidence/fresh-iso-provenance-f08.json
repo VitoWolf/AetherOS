@@ -1,0 +1,25 @@
+{
+  "source_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+  "ci_iso_run": 49529231708,
+  "ci_iso_artifact": 16873286710,
+  "filename": "Aether-OS-1.0.0-rc.4-amd64.iso",
+  "sha256": "71f07434b07d6d4adc0f272da1bf470fa1774d39074c590e15801457573fab82",
+  "size": 1622841344,
+  "independently_rehashed_before_boot": true,
+  "environment": {
+    "firmware": "OVMF UEFI, fresh variable store copied from SDK template",
+    "media": "read-only virtual USB mass storage of exact hybrid ISO",
+    "entry": "standard Live entry selected through GRUB",
+    "accelerator": "TCG",
+    "vcpus": 2,
+    "ram_mib": 2048,
+    "graphics": "virtio-vga, observed llvmpipe LLVM19.1.7",
+    "screen": "1440x900",
+    "target_disk": "new blank 24GiB virtual virtio QCOW2",
+    "network": "QEMU restrict=on; no online download required for this install",
+    "qa_share": "read-only 9p; instrumentation and evidence only"
+  },
+  "live_elf_sha256": "2daaf71f53094b2ff266af1f3960f4dde3185e864a715816e9cb6cd2b8155dd1",
+  "live_session_start_sha256": "da81a20ce339a226d32e142a4f97168a0604fadb5b96e0f3fff7304008684d3f",
+  "note": "ISO and upgrade artifacts build separately from same exact source; ELF hashes are recorded separately."
+}

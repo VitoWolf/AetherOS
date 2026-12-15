@@ -1,0 +1,23 @@
+{
+  "test_only": true,
+  "source": "Debian Trixie stable SDK APT cache; InRelease signature and uncompressed Packages SHA256 independently reverified",
+  "debian_inrelease_sha256": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870",
+  "debian_signing_fingerprints": [
+    "4CB50190207B4758A3F73A796ED0E7B82643E131",
+    "B8E5F13176D2A7A75220028078DBA3BC47EF2265",
+    "41587F7DB8C774BCCF131416762F67A0B2C39DE4"
+  ],
+  "debian_packages_sha256": "2efd6103f013081f8118f4c9f228739bc97bff2e4e1de496f80458c7e72a24ac",
+  "package": {
+    "Package": "gpgv",
+    "Version": "2.4.7-21+deb13u1+b5",
+    "Architecture": "amd64",
+    "Filename": "pool/main/g/gnupg2/gpgv_2.4.7-21+deb13u1+b5_amd64.deb",
+    "Size": "241100",
+    "SHA256": "104e4c57b98f0b883aa94c68fbe7ec7b48bcdec7c0f9dedf2a51a5054aaeb5ae"
+  },
+  "qa_signing_fingerprint": "BAF04DBF24B2EBDF09367152F4DCAD236628E288",
+  "qa_inrelease_sha256": "7dc05a961deca7b07250c03436626ad27b4f1012a8b0ce765c169ff2911e119d",
+  "private_key_persisted": false,
+  "created_at_utc": "2026-12-15T10:46:36.965126+00:00"
+}

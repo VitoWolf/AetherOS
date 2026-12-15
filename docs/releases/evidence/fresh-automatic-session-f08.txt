@@ -1,0 +1,5 @@
+# Log sanitizzato; SHA256 del sorgente: 2aee7353a6aa5416e960962d653006c18c44f5f86cfd36666fb2acbce924107e
+QA_AUTOMATIC_MIGRATION_OBSERVATION_BEGIN
+{"version": "1.0.0-rc.4", "panels": [{"id": 2, "screen": 0, "role": "menu", "layoutVersion": 4, "hasQuickCenter": true, "hasLaunchpad": true, "widgets": ["org.aetheros.launchpad", "org.kde.plasma.appmenu", "org.kde.plasma.panelspacer", "org.aetheros.island", "org.kde.plasma.panelspacer", "org.kde.plasma.systemtray", "org.aetheros.quickcenter", "org.kde.plasma.digitalclock"]}, {"id": 22, "screen": 0, "role": "dock", "layoutVersion": 4, "hasQuickCenter": false, "hasLaunchpad": true, "widgets": ["org.aetheros.launchpad", "org.kde.plasma.icontasks"]}]}
+QA_AUTOMATIC_MIGRATION_OBSERVATION_PASS
+QA_AUTOMATIC_MIGRATION_OBSERVATION_END

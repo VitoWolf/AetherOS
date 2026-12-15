@@ -1,0 +1,32 @@
+# Estratto sanitizzato della sessione successiva al bootstrap RC3 reale.
+# Nessun avvio manuale di launcher, migrazione o helper. Il vecchio journal di recupero non è attribuito al bootstrap.
+# SHA256 del log sorgente sanitizzato: 9e87c355fae6cfe50f8555c2d95782132ef3f022fb4b3484166040c5d11acee4
+
+Automatic first f08 session after actual legacy RC3 bootstrap. No manual service/launcher execution. Existing user preferences and pins retained.
+
+{"version": "1.0.0-rc.4", "backup": "/home/aetherqa/.local/state/aether/desktop-backups/20261215T114347Z-03a982c7", "panels": [{"id": 2, "screen": 0, "role": "menu", "layoutVersion": 4, "hasQuickCenter": true, "hasLaunchpad": true, "widgets": ["org.kde.plasma.appmenu", "org.kde.plasma.panelspacer", "org.aetheros.island", "org.kde.plasma.panelspacer", "org.kde.plasma.systemtray", "org.aetheros.quickcenter", "org.kde.plasma.digitalclock", "org.aetheros.launchpad"]}, {"id": 22, "screen": 0, "role": "dock", "layoutVersion": 4, "hasQuickCenter": false, "hasLaunchpad": true, "widgets": ["org.kde.plasma.icontasks", "org.aetheros.launchpad"]}]}
+QA_AUTOMATIC_MIGRATION_OBSERVATION_PASS
+
+QA_GRAPHICAL_EFFECTIVE_APPEARANCE
+{"scheme": "dark", "effects": "off", "accent": "wallpaper", "wallpaper": "", "profile": "efficiency", "blurEnabled": false, "blurStrength": 0, "desktopTheme": "aether-solid", "animationDurationFactor": 0.0, "backgroundContrastEnabled": false, "rendererFallback": true, "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)", "materialReason": "software-renderer"}
+QA_GRAPHICAL_RENDERER
+quale driver OpenGL e quali effetti sono utilizzati.
+Decoration
+Plugin: org.kde.breeze
+Theme: Breeze
+useCompositing: true
+windowsBlockCompositing: true
+Compositing
+Compositing is active
+Compositing Type: OpenGL
+OpenGL vendor string: Mesa
+OpenGL renderer string: llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL version string: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+OpenGL platform interface: EGL
+OpenGL shading language version string: 4.50
+OpenGL version: 4.5
+OpenGL 2 Shaders are used
+QA_SHELL_LAYOUT_BEGIN
+[{"id":2,"location":"top","height":40,"role":"menu","widgets":[{"id":4,"type":"org.kde.plasma.appmenu","launchers":[]},{"id":5,"type":"org.kde.plasma.panelspacer","launchers":[]},{"id":6,"type":"org.aetheros.island","launchers":[]},{"id":7,"type":"org.kde.plasma.panelspacer","launchers":[]},{"id":8,"type":"org.kde.plasma.systemtray","launchers":[]},{"id":20,"type":"org.aetheros.quickcenter","launchers":[]},{"id":21,"type":"org.kde.plasma.digitalclock","launchers":[]},{"id":51,"type":"org.aetheros.launchpad","launchers":[]}]},{"id":22,"location":"bottom","height":78,"role":"dock","widgets":[{"id":23,"type":"org.kde.plasma.icontasks","launchers":["applications:org.aetheros.Files.desktop","applications:firefox-esr.desktop","applications:org.kde.konsole.desktop","applications:org.kde.gwenview.desktop","applications:org.kde.discover.desktop","applications:org.aetheros.Control.desktop"]},{"id":52,"type":"org.aetheros.launchpad","launchers":[]}]}]
+QA_SHELL_LAYOUT_END
+QA_HOME_PREFERENCES_PRESERVED {"sha256": "2138866af7e094756b1f09b20b9caebcf6d66f82a4833d43b8c75d0ffefa83db", "scheme": "dark", "effects": "off"}

@@ -2,7 +2,7 @@
 
 Immagine di prova per PC Intel/AMD a 64 bit, derivata da Debian 13.
 Non è una versione certificata Stable. Leggere il rapporto di collaudo
-consegnato insieme alla ISO per distinguere i test eseguiti da quelli mancanti.
+[RC4](releases/RC4-QUALIFICATION.it.md) per distinguere i test eseguiti da quelli mancanti.
 
 ## Avvio dalla chiavetta
 
@@ -29,7 +29,7 @@ non è certificato da questa build. Non usare l'immagine x86_64 su Apple Silicon
 - Dock flottante e barra superiore Aether; menu delle applicazioni disponibile.
 - Ricerca: Alt+Spazio. Panoramica di finestre e desktop: Meta+W.
 - Centro di controllo: icona Aether nel dock o `aether-control`; ricerca interna con Ctrl+K.
-- Centro rapido: icona Aether nella barra superiore; collegamenti alle impostazioni e alle app.
+- Launchpad: icona Aether nella barra superiore o nel dock. Centro rapido: icona dei controlli nella barra superiore.
 - Impostazioni complete: Impostazioni di sistema KDE.
 - File locali: Aether File dal dock. Per NAS e operazioni avanzate aprire Dolphin; digitare `smb://indirizzo-del-nas` nella barra del percorso.
 - Musica locale: Elisa. Auralith non viene dichiarato portato su Linux.
@@ -61,10 +61,10 @@ di swap/resume e non viene forzata universalmente.
 L'installer grafico Calamares chiede disco, partizioni, utente e conferma finale.
 Fare un backup prima di installare; il partizionamento può cancellare dati.
 Per la prima prova usare la sessione live oppure una macchina virtuale.
-I backup dei file si creano dalla pagina Archivio. Gli snapshot, quando
+I backup dei file si creano dalla pagina Archiviazione. Gli snapshot, quando
 disponibili su Btrfs, non sostituiscono un backup su un altro disco.
 Gli aggiornamenti del codice Aether usano il repository Preview firmato già
-configurato dalla ISO RC3. La disponibilità di una nuova versione richiede la
+configurato dalle ISO RC3 e RC4. La disponibilità di una nuova versione richiede la
 sua pubblicazione firmata. Seguire [la guida RC4](RC4-UPGRADE.it.md) per
 aggiornamenti, automazione opzionale e recupero dei sei componenti Aether.
 Gli snapshot Btrfs e il ripristino completo del disco restano procedure distinte.

@@ -1,0 +1,17 @@
+SHA256 del log sanitizzato completo di origine: a9d99ffc392201c7bba2a6d11ce35c4fdc8fc26468bf22d90377891f2bf150c8
+
+Actual XDG automatic helper after interrupted-boot restoration. No manual helper invocation. Two fallback launchers, zero orphan Launchpad, RC3 marker, original six pins and personal preferences retained.
+
+{"transaction": "ota-20261215T113709Z-cab3cc15", "version": "1.0.0~rc3", "ok": true, "changed": true, "panels": [2, 22], "reason": "Layout compatibile con la versione ripristinata"}
+QA_AUTOMATIC_SHELL_RECOVERY_OBSERVATION_PASS
+
+QA_USER_MARKER
+{
+  "version": "1.0.0-rc.3",
+  "restoredTransaction": "ota-20261215T113709Z-cab3cc15"
+}
+
+QA_SHELL_LAYOUT_BEGIN
+[{"id":2,"location":"top","height":40,"role":"menu","widgets":[{"id":4,"type":"org.kde.plasma.appmenu","launchers":[]},{"id":5,"type":"org.kde.plasma.panelspacer","launchers":[]},{"id":6,"type":"org.aetheros.island","launchers":[]},{"id":7,"type":"org.kde.plasma.panelspacer","launchers":[]},{"id":8,"type":"org.kde.plasma.systemtray","launchers":[]},{"id":20,"type":"org.aetheros.quickcenter","launchers":[]},{"id":21,"type":"org.kde.plasma.digitalclock","launchers":[]},{"id":49,"type":"org.kde.plasma.kickoff","launchers":[]}]},{"id":22,"location":"bottom","height":78,"role":"dock","widgets":[{"id":23,"type":"org.kde.plasma.icontasks","launchers":["applications:org.aetheros.Files.desktop","applications:firefox-esr.desktop","applications:org.kde.konsole.desktop","applications:org.kde.gwenview.desktop","applications:org.kde.discover.desktop","applications:org.aetheros.Control.desktop"]},{"id":50,"type":"org.kde.plasma.kickoff","launchers":[]}]}]
+QA_SHELL_LAYOUT_END
+QA_HOME_PREFERENCES_PRESERVED {"sha256": "2138866af7e094756b1f09b20b9caebcf6d66f82a4833d43b8c75d0ffefa83db", "scheme": "dark", "effects": "off"}

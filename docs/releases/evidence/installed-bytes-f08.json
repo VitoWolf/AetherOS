@@ -1,0 +1,14 @@
+{
+  "source_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+  "actual_installed_sha256": {
+    "/usr/bin/aether-control": "ab1935826dc080c537dbe48953dcb765eec61abc7922d9ee3e2f7826f2e57d52",
+    "/usr/libexec/aether-session-start": "da81a20ce339a226d32e142a4f97168a0604fadb5b96e0f3fff7304008684d3f",
+    "/usr/lib/aether-system/aether_automation.py": "e7ec460341d4ea63d7819a817236f099440482c357dcef7ff929b80b4cb3c42a",
+    "/usr/lib/aether-system/aether_recovery.py": "101e180722123589b7beb2ed60d233b46e9448feee4b0dcb92f73d8472b7ec82",
+    "/var/lib/aether-system/recovery/guard.py": "101e180722123589b7beb2ed60d233b46e9448feee4b0dcb92f73d8472b7ec82",
+    "/usr/libexec/aether-desktop-recovery-session": "4fbb87bba58f3d87f0fc67ec579d8f6a48d946a35256d7454dc80fc639519368",
+    "/var/lib/aether-system/recovery/desktop-session.py": "4fbb87bba58f3d87f0fc67ec579d8f6a48d946a35256d7454dc80fc639519368",
+    "/usr/share/icons/Aether/index.theme": "a7f68ee2acb29c4eceb7a9b1fe7f76b863d2a683c20227821f3d893b95786a43",
+    "/usr/share/aether/desktop/rc4-layout.js": "285d0e6c3bd677b16421cb45f989940fc7b7c561c847fe61c1bca269809bcf40"
+  }
+}

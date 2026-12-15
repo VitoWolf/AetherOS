@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "version": "1.0.0-rc.4",
+  "architecture": "amd64",
+  "iso": "Aether-OS-1.0.0-rc.4-amd64.iso",
+  "iso_size": 1622841344,
+  "iso_sha256": "71f07434b07d6d4adc0f272da1bf470fa1774d39074c590e15801457573fab82",
+  "source": {
+    "version": "1.0.0-rc.4",
+    "source_date_epoch": 1797333983,
+    "snapshot_date": "",
+    "git_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+    "git_worktree_dirty": false,
+    "bit_identical_rebuild_certified": false
+  },
+  "repository": "VitoWolf/AetherOS",
+  "workflow_run": "https://github.com/VitoWolf/AetherOS/actions/runs/49529231708",
+  "run_attempt": "1",
+  "builder_image": "debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2",
+  "public_ota": {
+    "schema_version": 1,
+    "repository": "https://vitowolf.github.io/AetherOS",
+    "channel": "preview",
+    "fingerprint": "1206944B41278832B3DF6568BA712D1AD1ABBC23",
+    "public_key_sha256": "4227ac4067f9ae6f697eea9d9436863b4b89adaa0a61c356e5157506d455ce86",
+    "inrelease_sha256": "1f2b78bd3c7de2ee180748a423b4c29aa91df7cfba370220cf6abb7b4aab20bd",
+    "index_sha256": "226ccc8892e6ca9f1d9d43998f631eb38184817b7ae3a50e687c5dd7e2d8f7f1",
+    "release_date": "2026-12-15T09:41:42+00:00",
+    "valid_until": "2027-03-15T09:41:42+00:00",
+    "verified_at": "2026-12-15T11:32:34.512132+00:00",
+    "indexed_versions": [
+      "1.0.0~rc2",
+      "1.0.0~rc2.1",
+      "1.0.0~rc3"
+    ],
+    "scope": "public-key-and-signed-index",
+    "package_payloads_verified": false,
+    "automatic_updates_enabled": false,
+    "aether_private_key_used": false
+  },
+  "private_aether_signing_key_used": false,
+  "offline_media_key": "ephemeral, build-local; only its public certificate is in the image",
+  "scope": "source build, native/unit tests, signed offline installer preflight, ISO assembly",
+  "firmware_boot_verified": false,
+  "physical_hardware_verified": false,
+  "battery_life_verified": false,
+  "bit_identical_rebuild_certified": false
+}

@@ -1,0 +1,87 @@
+Primo passaggio RC3 ai pacchetti CI f08: client RC3 realmente installato.
+Sorgenti APT locali firmate e isolate per il collaudo; verifica non disabilitata.
+SHA256 del log sanitizzato completo di origine: 7b0f3d5c994d00972053f90b7caa030d531251da4716e8cde85742562fedf417
+SHA256 della verifica iniziale gpgv assente: 7d3ef081d775d696bfc21a3135da7e261b3a783b87dc416986bdac92723ac45f
+
+QA_BOOTSTRAP_GPGV_ABSENT_DPKG_CLEAN
+QA_REAL_RC3_BOOTSTRAP_APT_ISOLATED {"fingerprint": "DB05D8EE1AE385D7303451C243863FF6AD0D7A50", "real_client_sha256": "d41c28b8e8dcef3455cf8873f0677cc36a8a95123e66d9e20c200d62ca055a47", "sources_preserved": {"/etc/apt/sources.list": "5dd3b6c9788b00daef888a5f62fa060bb1708669f6f419686f10e135c2423f43", "/usr/share/keyrings/aether-release.gpg": "4227ac4067f9ae6f697eea9d9436863b4b89adaa0a61c356e5157506d455ce86", "/etc/apt/sources.list.d/aether-release.sources": "0dec86236491113b975bece77b75211aa304ed55027a2c8dc45146254a8514cb", "/etc/apt/sources.list.d/debian.sources": "112c2e2dd7f0b9eb6fde289690b38389babb3e620243ae3b6209c7f6c0cc059d"}}
+
+{
+  "ok": true,
+  "operation": "upgrade",
+  "upgraded": 7,
+  "snapshot": {
+    "id": "aether-20261215T114137Z-f46430f4",
+    "path": "/.aether-snapshots/aether-20261215T114137Z-f46430f4",
+    "created_at_utc": "2026-12-15T11:41:37.328413+00:00",
+    "aether_version": "1.0.0-rc.3",
+    "read_only": true,
+    "purpose": "pre-upgrade",
+    "root_source": "/dev/vda2[/@]",
+    "root_subvolume": "/@",
+    "includes": "Root subvolume only; nested subvolumes and separate /boot or EFI partitions are not included"
+  },
+  "output": "pgv\nThe following packages will be upgraded:\n  aether-control aether-desktop aether-power aether-release aether-runtime\n  aether-update\n6 upgraded, 1 newly installed, 0 to remove and 0 not upgraded.\nNeed to get 0 B/684 kB of archives.\nAfter this operation, 573 kB of additional disk space will be used.\nGet:1 file:/mnt/aether-qa/qa-repo-f08 preview/main amd64 aether-update all 1.0.0~rc4 [25.5 kB]\nGet:2 file:/mnt/aether-qa/qa-repo-f08 preview/main amd64 aether-control amd64 1.0.0~rc4 [266 kB]\nGet:3 file:/mnt/aether-qa/qa-repo-f08 preview/main amd64 aether-desktop all 1.0.0~rc4 [56.8 kB]\nGet:4 file:/mnt/aether-qa/qa-repo-f08 preview/main amd64 aether-release all 1.0.0~rc4 [15.1 kB]\nGet:5 file:/mnt/aether-qa/qa-repo-f08 preview/main amd64 aether-runtime all 1.0.0~rc4 [12.5 kB]\nGet:6 file:/mnt/aether-qa/qa-dependencies qa-dependencies/main amd64 gpgv amd64 2.4.7-21+deb13u1+b5 [241 kB]\nGet:7 file:/mnt/aether-qa/qa-repo-f08 preview/main amd64 aether-power all 1.0.0~rc4 [66.6 kB]\n(Reading database ... 122888 files and directories currently installed.)\nPreparing to unpack .../0-aether-update_1.0.0~rc4_all.deb ...\nUnpacking aether-update (1.0.0~rc4) over (1.0.0~rc3) ...\nPreparing to unpack .../1-aether-control_1.0.0~rc4_amd64.deb ...\nUnpacking aether-control (1.0.0~rc4) over (1.0.0~rc3) ...\nPreparing to unpack .../2-aether-desktop_1.0.0~rc4_all.deb ...\nUnpacking aether-desktop (1.0.0~rc4) over (1.0.0~rc3) ...\nPreparing to unpack .../3-aether-release_1.0.0~rc4_all.deb ...\nUnpacking aether-release (1.0.0~rc4) over (1.0.0~rc3) ...\nPreparing to unpack .../4-aether-runtime_1.0.0~rc4_all.deb ...\nUnpacking aether-runtime (1.0.0~rc4) over (1.0.0~rc3) ...\nSelecting previously unselected package gpgv.\nPreparing to unpack .../5-gpgv_2.4.7-21+deb13u1+b5_amd64.deb ...\nUnpacking gpgv (2.4.7-21+deb13u1+b5) ...\nPreparing to unpack .../6-aether-power_1.0.0~rc4_all.deb ...\nUnpacking aether-power (1.0.0~rc4) over (1.0.0~rc3) ...\nSetting up aether-runtime (1.0.0~rc4) ...\nSetting up gpgv (2.4.7-21+deb13u1+b5) ...\nSetting up aether-power (1.0.0~rc4) ...\nSetting up aether-release (1.0.0~rc4) ...\nSetting up aether-desktop (1.0.0~rc4) ...\nInstalling new version of config file /etc/skel/.config/kdeglobals ...\nInstalling new version of config file /etc/skel/.config/aether/appearance.json ...\nInstalling new version of config file /etc/skel/.config/kwinrc ...\nSetting up aether-control (1.0.0~rc4) ...\nSetting up aether-update (1.0.0~rc4) ...\nProcessing triggers for hicolor-icon-theme (0.18-2) ...",
+  "message": "Package upgrade completed and installed versions verified. No automatic restart is performed.",
+  "transaction_id": "txn-20261215T114133Z-63eb2e32",
+  "preflight": {
+    "allowed": true,
+    "blockers": [],
+    "warnings": [],
+    "available_gib": 18.4,
+    "battery": {
+      "present": false,
+      "percent": null,
+      "power_source": "unknown"
+    },
+    "minimum_battery_percent": 30,
+    "package_database_checked": false
+  },
+  "restart": {
+    "level": "session",
+    "required": null,
+    "recommended": true,
+    "reasons": [
+      "Desktop or graphics-session components changed; sign out and back in when convenient."
+    ],
+    "packages": [
+      "aether-control",
+      "aether-desktop",
+      "aether-power",
+      "aether-release",
+      "aether-runtime",
+      "aether-update",
+      "gpgv"
+    ],
+    "running_kernel": "6.12.121+deb13-amd64",
+    "automatic_restart": false,
+    "certainty": "known-Aether-transactions-only"
+  },
+  "reboot_required": null,
+  "reboot_recommended": false
+}
+QA_REAL_RC3_BOOTSTRAP_EXIT_0
+aether-control 1.0.0~rc4 ii 
+aether-desktop 1.0.0~rc4 ii 
+aether-power 1.0.0~rc4 ii 
+aether-release 1.0.0~rc4 ii 
+aether-runtime 1.0.0~rc4 ii 
+aether-update 1.0.0~rc4 ii 
+
+QA_DPKG_AUDIT_BEGIN
+QA_DPKG_AUDIT_END
+QA_HOME_PREFERENCES_PRESERVED {"sha256": "2138866af7e094756b1f09b20b9caebcf6d66f82a4833d43b8c75d0ffefa83db", "scheme": "dark", "effects": "off"}
+
+QA_PRODUCTION_APT_ENROLLMENT_PRESERVED {"/etc/apt/sources.list": "5dd3b6c9788b00daef888a5f62fa060bb1708669f6f419686f10e135c2423f43", "/usr/share/keyrings/aether-release.gpg": "4227ac4067f9ae6f697eea9d9436863b4b89adaa0a61c356e5157506d455ce86", "/etc/apt/sources.list.d/aether-release.sources": "0dec86236491113b975bece77b75211aa304ed55027a2c8dc45146254a8514cb", "/etc/apt/sources.list.d/debian.sources": "112c2e2dd7f0b9eb6fde289690b38389babb3e620243ae3b6209c7f6c0cc059d"}
+
+aether-control 1.0.0~rc4 ii 
+aether-desktop 1.0.0~rc4 ii 
+aether-power 1.0.0~rc4 ii 
+aether-release 1.0.0~rc4 ii 
+aether-runtime 1.0.0~rc4 ii 
+aether-update 1.0.0~rc4 ii 
+gpgv 2.4.7-21+deb13u1+b5 ii 
+ab1935826dc080c537dbe48953dcb765eec61abc7922d9ee3e2f7826f2e57d52  /usr/bin/aether-control
+da81a20ce339a226d32e142a4f97168a0604fadb5b96e0f3fff7304008684d3f  /usr/libexec/aether-session-start
+QA_APT_OVERRIDE_REMOVED
+QA_BOOTSTRAP_RETAINED_RECEIPT_IS_PREVIOUS_TEST_NOT_PROTECTION {"id": "ota-20261215T113709Z-cab3cc15", "state": "restored"}

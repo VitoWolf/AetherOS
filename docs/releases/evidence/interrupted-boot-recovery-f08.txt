@@ -1,0 +1,50 @@
+SHA256 del log sanitizzato completo di origine: 8d7aded0788e97a5315f1331d7d265f66c1d5dce72ea2ee9ab310720ecbe85d7
+
+Scope: exact CI f08. Process exit77 after actual six-package unpack, then orderly guest reboot. No reconcile or APT repair invoked manually. Boot service restores from private verified local cache; share was mounted only after root login. This is not a physical power-cut/filesystem-corruption test.
+
+Result=success
+ActiveState=inactive
+SubState=dead
+ConditionResult=yes
+Result=success
+ExecMainStatus=0
+ActiveState=active
+SubState=running
+active
+active
+dic 15 12:38:39 aetherqa systemd[1]: Starting aether-update-recover.service - Reconcile an interrupted protected Aether package transaction...
+dic 15 12:39:03 aetherqa systemd-inhibit[687]: {"ok": true, "state": "restored", "changed": true, "from_version": "1.0.0~rc4", "restored_version": "1.0.0~rc3", "automatic_restart": false}
+dic 15 12:39:03 aetherqa systemd[1]: aether-update-recover.service: Deactivated successfully.
+dic 15 12:39:03 aetherqa systemd[1]: Finished aether-update-recover.service - Reconcile an interrupted protected Aether package transaction.
+dic 15 12:39:03 aetherqa systemd[1]: aether-update-recover.service: Consumed 13.973s CPU time, 109.3M memory peak.
+dic 15 12:39:03 aetherqa systemd[1]: Started sddm.service - Simple Desktop Display Manager.
+dic 15 12:39:11 aetherqa sddm[1420]: Greeter session started successfully
+
+QA_COMPONENT_VERSIONS
+aether-control 1.0.0~rc3 ii 
+aether-desktop 1.0.0~rc3 ii 
+aether-power 1.0.0~rc3 ii 
+aether-release 1.0.0~rc3 ii 
+aether-runtime 1.0.0~rc3 ii 
+aether-update 1.0.0~rc3 ii 
+
+QA_DPKG_AUDIT_BEGIN
+QA_DPKG_AUDIT_END
+
+QA_GENERATED_SDDM_THEME
+[Theme]
+Current=breeze
+
+QA_RECOVERY_RECEIPT
+{
+  "id": "ota-20261215T113709Z-cab3cc15",
+  "state": "restored",
+  "from_version": "1.0.0~rc3",
+  "to_version": "1.0.0~rc4",
+  "desktop_recovery_sha256": "4fbb87bba58f3d87f0fc67ec579d8f6a48d946a35256d7454dc80fc639519368",
+  "error": null,
+  "restored_at": null,
+  "attempts": 1,
+  "restore_attempts": null
+}
+QA_HOME_PREFERENCES_PRESERVED {"sha256": "2138866af7e094756b1f09b20b9caebcf6d66f82a4833d43b8c75d0ffefa83db", "scheme": "dark", "effects": "off"}

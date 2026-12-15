@@ -1,0 +1,68 @@
+# Log sanitizzato; SHA256 del sorgente: dc7396c5d835eadb85a62ca9029da439f1c04f6d094f27543558e4b1a1178b3e
+QA_FRESH_F08_SESSION_BEGIN
+Result=success
+ActiveState=inactive
+SubState=dead
+{
+  "version": "1.0.0-rc.4",
+  "panels": [
+    {
+      "id": 2,
+      "screen": 0,
+      "role": "menu",
+      "layoutVersion": 4,
+      "hasQuickCenter": true,
+      "hasLaunchpad": true,
+      "widgets": [
+        "org.aetheros.launchpad",
+        "org.kde.plasma.appmenu",
+        "org.kde.plasma.panelspacer",
+        "org.aetheros.island",
+        "org.kde.plasma.panelspacer",
+        "org.kde.plasma.systemtray",
+        "org.aetheros.quickcenter",
+        "org.kde.plasma.digitalclock"
+      ]
+    },
+    {
+      "id": 22,
+      "screen": 0,
+      "role": "dock",
+      "layoutVersion": 4,
+      "hasQuickCenter": false,
+      "hasLaunchpad": true,
+      "widgets": [
+        "org.aetheros.launchpad",
+        "org.kde.plasma.icontasks"
+      ]
+    }
+  ]
+}
+QA_GRAPHICAL_EFFECTIVE_APPEARANCE
+{"scheme": "light", "effects": "auto", "accent": "scheme", "wallpaper": "", "profile": "efficiency", "blurEnabled": false, "blurStrength": 0, "desktopTheme": "aether-solid", "animationDurationFactor": 0.0, "backgroundContrastEnabled": false, "rendererFallback": true, "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)", "materialReason": "software-renderer"}
+QA_GRAPHICAL_RENDERER
+quale driver OpenGL e quali effetti sono utilizzati.
+Decoration
+Plugin: org.kde.breeze
+Theme: Breeze
+useCompositing: true
+windowsBlockCompositing: true
+Compositing
+Compositing is active
+Compositing Type: OpenGL
+OpenGL vendor string: Mesa
+OpenGL renderer string: llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL version string: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+OpenGL platform interface: EGL
+OpenGL shading language version string: 4.50
+OpenGL version: 4.5
+OpenGL 2 Shaders are used
+QA_FRESH_F08_NETWORK_AFTER_LOGIN_BEGIN
+State: u 70
+Connectivity: u 4
+Metered: u 4
+ConnectivityCheckAvailable: b false
+ConnectivityCheckEnabled: b false
+bash: riga 11: ip: comando non trovato
+QA_FRESH_F08_NETWORK_AFTER_LOGIN_END
+QA_FRESH_F08_SESSION_END

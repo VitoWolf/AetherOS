@@ -1,0 +1,28 @@
+{
+  "status": "passed",
+  "completed_local": "2026-12-15 13:14:06 CET",
+  "jobs": 38,
+  "target": "/dev/vda, blank 24 GiB virtio disk",
+  "root": "Btrfs with @, @home, @cache and @log; compress=zstd:1",
+  "efi": "600 MiB FAT32, GRUB x86_64-efi Aether entry and bootx64.efi fallback",
+  "swap": "2397 MiB, no hibernation",
+  "encryption_tested": false,
+  "autologin": false,
+  "native_elf_sha256_live": "2daaf71f53094b2ff266af1f3960f4dde3185e864a715816e9cb6cd2b8155dd1",
+  "warnings_nonfatal": [
+    "Calamares logs nonfatal defaults/deprecation messages for optional module configuration.",
+    "SMART is not exposed for the virtual disk; initial blank disk has no pre-existing EFI partition.",
+    "LVM2 tooling is absent; the tested installation used plain Btrfs, separate FAT32 EFI and swap, not LVM.",
+    "The RC3 missing-hwclock issue did not recur: hwclock --systohc --utc ran and job execution continued without that error."
+  ],
+  "instrumentation": [
+    "Read-only 9p share for observation and user input.",
+    "Real XTest/QMP input to unmodified Calamares.",
+    "Only serial-getty@ttyS0 enabled in installed target for subsequent QA login."
+  ],
+  "live_desktop_paused": false,
+  "software_settings_changed": false,
+  "independent_disk_boot": "passed; no ISO or USB media attached; /dev/vda2 Btrfs @, /dev/vda1 EFI; installer-created password and ordinary SDDM/PAM login successful",
+  "secure_boot": "not qualified; UEFI true, SecureBoot/SetupMode variables not exposed",
+  "source_sanitized_result_sha256": "14791b1d9e1b662d8c1122873a7f86a35c9cb60f13266b024279dfcbd4cb71b4"
+}

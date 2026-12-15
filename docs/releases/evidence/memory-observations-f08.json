@@ -1,0 +1,29 @@
+{
+  "scope": "Two separate descriptive software-rendering observations; neither idle OS footprint nor hardware benchmark",
+  "observations": [
+    {
+      "scope": "Control open alone in QEMU TCG 2048MiB, software renderer; one observation, not hardware benchmark",
+      "memory_kib": {
+        "MemTotal": 2012932,
+        "MemAvailable": 770916
+      },
+      "control_rss_kib": 278380,
+      "rss_includes_shared_pages": true,
+      "renderer": "llvmpipe LLVM19.1.7",
+      "effects": "solid material, blur false, animation factor0",
+      "evidence": "memory-control-f08.txt"
+    },
+    {
+      "scope": "Files open alone in QEMU TCG 2048MiB, software renderer; one observation, not hardware benchmark",
+      "memory_kib": {
+        "MemTotal": 2012932,
+        "MemAvailable": 748432
+      },
+      "files_rss_kib": 260100,
+      "rss_includes_shared_pages": true,
+      "renderer": "llvmpipe LLVM19.1.7",
+      "effects": "solid material, blur false, animation factor0",
+      "evidence": "memory-files-f08.txt"
+    }
+  ]
+}

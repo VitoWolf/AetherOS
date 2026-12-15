@@ -1,0 +1,23 @@
+# Log sanitizzato; SHA256 del sorgente: c1e10391fb652d2e287427a2c218def3107025fa1af9d2d0ac30ca15e5ff3688
+QA_GUEST_MEMORY_BEGIN
+{"scope": "one descriptive observation of software-rendered 2GiB disposable QEMU guest; not hardware benchmark", "memory": {"MemTotal_kib": 2012932, "MemAvailable_kib": 748432}, "native_processes": [{"pid": 1750, "args": "/usr/bin/aether-control --app files", "rss_kib": 260100}]}
+QA_GRAPHICAL_EFFECTIVE_APPEARANCE
+{"scheme": "light", "effects": "auto", "accent": "scheme", "wallpaper": "", "profile": "efficiency", "blurEnabled": false, "blurStrength": 0, "desktopTheme": "aether-solid", "animationDurationFactor": 0.0, "backgroundContrastEnabled": false, "rendererFallback": true, "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)", "materialReason": "software-renderer"}
+QA_GRAPHICAL_RENDERER
+quale driver OpenGL e quali effetti sono utilizzati.
+Decoration
+Plugin: org.kde.breeze
+Theme: Breeze
+useCompositing: true
+windowsBlockCompositing: true
+Compositing
+Compositing is active
+Compositing Type: OpenGL
+OpenGL vendor string: Mesa
+OpenGL renderer string: llvmpipe (LLVM 19.1.7, 256 bits)
+OpenGL version string: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+OpenGL platform interface: EGL
+OpenGL shading language version string: 4.50
+OpenGL version: 4.5
+OpenGL 2 Shaders are used
+QA_GUEST_MEMORY_END

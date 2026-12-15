@@ -1,0 +1,65 @@
+Estratto finale del collaudo protetto con APT/dpkg reali.
+Source commit: f08b132149748a39af3d20f3e267350c8a6ae9f6
+SHA256 del log sanitizzato completo di origine: b30a119c03ae12b58dfcea165c4827ab6bfc026ecf36bf1b089ecdb62b4521dd
+
+{
+  "fixture_transport": "local signed repository",
+  "ok": true,
+  "operation": "upgrade-aether",
+  "upgraded": 6,
+  "version": "1.0.0~rc4",
+  "transaction_id": "txn-20261215T113139Z-86995dfe",
+  "recovery": {
+    "scope": "aether-package-transaction",
+    "state": "succeeded",
+    "available": true,
+    "automatic_available": false,
+    "from_version": "1.0.0~rc3",
+    "to_version": "1.0.0~rc4",
+    "reason": "New Aether versions verified; previous package set is available for rollback",
+    "updated_at_utc": "2026-12-15T11:31:58.193727+00:00",
+    "verification": "All checksums and package identities are rechecked before a restore",
+    "full_system_rollback": false,
+    "automatic_restart": false
+  },
+  "restart": {
+    "level": "session",
+    "required": null,
+    "recommended": true,
+    "reasons": [
+      "Desktop or graphics-session components changed; sign out and back in when convenient."
+    ],
+    "packages": [
+      "aether-control",
+      "aether-desktop",
+      "aether-power",
+      "aether-release",
+      "aether-runtime",
+      "aether-update"
+    ],
+    "running_kernel": "6.12.121+deb13-amd64",
+    "automatic_restart": false
+  },
+  "automatic_restart": false,
+  "message": "Aether updated and verified. Sign out and back in when convenient to load the new desktop."
+}
+QA_OPERATION_upgrade_EXIT_0
+aether-control 1.0.0~rc4 ii 
+aether-desktop 1.0.0~rc4 ii 
+aether-power 1.0.0~rc4 ii 
+aether-release 1.0.0~rc4 ii 
+aether-runtime 1.0.0~rc4 ii 
+aether-update 1.0.0~rc4 ii 
+
+QA_DPKG_AUDIT_BEGIN
+QA_DPKG_AUDIT_END
+{
+  "id": "ota-20261215T113129Z-fc01d103",
+  "state": "succeeded",
+  "from_version": "1.0.0~rc3",
+  "to_version": "1.0.0~rc4",
+  "desktop_recovery_sha256": "4fbb87bba58f3d87f0fc67ec579d8f6a48d946a35256d7454dc80fc639519368",
+  "error": null,
+  "restored_at": null
+}
+QA_HOME_PREFERENCES_PRESERVED {"sha256": "2138866af7e094756b1f09b20b9caebcf6d66f82a4833d43b8c75d0ffefa83db", "scheme": "dark", "effects": "off"}

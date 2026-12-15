@@ -4,6 +4,10 @@ La RC4 rinnova la scrivania e le applicazioni originali sulla base Debian 13
 già utilizzata dalla RC3. È una release candidate: la qualifica del software
 e della macchina virtuale non certifica consumi e sospensione su ogni portatile.
 
+[Note della release](RELEASE-NOTES.it.md) ·
+[Rapporto di qualifica RC4](releases/RC4-QUALIFICATION.it.md) ·
+[Release e download](https://github.com/VitoWolf/AetherOS/releases)
+
 ## Cosa cambia
 
 | Area | Implementazione |
@@ -58,8 +62,9 @@ di sfondo continua o un processo che esegue interrogazioni hardware a vuoto.
 
 ## Aggiornamenti automatici opzionali
 
-La modalità iniziale è **Disattivati**. Nella pagina Aggiornamenti si possono
-abilitare il controllo, il download preventivo o l'installazione Aether.
+La modalità iniziale è **Decido io**: nessuna automazione attiva. Nella pagina
+Aggiornamenti si possono scegliere **Controlla**, **Scarica** oppure **Installa**
+per abilitare controllo, download preventivo o installazione Aether.
 L'installazione automatica richiede un sistema su disco, alimentazione adatta,
 rete con connettività completa e non a consumo, almeno 15 minuti di inattività,
 spazio libero e database pacchetti coerente. Il timer distribuisce i controlli

@@ -1,0 +1,26 @@
+{
+  "scope": "real installed guest screenshots, captured using QMP; no image editing; normal window resize for Control only; this curated subset contains Control, Files and Welcome",
+  "source_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+  "iso_sha256": "71f07434b07d6d4adc0f272da1bf470fa1774d39074c590e15801457573fab82",
+  "native_elf_sha256": "2daaf71f53094b2ff266af1f3960f4dde3185e864a715816e9cb6cd2b8155dd1",
+  "resolution": "1440x900",
+  "rendering": "llvmpipe, automatic solid material fallback, default Light",
+  "files": [
+    {
+      "file": "../rc4-desktop.png",
+      "bytes": 270973,
+      "sha256": "0dd8dcfae4fce54ee9db4403afa2d8a703d9b9adc119086003e3ccbbef43c004"
+    },
+    {
+      "file": "fresh-files-f08.png",
+      "bytes": 148472,
+      "sha256": "dab9ce921b4581164fc2315d0bd1f0846f48d5bf377ebb88f8ecc84092143c22"
+    },
+    {
+      "file": "fresh-welcome-f08.png",
+      "bytes": 227028,
+      "sha256": "cf57ae39ebd0397a3de4f025a13f52b0aef7b0820a590322fa1315cfd9c300d0"
+    }
+  ],
+  "source_manifest_sha256": "e537dee0b5cb9b91c80027023e343e5cf9fa1f656c240cae19a4af2864ed82d7"
+}

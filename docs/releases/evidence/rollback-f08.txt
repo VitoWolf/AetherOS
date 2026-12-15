@@ -1,0 +1,34 @@
+Collaudo del rollback esplicito, pacchetti CI f08.
+SHA256 del log sanitizzato di origine: b72c509eb21d202d40439edc40d2acd96aefccfbe2b450c9c64de901a0e180f9
+
+{
+  "fixture_transport": "local signed repository",
+  "ok": true,
+  "state": "restored",
+  "changed": true,
+  "from_version": "1.0.0~rc4",
+  "restored_version": "1.0.0~rc3",
+  "automatic_restart": false,
+  "operation": "rollback-aether",
+  "message": "Previous Aether packages restored. Sign out and back in to reload the desktop."
+}
+QA_OPERATION_rollback_EXIT_0
+aether-control 1.0.0~rc3 ii 
+aether-desktop 1.0.0~rc3 ii 
+aether-power 1.0.0~rc3 ii 
+aether-release 1.0.0~rc3 ii 
+aether-runtime 1.0.0~rc3 ii 
+aether-update 1.0.0~rc3 ii 
+
+QA_DPKG_AUDIT_BEGIN
+QA_DPKG_AUDIT_END
+{
+  "id": "ota-20261215T113129Z-fc01d103",
+  "state": "restored",
+  "from_version": "1.0.0~rc3",
+  "to_version": "1.0.0~rc4",
+  "desktop_recovery_sha256": "4fbb87bba58f3d87f0fc67ec579d8f6a48d946a35256d7454dc80fc639519368",
+  "error": null,
+  "restored_at": null
+}
+QA_HOME_PREFERENCES_PRESERVED {"sha256": "2138866af7e094756b1f09b20b9caebcf6d66f82a4833d43b8c75d0ffefa83db", "scheme": "dark", "effects": "off"}

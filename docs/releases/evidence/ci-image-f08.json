@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "repository": "VitoWolf/AetherOS",
+  "source_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+  "run_id": 49529231708,
+  "run_attempt": 1,
+  "job_id": 152488830942,
+  "conclusion": "success",
+  "tests": {
+    "native": 7,
+    "system": 140,
+    "desktop": 42,
+    "installer": 33,
+    "updates": 26,
+    "builder": 23,
+    "total": 271
+  },
+  "source_state": {
+    "version": "1.0.0-rc.4",
+    "source_date_epoch": 1797333983,
+    "snapshot_date": "",
+    "git_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+    "git_worktree_dirty": false,
+    "bit_identical_rebuild_certified": false
+  },
+  "dpkg_audit": "clean",
+  "offline_installer_preflight": "passed-bios-efi-hwclock",
+  "scope": "ISO construction and CI checks; live boot and fresh installation are separate qualification cases",
+  "workflow_run": "https://github.com/VitoWolf/AetherOS/actions/runs/49529231708",
+  "artifacts": [
+    {
+      "id": 16873286710,
+      "name": "Aether-OS-1.0.0-rc.4-amd64",
+      "size_in_bytes": 1622915601,
+      "digest": "sha256:4592262169e041b4bdb15a6ef3332b3d36bd9b56eaa0be254a55599408b0ccfc"
+    },
+    {
+      "id": 16871943952,
+      "name": "aether-image-evidence-49529231708-1",
+      "size_in_bytes": 117811,
+      "digest": "sha256:84b9667a87eb1230dfe3e7a4e19f1210bfd449e12dfefc5ad662b75a39c70532"
+    }
+  ],
+  "evidence_zip_verified": {
+    "size": 117811,
+    "sha256": "84b9667a87eb1230dfe3e7a4e19f1210bfd449e12dfefc5ad662b75a39c70532"
+  },
+  "image_archive_download_verified_at_this_step": false
+}

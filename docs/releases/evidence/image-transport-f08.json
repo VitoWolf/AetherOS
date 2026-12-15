@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "scope": "Verified transport of original CI ISO; firmware boot and installation are separately qualified",
+  "repository": "VitoWolf/AetherOS",
+  "source_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+  "source_run_id": 49529231708,
+  "source_run_attempt": 1,
+  "source_artifact_id": 16873286710,
+  "source_artifact_size": 1622915601,
+  "source_artifact_digest": "sha256:4592262169e041b4bdb15a6ef3332b3d36bd9b56eaa0be254a55599408b0ccfc",
+  "transfer_run_id": 49530887920,
+  "transfer_run_attempt": 1,
+  "transfer_job_id": 152494575499,
+  "transfer_run_conclusion": "success",
+  "source_archive_and_concatenation_verified_by_workflow": true,
+  "metadata_zip_verified": true,
+  "sidecars_verified": true,
+  "verified_parts": [
+    {
+      "index": 1,
+      "name": "Aether-OS-1.0.0-rc.4-amd64.iso.part-01",
+      "size": 251658240,
+      "sha256": "2c12090295fdd3b92a5a1d1ad5e629e702b807a46fc9c99103bf10696c8c8548",
+      "artifact_id": 16873926344,
+      "artifact_zip_size": 251658430,
+      "artifact_zip_sha256": "e08ab37510fa722bbc0887b30a7e7c3aa554f670958e37dfaa5fbac0a11738ef",
+      "append_offset": 0,
+      "append_end": 251658240,
+      "append_fsynced": true,
+      "zip_removed_after_verified_append": true
+    },
+    {
+      "index": 2,
+      "name": "Aether-OS-1.0.0-rc.4-amd64.iso.part-02",
+      "size": 251658240,
+      "sha256": "b8c3fa95729f8768bfc3fe09c200e795573c0cb9770a99a630578717b798d0c1",
+      "artifact_id": 16872069186,
+      "artifact_zip_size": 251658430,
+      "artifact_zip_sha256": "801cb33fa8686319badf949bedf301044873c42330214dcb7ded981366e4097f",
+      "append_offset": 251658240,
+      "append_end": 503316480,
+      "append_fsynced": true,
+      "zip_removed_after_verified_append": true
+    },
+    {
+      "index": 3,
+      "name": "Aether-OS-1.0.0-rc.4-amd64.iso.part-03",
+      "size": 251658240,
+      "sha256": "5b41e2be8c4822ba37c2ff50f280e337a4edc97e53d4cd8dc9375835a0965847",
+      "artifact_id": 16871824632,
+      "artifact_zip_size": 251658430,
+      "artifact_zip_sha256": "4ae1f8b8f055b771aca51e148c51197d8c2a4eeecd4a3e3e5d3eab2547902ced",
+      "append_offset": 503316480,
+      "append_end": 754974720,
+      "append_fsynced": true,
+      "zip_removed_after_verified_append": true
+    },
+    {
+      "index": 4,
+      "name": "Aether-OS-1.0.0-rc.4-amd64.iso.part-04",
+      "size": 251658240,
+      "sha256": "aaddc16b73947e0c06240a12617193c2e4f53aff30537e545d2dd770bd7394af",
+      "artifact_id": 16872129156,
+      "artifact_zip_size": 251658430,
+      "artifact_zip_sha256": "c40ed3142ba49a1d348ac9a55ee54a4bc161a39c18a1f022a1de45987edc6086",
+      "append_offset": 754974720,
+      "append_end": 1006632960,
+      "append_fsynced": true,
+      "zip_removed_after_verified_append": true
+    },
+    {
+      "index": 5,
+      "name": "Aether-OS-1.0.0-rc.4-amd64.iso.part-05",
+      "size": 251658240,
+      "sha256": "6aee21652b9852a5dee632fcc1a5d32476dba2c1d2deaa068ceb38f8daa6a53f",
+      "artifact_id": 16873666840,
+      "artifact_zip_size": 251658430,
+      "artifact_zip_sha256": "1587120d8d4a62ef30e1391be95185f0927afae87ae7fdbf66190a1dd3014392",
+      "append_offset": 1006632960,
+      "append_end": 1258291200,
+      "append_fsynced": true,
+      "zip_removed_after_verified_append": true
+    },
+    {
+      "index": 6,
+      "name": "Aether-OS-1.0.0-rc.4-amd64.iso.part-06",
+      "size": 251658240,
+      "sha256": "b57cf36214edb9d5917c78e950c07384331d8a624d552cc8aa7a11315db7b025",
+      "artifact_id": 16872843153,
+      "artifact_zip_size": 251658430,
+      "artifact_zip_sha256": "08b695d0aed7c6e288eb2004e51b48adf2830cd8c1e710af4b9226e17cd17a42",
+      "append_offset": 1258291200,
+      "append_end": 1509949440,
+      "append_fsynced": true,
+      "zip_removed_after_verified_append": true
+    },
+    {
+      "index": 7,
+      "name": "Aether-OS-1.0.0-rc.4-amd64.iso.part-07",
+      "size": 112891904,
+      "sha256": "b6d4fbd03c47c1e6b91634da6e9611c85327ee9c35dbea55324e896af0a83955",
+      "artifact_id": 16871754712,
+      "artifact_zip_size": 112892094,
+      "artifact_zip_sha256": "b45bfc04c7e097f3ec5da66779204ed1bd9860216ce78bdc16fe3d81f844ba8b",
+      "append_offset": 1509949440,
+      "append_end": 1622841344,
+      "append_fsynced": true,
+      "zip_removed_after_verified_append": true
+    }
+  ],
+  "local_iso_verified": true,
+  "iso": {
+    "name": "Aether-OS-1.0.0-rc.4-amd64.iso",
+    "size": 1622841344,
+    "sha256": "71f07434b07d6d4adc0f272da1bf470fa1774d39074c590e15801457573fab82"
+  },
+  "sidecars": {
+    "Aether-OS-1.0.0-rc.4-amd64.iso.sha256": {
+      "size": 97,
+      "sha256": "4de4601a21c8a5f9fa05a3c3c0f4e87d862dfd692c3e0025aba6ee42c405a909"
+    },
+    "Aether-OS-1.0.0-rc.4-amd64-packages.tsv": {
+      "size": 71491,
+      "sha256": "25abebd8617dcb099de1f3fe48e80875f3b297b1b317a307c7a92f7bdbf30907"
+    },
+    "Aether-OS-1.0.0-rc.4-amd64-provenance.json": {
+      "size": 1983,
+      "sha256": "8ed0d57bc6aba6cc9d0b95bf8484993ed2101788f1709a657af84de4bd04e1a3"
+    }
+  },
+  "transfer_method": "one ZIP at a time; ordered direct append; per-part hashes and fsync; complete file SHA256 reread; atomic final path without overwrite",
+  "source_evidence_sha256": "53a43d15ecd68ec7b48976b91ef0b1148201790e4c040cdf0bfc8c41b7b16bef"
+}

@@ -1,0 +1,82 @@
+{
+  "test_only": true,
+  "created_at_utc": "2026-12-15T11:29:45+00:00",
+  "fingerprint": "DB05D8EE1AE385D7303451C243863FF6AD0D7A50",
+  "ci_source_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+  "ci_run_id": 49529232018,
+  "ci_run_attempt": 1,
+  "ci_artifact_id": 16872632245,
+  "ci_zip_sha256": "27cbc7a53ff5be84f965c83bb46bbf293c7745ee3aed09d10f9af26225028eb5",
+  "ci_zip_size": 444242,
+  "native_binary_sha256": "ab1935826dc080c537dbe48953dcb765eec61abc7922d9ee3e2f7826f2e57d52",
+  "desktop_recovery_helper_sha256": "4fbb87bba58f3d87f0fc67ec579d8f6a48d946a35256d7454dc80fc639519368",
+  "session_start_sha256": "da81a20ce339a226d32e142a4f97168a0604fadb5b96e0f3fff7304008684d3f",
+  "shared_harness_unchanged_and_matches_source": {
+    "system/aether_system.py": "478030750fe1c5d65cb9a11db514e148227cc78ba94b9eb84b430f744d118b49",
+    "system/aether_automation.py": "e7ec460341d4ea63d7819a817236f099440482c357dcef7ff929b80b4cb3c42a",
+    "system/aether_recovery.py": "101e180722123589b7beb2ed60d233b46e9448feee4b0dcb92f73d8472b7ec82",
+    "system/tests/vm-ota-fixture.py": "21a9b6b3413b61cedb4474e099c373b7683da0bc2068208a5a7966c2db9506cc"
+  },
+  "packages": [
+    {
+      "file": "pool/preview/aether-control_1.0.0~rc3_amd64.deb",
+      "size": 186824,
+      "sha256": "64a9c43425f37e9c41808e70006aa19945d4ad22407c1a0b8f2b9129a533eb17"
+    },
+    {
+      "file": "pool/preview/aether-control_1.0.0~rc4_amd64.deb",
+      "size": 266136,
+      "sha256": "0efdac6548078297fc58417060e0e979a5a47deac18951220f43c65838c2df44"
+    },
+    {
+      "file": "pool/preview/aether-desktop_1.0.0~rc3_all.deb",
+      "size": 43560,
+      "sha256": "18f77384eacbe02b69e760a933564bd784cf4cb083113501e79ca21cb33abb7c"
+    },
+    {
+      "file": "pool/preview/aether-desktop_1.0.0~rc4_all.deb",
+      "size": 56760,
+      "sha256": "a030548d4f04c38abb3b2c874d4cac4502988b4548eb6ac3d834cd92e1b555ca"
+    },
+    {
+      "file": "pool/preview/aether-power_1.0.0~rc3_all.deb",
+      "size": 48064,
+      "sha256": "ef7a46e47bf71eb731bf1ff3eb7730f813d1afcf40df4da5ca1fea0469b11363"
+    },
+    {
+      "file": "pool/preview/aether-power_1.0.0~rc4_all.deb",
+      "size": 66632,
+      "sha256": "558a4ee92d9b1da0509e9772e5b8838e7cc8c931dba2a813bca38ef15aa88c1e"
+    },
+    {
+      "file": "pool/preview/aether-release_1.0.0~rc3_all.deb",
+      "size": 14000,
+      "sha256": "dc5a1ba6e9d82100cf48e2211349c27d70d355c5ef4b64c10c86f38344252eef"
+    },
+    {
+      "file": "pool/preview/aether-release_1.0.0~rc4_all.deb",
+      "size": 15084,
+      "sha256": "5b067858b95f10e40ab9fb6bdf8027618cc9257642082062f204bc7152e7affa"
+    },
+    {
+      "file": "pool/preview/aether-runtime_1.0.0~rc3_all.deb",
+      "size": 12452,
+      "sha256": "d311fd9e8692b42731329d966957b23e2b7d8fbe3ba9424d05be3b8917b290e4"
+    },
+    {
+      "file": "pool/preview/aether-runtime_1.0.0~rc4_all.deb",
+      "size": 12476,
+      "sha256": "e2a0b513f8f6461bfdd94f2b16c9a817aabe82cc95d2ecc820cea6bed2a16caa"
+    },
+    {
+      "file": "pool/preview/aether-update_1.0.0~rc3_all.deb",
+      "size": 25276,
+      "sha256": "be3577f5032a44142c041c25b0311870783f97ee251427253602d7d582c03494"
+    },
+    {
+      "file": "pool/preview/aether-update_1.0.0~rc4_all.deb",
+      "size": 25492,
+      "sha256": "af5db3d65e83ea0594e0d3bc8313d0df5e6c8829eb480f7a441c5dd4a21bb95f"
+    }
+  ]
+}

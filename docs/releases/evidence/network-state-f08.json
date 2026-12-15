@@ -1,0 +1,22 @@
+{
+  "scope": "Observed D-Bus state after installed-session login, not an HTTP Internet reachability measurement",
+  "source_log_sha256": "f31027f5f36c59c16e4b7bcd8de581d235073f3763811341ea69afa8ce0ea734",
+  "observed_networkmanager_properties": {
+    "State": 70,
+    "Connectivity": 4,
+    "Metered": 4,
+    "ConnectivityCheckAvailable": false,
+    "ConnectivityCheckEnabled": false
+  },
+  "early_boot_snapshot": {
+    "State": 60,
+    "Connectivity": 3,
+    "Metered": 4
+  },
+  "external_http_connectivity_check_enabled": false,
+  "accessory_route_probe": {
+    "command": "ip",
+    "result": "command not found; no route or Internet conclusion is drawn from this failed ancillary probe"
+  },
+  "repository_test_transport": "signed local QA repository; public HTTPS verification is a separate release pipeline gate"
+}

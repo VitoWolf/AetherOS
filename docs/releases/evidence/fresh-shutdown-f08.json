@@ -1,0 +1,22 @@
+{
+  "status": "passed",
+  "request": "ordinary systemctl poweroff from installed guest",
+  "requested_local": "2026-12-15 13:38:20 CET",
+  "guest_output": "QA_FINAL_F08_ORDERLY_POWEROFF_REQUESTED; The system will power off now!",
+  "harness_exit_code": 0,
+  "qemu_exit_code": 0,
+  "termination_reason": "qemu_exit",
+  "termination_signal": null,
+  "error": null,
+  "cleanup_actions": [],
+  "cleanup_errors": [],
+  "boot_installed": true,
+  "iso_attached": false,
+  "vcpus": 2,
+  "ram_mib": 2048,
+  "resolution": "1440x900",
+  "all_requested_evidence_exported": true,
+  "active_child_command_sessions": 0,
+  "disposable_disk_preserved": true,
+  "source_sanitized_result_sha256": "00bbe07f31d716f3434c167113dcfa498be45781f00856e1883af0ba92c8791e"
+}

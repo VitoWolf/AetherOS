@@ -1,0 +1,57 @@
+Errore iniettato dopo unpack dpkg reale; recupero automatico verificato.
+SHA256 del log sanitizzato completo di origine: 2e7b0028e0370a92e5cabb37f7a94ab79b5f7e923fd2078e90e9e394fcb1d2fd
+
+(Reading database ... 122896 files and directories currently installed.)
+Preparing to unpack .../after/aether-release.deb ...
+Unpacking aether-release (1.0.0~rc4) over (1.0.0~rc3) ...
+Preparing to unpack .../after/aether-runtime.deb ...
+Unpacking aether-runtime (1.0.0~rc4) over (1.0.0~rc3) ...
+Preparing to unpack .../after/aether-desktop.deb ...
+Unpacking aether-desktop (1.0.0~rc4) over (1.0.0~rc3) ...
+Preparing to unpack .../after/aether-control.deb ...
+Unpacking aether-control (1.0.0~rc4) over (1.0.0~rc3) ...
+Preparing to unpack .../after/aether-power.deb ...
+Unpacking aether-power (1.0.0~rc4) over (1.0.0~rc3) ...
+Preparing to unpack .../after/aether-update.deb ...
+Unpacking aether-update (1.0.0~rc4) over (1.0.0~rc3) ...
+Processing triggers for hicolor-icon-theme (0.18-2) ...
+AETHER_QA_REAL_UNPACK_COMPLETE
+AETHER_PROGRESS {"schema_version": 1, "type": "phase", "phase": "recovery", "percent": null, "source": "aether", "message": "The update did not complete; checking and restoring the previous Aether packages"}
+{
+  "ok": true,
+  "expected_install_failure": "Injected QA failure after real dpkg unpack",
+  "automatic_recovery_verified": true,
+  "recovery": {
+    "scope": "aether-package-transaction",
+    "state": "restored",
+    "available": false,
+    "automatic_available": false,
+    "from_version": "1.0.0~rc3",
+    "to_version": "1.0.0~rc4",
+    "reason": "Previous Aether packages restored and verified; user files and saved preferences retained",
+    "updated_at_utc": "2026-12-15T11:36:55.731945+00:00",
+    "verification": "All checksums and package identities are rechecked before a restore",
+    "full_system_rollback": false,
+    "automatic_restart": false
+  }
+}
+QA_OPERATION_fault-after-unpack_EXIT_0
+aether-control 1.0.0~rc3 ii 
+aether-desktop 1.0.0~rc3 ii 
+aether-power 1.0.0~rc3 ii 
+aether-release 1.0.0~rc3 ii 
+aether-runtime 1.0.0~rc3 ii 
+aether-update 1.0.0~rc3 ii 
+
+QA_DPKG_AUDIT_BEGIN
+QA_DPKG_AUDIT_END
+{
+  "id": "ota-20261215T113615Z-7040f3dc",
+  "state": "restored",
+  "from_version": "1.0.0~rc3",
+  "to_version": "1.0.0~rc4",
+  "desktop_recovery_sha256": "4fbb87bba58f3d87f0fc67ec579d8f6a48d946a35256d7454dc80fc639519368",
+  "error": null,
+  "restored_at": null
+}
+QA_HOME_PREFERENCES_PRESERVED {"sha256": "2138866af7e094756b1f09b20b9caebcf6d66f82a4833d43b8c75d0ffefa83db", "scheme": "dark", "effects": "off"}

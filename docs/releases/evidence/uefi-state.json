@@ -1,0 +1,8 @@
+{
+  "uefi": true,
+  "SecureBoot": null,
+  "SetupMode": null,
+  "scope": "Installed disposable QEMU guest; physical hardware not qualified",
+  "secure_boot_qualified": false,
+  "observation": "UEFI present; SecureBoot and SetupMode not exposed, including after read-only efivarfs mount"
+}

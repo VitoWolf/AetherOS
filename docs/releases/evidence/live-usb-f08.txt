@@ -1,0 +1,104 @@
+# Log sanitizzato: avvio Live standard dalla ISO originale collegata come USB mass-storage in sola lettura.
+# La lettura iniziale precede il rilevamento del renderer; lo stato stabilizzato segue nello stesso log, senza modifica manuale delle preferenze.
+# SHA256 del log sorgente sanitizzato: 82bbd61c31b98ce483bfa7710ccb5f0511e4aa6db7042ffe6c1fcae1d86bb400
+
+QA_FRESH_F08_LIVE_BASELINE_BEGIN
+/dev/sda3 /run/live/medium hfsplus
+NAME    SIZE TYPE FSTYPE   RO TRAN   MOUNTPOINTS
+loop0   1,4G loop squashfs  1        /run/live/rootfs/filesystem.squashfs
+sda     1,5G disk iso9660   1 usb    
+├─sda1  136K part           1        
+├─sda2  2,8M part vfat      1        
+├─sda3  1,5G part hfsplus   1        /run/live/medium
+└─sda4  300K part           1        
+sr0    1024M rom            1 sata   
+vda      24G disk           0 virtio 
+aether-control 1.0.0~rc4 ii 
+aether-desktop 1.0.0~rc4 ii 
+aether-power 1.0.0~rc4 ii 
+aether-release 1.0.0~rc4 ii 
+aether-runtime 1.0.0~rc4 ii 
+aether-update 1.0.0~rc4 ii 
+2daaf71f53094b2ff266af1f3960f4dde3185e864a715816e9cb6cd2b8155dd1  /usr/bin/aether-control
+da81a20ce339a226d32e142a4f97168a0604fadb5b96e0f3fff7304008684d3f  /usr/libexec/aether-session-start
+QA_DPKG_AUDIT_BEGIN
+QA_DPKG_AUDIT_END
+QA_GRAPHICAL_EFFECTIVE_APPEARANCE
+
+{"scheme": "light", "effects": "auto", "accent": "scheme", "wallpaper": "", "profile": "efficiency", "blurEnabled": true, "blurStrength": 3, "desktopTheme": "aether-glass", "animationDurationFactor": 0.0, "backgroundContrastEnabled": false, "rendererFallback": false, "renderer": "unknown", "materialReason": "native-blur"}
+
+QA_GRAPHICAL_RENDERER
+
+quale driver OpenGL e quali effetti sono utilizzati.
+
+Decoration
+
+Plugin: org.kde.kwin.aurorae
+
+Theme: __aurorae__svg__AetherLight
+
+useCompositing: true
+
+windowsBlockCompositing: true
+
+Compositing
+
+Compositing is active
+
+Compositing Type: OpenGL
+
+OpenGL vendor string: Mesa
+
+OpenGL renderer string: llvmpipe (LLVM 19.1.7, 256 bits)
+
+OpenGL version string: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+
+OpenGL platform interface: EGL
+
+OpenGL shading language version string: 4.50
+
+OpenGL version: 4.5
+
+OpenGL 2 Shaders are used
+
+QA_FRESH_F08_LIVE_BASELINE_END
+
+Stato grafico stabilizzato dopo avvio automatico; nessuna modifica alle preferenze:
+QA_GRAPHICAL_EFFECTIVE_APPEARANCE
+
+{"scheme": "light", "effects": "auto", "accent": "scheme", "wallpaper": "", "profile": "efficiency", "blurEnabled": false, "blurStrength": 0, "desktopTheme": "aether-solid", "animationDurationFactor": 0.0, "backgroundContrastEnabled": false, "rendererFallback": true, "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)", "materialReason": "software-renderer"}
+
+QA_GRAPHICAL_RENDERER
+
+quale driver OpenGL e quali effetti sono utilizzati.
+
+Decoration
+
+Plugin: org.kde.breeze
+
+Theme: 
+
+useCompositing: true
+
+windowsBlockCompositing: true
+
+Compositing
+
+Compositing is active
+
+Compositing Type: OpenGL
+
+OpenGL vendor string: Mesa
+
+OpenGL renderer string: llvmpipe (LLVM 19.1.7, 256 bits)
+
+OpenGL version string: 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1
+
+OpenGL platform interface: EGL
+
+OpenGL shading language version string: 4.50
+
+OpenGL version: 4.5
+
+OpenGL 2 Shaders are used
+

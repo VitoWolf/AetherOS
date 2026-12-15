@@ -1,0 +1,348 @@
+{
+  "schema_version": 1,
+  "scope": "Completed prepublication qualification of final f08 packages and ISO in the described virtual environment; public deployment is a later separate gate",
+  "source_results_sha256": "1775d0d08597f71920ca080ec46899bc14a43b177051d9d4975fa534b0e68bc0",
+  "environment": {
+    "virtualization": "QEMU TCG",
+    "vcpus": 2,
+    "ram_mib": 2048,
+    "firmware": "OVMF UEFI",
+    "disk": "disposable 24 GiB virtio QCOW2",
+    "graphics": "virtual virtio-vga; software renderer",
+    "network": "restricted; read-only local signed QA repository",
+    "secure_boot": "not qualified; UEFI true, SecureBoot and SetupMode variables not exposed even with read-only efivarfs mount"
+  },
+  "baseline": [
+    {
+      "id": "original_rc3_install",
+      "status": "passed_with_nonfatal_warning",
+      "description": "Original public RC3 ISO, real Calamares, Btrfs root and separate EFI; no autologin",
+      "completed": "2026-12-15 11:38:13 CET",
+      "details": {
+        "jobs": 38,
+        "bootloader": "grub x86_64-efi Aether + bootx64.efi fallback",
+        "filesystem": "Btrfs with @ @home @cache @log, FAT32 EFI, swap",
+        "user_uid": 1000,
+        "no_autologin": true,
+        "serial_getty_added_for_qa": true
+      }
+    },
+    {
+      "id": "disk_boot_rc3",
+      "status": "passed",
+      "description": "Independent UEFI boot with no ISO attached",
+      "details": {
+        "root": "/dev/vda2[/@] Btrfs",
+        "iso_attached": false,
+        "uefi_entry": "Aether via shimx64.efi",
+        "serial_login_with_installer_password": true
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "protected_rc4_upgrade",
+      "status": "passed",
+      "description": "Final CI f08 payload qualification",
+      "payload": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+      "details": {
+        "six_versions": "1.0.0~rc4 installed",
+        "dpkg_audit": "empty",
+        "receipt": "succeeded",
+        "receipt_id": "ota-20261215T113129Z-fc01d103",
+        "automatic_restart": false,
+        "home_preferences": "preserved",
+        "desktop_recovery_sha256": "4fbb87bba58f3d87f0fc67ec579d8f6a48d946a35256d7454dc80fc639519368"
+      },
+      "evidence": [
+        "upgrade-f08.txt",
+        "installed-bytes-f08.json"
+      ]
+    },
+    {
+      "id": "manual_package_rollback",
+      "status": "passed",
+      "description": "Final CI f08 payload qualification",
+      "payload": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+      "details": {
+        "six_versions": "1.0.0~rc3 installed",
+        "dpkg_audit": "empty",
+        "receipt": "restored",
+        "home_preferences": "preserved",
+        "user_shell_recovery": "Separately observed after final f08 interrupted-boot recovery; see interrupted_boot_recovery case"
+      },
+      "evidence": [
+        "rollback-f08.txt"
+      ]
+    },
+    {
+      "id": "automatic_unpack_failure_recovery",
+      "status": "passed",
+      "description": "Injected failure after all six packages were genuinely unpacked with dpkg; automatic compensating restore",
+      "payload": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+      "details": {
+        "actual_unpack_marker": true,
+        "injected_error": "Injected QA failure after real dpkg unpack",
+        "automatic_recovery_verified": true,
+        "six_versions": "1.0.0~rc3 installed",
+        "dpkg_audit": "empty",
+        "receipt": "restored",
+        "receipt_id": "ota-20261215T113615Z-7040f3dc",
+        "home_preferences": "preserved"
+      },
+      "evidence": [
+        "fault-after-unpack-f08.txt"
+      ]
+    },
+    {
+      "id": "interrupted_boot_recovery",
+      "status": "passed",
+      "description": "Updater exits77 after actual unpack, then boot service restores without manual reconcile",
+      "payload": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+      "details": {
+        "prior_exit": 77,
+        "prior_six_status": "RC4 iU unconfigured",
+        "prior_receipt": "installing",
+        "receipt_id": "ota-20261215T113709Z-cab3cc15",
+        "boot_receipt": "restored",
+        "attempts": 1,
+        "boot_service": "inactive/dead, Result=success, ConditionResult=yes",
+        "journal_changed": true,
+        "manual_reconcile": false,
+        "six_versions": "RC3 ii",
+        "dpkg_audit": "empty",
+        "offline_restore": "private local cache; no network or mounted share required",
+        "home_preferences": "preserved",
+        "physical_power_cut_tested": false,
+        "user_shell_recovery": "automatic PASS; two native fallback launchers, zero orphan Launchpad, markerRC3, pins preserved"
+      },
+      "evidence": [
+        "interruption-before-boot-f08.txt",
+        "interrupted-boot-recovery-f08.txt",
+        "automatic-shell-recovery-f08.txt"
+      ]
+    },
+    {
+      "id": "normal_rc3_bootstrap",
+      "status": "passed",
+      "description": "Real installed RC3 client with signed isolated file APT source, production enrollment preserved",
+      "payload": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+      "details": {
+        "actual_installed_rc3_client_sha256": "d41c28b8e8dcef3455cf8873f0677cc36a8a95123e66d9e20c200d62ca055a47",
+        "initial_gpgv": "absent",
+        "final_gpgv": "2.4.7-21+deb13u1+b5 installed automatically by APT",
+        "signed_sources": "Aether preview plus separately authenticated Debian gpgv QA repository; no insecure flags",
+        "six_versions": "RC4 ii",
+        "dpkg_audit": "empty",
+        "production_enrollment": "all source/key hashes preserved; temporary APT override removed",
+        "home_preferences": "preserved",
+        "automatic_restart": false,
+        "rc4_protection_applies_to_first_bootstrap": false,
+        "automatic_next_login_migration": "passed without manual invocation"
+      },
+      "evidence": [
+        "legacy-bootstrap-f08.txt",
+        "gpgv-dependency-provenance.json",
+        "bootstrap-session-f08.txt"
+      ]
+    },
+    {
+      "id": "rc4_visual_integration",
+      "status": "passed",
+      "description": "Final CI f08 automatic login migration and real native applications on installed guest",
+      "evidence": [
+        "installed-bytes-f08.json",
+        "automatic-startup-f08.txt",
+        "bootstrap-session-f08.txt",
+        "control-f08.png",
+        "files-f08.png"
+      ],
+      "details": {
+        "automatic_startup": "passed on installed CI f08 without manual service invocation",
+        "two_panels_migrated": true,
+        "launchpad_order": "visual PASS",
+        "tray_contrast": "visual PASS",
+        "legacy_launchers_remaining": 0,
+        "renderer": "llvmpipe",
+        "effects": "solid, blur false, Breeze decoration",
+        "home_preferences": "Dark/off and pin preservation verified",
+        "native_final_screenshots": "Control launched by real Launchpad click; Files launched by real dock click after actual legacy bootstrap; both exact installed CI f08 binary",
+        "native_control_launch": "actual click in Launchpad opened installed f08 native Control; rendered correct at DPR1.05"
+      }
+    },
+    {
+      "id": "new_rc4_iso",
+      "status": "passed",
+      "description": "Final CI f08 hybrid ISO: virtual USB Live, genuine Calamares fresh install and independent installed UEFI disk boot",
+      "source_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+      "iso_sha256": "71f07434b07d6d4adc0f272da1bf470fa1774d39074c590e15801457573fab82",
+      "iso_size": 1622841344,
+      "ci_run": 49529231708,
+      "ci_artifact": 16873286710,
+      "details": {
+        "live_boot": "passed",
+        "live_media": "/dev/sda3 hfsplus, read-only virtual USB; hybrid ISO byte-identical to CI",
+        "target": "blank 24 GiB /dev/vda virtio disk",
+        "live_packages": "six RC4 ii; dpkg audit empty",
+        "live_appearance": "Light default; automatic llvmpipe detection selects solid material, blur false and Breeze decoration; no manual preference changes",
+        "iso_native_elf_sha256": "2daaf71f53094b2ff266af1f3960f4dde3185e864a715816e9cb6cd2b8155dd1",
+        "installation": "passed; Calamares 38/38 jobs, completion succeeded",
+        "completed": "2026-12-15 13:14:06 CET",
+        "serial_getty_added_for_qa": true,
+        "live_desktop_paused": false,
+        "independent_disk_boot": "passed; no ISO attached; Btrfs root @ and separate FAT32 EFI",
+        "installed_packages": "six RC4 ii; dpkg audit empty; exact ISO ELF",
+        "login": "installer-created password accepted by serial and unmodified SDDM/PAM",
+        "installed_appearance": "Light default, automatic software fallback; startup migration required no manual invocation",
+        "secure_boot": "not qualified",
+        "presentation": "Actual Light desktop and Control on installed ISO bytes,1440x900,DPR1.05,normal window resize only; unedited screenshots",
+        "network_manager": "After session startup: State70 Connectivity4 Metered4; probes unavailable and disabled. Restricted virtual network, not proof of Internet access.",
+        "final_native_apps": "Control launched by dock; Files launched by dock; Welcome launched using installed binary in normal user session. All ISO ELF, one app at a time.",
+        "final_shutdown": "ordinary systemctl poweroff; QEMU exit0; no residual VM session; disk retained"
+      },
+      "evidence": [
+        "ci-image-f08.json",
+        "image-provenance-f08.json",
+        "image-transport-f08.json",
+        "live-usb-f08.txt",
+        "live-usb-f08.png",
+        "fresh-iso-provenance-f08.json",
+        "fresh-install-f08.txt",
+        "fresh-install-result-f08.json",
+        "fresh-installed-state-f08.txt",
+        "fresh-automatic-session-f08.txt",
+        "fresh-session-f08.txt",
+        "fresh-final-state-f08.txt",
+        "fresh-final-session-f08.txt",
+        "fresh-shutdown-f08.json",
+        "presentation-f08.json"
+      ],
+      "media": "read-only virtual USB mass storage, actual hybrid ISO bytes",
+      "installation": "fresh 24GiB virtual disk, UEFI Calamares, then independent disk boot",
+      "environment": {
+        "firmware": "OVMF UEFI, fresh variable store copied from SDK template",
+        "media": "read-only virtual USB mass storage of exact hybrid ISO",
+        "entry": "standard Live entry selected through GRUB",
+        "accelerator": "TCG",
+        "vcpus": 2,
+        "ram_mib": 2048,
+        "graphics": "virtio-vga, observed llvmpipe LLVM19.1.7",
+        "screen": "1440x900",
+        "target_disk": "new blank 24GiB virtual virtio QCOW2",
+        "network": "QEMU restrict=on; no online download required for this install",
+        "qa_share": "read-only 9p; instrumentation and evidence only"
+      }
+    },
+    {
+      "id": "client_automation_ui",
+      "status": "passed",
+      "description": "Fresh installed Control: actual Controlla → Decido io buttons with ordinary polkit authentication",
+      "details": {
+        "status": "passed",
+        "source_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+        "installed_native_elf_sha256": "2daaf71f53094b2ff266af1f3960f4dde3185e864a715816e9cb6cd2b8155dd1",
+        "interaction": "Actual Updates page buttons, no root CLI mutation",
+        "authorization": "Normal polkit/PAM authentication for the installer-created user; no policy bypass or password reset",
+        "check": {
+          "mode": "check",
+          "enabled": true,
+          "timer_enabled": true,
+          "timer_active": true,
+          "owner_mode": "root:root 0644",
+          "last_run": {}
+        },
+        "off": {
+          "mode": "off",
+          "enabled": false,
+          "timer_enabled": false,
+          "timer_active": false,
+          "owner_mode": "root:root 0644",
+          "last_run": {}
+        },
+        "automatic_restart": false,
+        "installation_started": false,
+        "qa_input_note": "Initial QMP held-key method repeated characters in TCG and one login attempt failed. Paired per-character down/up QMP events successfully entered the same test password. The product and authorization policy were unchanged.",
+        "persists_after_reboot": true
+      },
+      "evidence": [
+        "automation-ui-f08.txt",
+        "automation-ui-f08.json",
+        "automation-persisted-f08.txt"
+      ]
+    }
+  ],
+  "observed_warnings": [
+    {
+      "scope": "original_rc3_iso",
+      "message": "Calamares hwclock step cannot find hwclock in target (exit127), continues; parent informed for RC4 ISO"
+    }
+  ],
+  "limitations": [
+    "Protected engine fixture does not retrospectively protect the legacy RC3 updater bootstrap",
+    "Recovery restores six Aether packages, not kernel, firmware, whole root filesystem or user data",
+    "Emulated CPU/graphics figures are not physical energy or battery measurements"
+  ],
+  "evidence_policy": "Only sanitized summaries, version/dpkg assertions and real screenshots here. No credentials, cookie data or raw serial logs.",
+  "fixture_note": "Protected RC4 engine loaded root-owned on RC3 for recovery cases; actual original RC3 updater bootstrap separately tested without gpgv initially. Test key, no production private key.",
+  "final_qualification_payload": {
+    "source_commit": "f08b132149748a39af3d20f3e267350c8a6ae9f6",
+    "ci_run": 49529232018,
+    "ci_artifact": 16872632245,
+    "zip_sha256": "27cbc7a53ff5be84f965c83bb46bbf293c7745ee3aed09d10f9af26225028eb5",
+    "fingerprint": "DB05D8EE1AE385D7303451C243863FF6AD0D7A50",
+    "native_elf_sha256": "ab1935826dc080c537dbe48953dcb765eec61abc7922d9ee3e2f7826f2e57d52",
+    "desktop_recovery_sha256": "4fbb87bba58f3d87f0fc67ec579d8f6a48d946a35256d7454dc80fc639519368",
+    "session_start_sha256": "da81a20ce339a226d32e142a4f97168a0604fadb5b96e0f3fff7304008684d3f",
+    "provenance": "qa-repository-f08.json",
+    "status": "all_requested_functional_and_fresh_ISO_cases_passed; final_UI_captured_and_orderly_shutdown_exit0"
+  },
+  "environment_event_evidence": "external-host-event-f08.json",
+  "descriptive_memory_samples": [
+    {
+      "scope": "Control open alone in QEMU TCG 2048MiB, software renderer; one observation, not hardware benchmark",
+      "memory_kib": {
+        "MemTotal": 2012932,
+        "MemAvailable": 770916
+      },
+      "control_rss_kib": 278380,
+      "rss_includes_shared_pages": true,
+      "renderer": "llvmpipe LLVM19.1.7",
+      "effects": "solid material, blur false, animation factor0",
+      "evidence": "memory-control-f08.txt"
+    },
+    {
+      "scope": "Files open alone in QEMU TCG 2048MiB, software renderer; one observation, not hardware benchmark",
+      "memory_kib": {
+        "MemTotal": 2012932,
+        "MemAvailable": 748432
+      },
+      "files_rss_kib": 260100,
+      "rss_includes_shared_pages": true,
+      "renderer": "llvmpipe LLVM19.1.7",
+      "effects": "solid material, blur false, animation factor0",
+      "evidence": "memory-files-f08.txt"
+    }
+  ],
+  "final_disposable_vm": {
+    "status": "passed",
+    "request": "ordinary systemctl poweroff from installed guest",
+    "requested_local": "2026-12-15 13:38:20 CET",
+    "guest_output": "QA_FINAL_F08_ORDERLY_POWEROFF_REQUESTED; The system will power off now!",
+    "harness_exit_code": 0,
+    "qemu_exit_code": 0,
+    "termination_reason": "qemu_exit",
+    "termination_signal": null,
+    "error": null,
+    "cleanup_actions": [],
+    "cleanup_errors": [],
+    "boot_installed": true,
+    "iso_attached": false,
+    "vcpus": 2,
+    "ram_mib": 2048,
+    "resolution": "1440x900",
+    "all_requested_evidence_exported": true,
+    "active_child_command_sessions": 0,
+    "disposable_disk_preserved": true,
+    "source_sanitized_result_sha256": "00bbe07f31d716f3434c167113dcfa498be45781f00856e1883af0ba92c8791e"
+  }
+}

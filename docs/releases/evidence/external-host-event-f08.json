@@ -1,0 +1,16 @@
+{
+  "scope": "external QEMU host termination after completed fresh install, disk boot and UI automation-mode proof",
+  "session": "fresh-f08-installed",
+  "qemu_exit_code": -9,
+  "shutdown_command_sent": false,
+  "apt_or_update_transaction_active": false,
+  "cause": "not established; external SIGKILL is distinct from a guest kernel or application failure",
+  "cgroup_oom_counters": "not exposed in this environment",
+  "subsequent_result": "same disk booted without repair, normal SDDM/PAM login and installed native apps passed; final ordinary poweroff QEMU exit0",
+  "followup_evidence": [
+    "fresh-final-state-f08.txt",
+    "fresh-final-session-f08.txt",
+    "fresh-shutdown-f08.json"
+  ],
+  "source_sanitized_result_sha256": "edb3aac1697edddad3e55e640e0c3bacae3cec7deafa050bff5d52ce4b4f8a4f"
+}

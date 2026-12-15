@@ -1,0 +1,65 @@
+# Log sanitizzato; SHA256 del sorgente: e15cc4e3eec63b96c3031b40f7735b3d0a387ba40e8f3843da670b4581c323d5
+QA_FRESH_F08_INSTALLED_STATE_BEGIN
+uid=0(root) gid=0(root) gruppi=0(root)
+/dev/vda2[/@]
+          / b rw,noatime,compress=zstd:1,discard=async,space_cache=v2,subvolid=2
+/dev/vda1 /boot/efi vfat
+NAME    SIZE TYPE FSTYPE RO TRAN   MOUNTPOINTS
+sr0    1024M rom          1 sata   
+vda      24G disk         0 virtio 
+├─vda1  600M part vfat    0 virtio /boot/efi
+├─vda2 21,1G part btrfs   0 virtio /var/log
+│                                  /var/cache
+│                                  /home
+│                                  /
+└─vda3  2,3G part swap    0 virtio [SWAP]
+QA_BOOT_CMDLINE
+BOOT_IMAGE=/@/boot/vmlinuz-6.12.121+deb13-amd64 root=UUID=5c115cc8-611a-42e3-aef1-d62fc125733c ro rootflags=subvol=@ quiet splash resume=UUID=fc5b6267-1a18-4821-a932-ef2f441c1855
+QA_FIRMWARE
+UEFI=true
+{"SecureBoot": "not_exposed", "SetupMode": "not_exposed"}
+QA_OS_RELEASE
+PRETTY_NAME="Aether OS 1.0.0-rc.4 (Debian 13)"
+NAME="Aether OS"
+VERSION_ID="1.0.0-rc.4"
+VERSION="1.0.0-rc.4"
+VERSION_CODENAME=trixie
+ID=aether
+ID_LIKE=debian
+DEBIAN_CODENAME=trixie
+LOGO=aether
+HOME_URL="https://github.com/VitoWolf/AetherOS"
+SUPPORT_URL="https://github.com/VitoWolf/AetherOS/issues"
+BUG_REPORT_URL="https://github.com/VitoWolf/AetherOS/issues"
+QA_USER_ID
+aetherqa:1000:1002:/home/aetherqa:/bin/bash
+QA_PACKAGES
+aether-control 1.0.0~rc4 ii 
+aether-desktop 1.0.0~rc4 ii 
+aether-power 1.0.0~rc4 ii 
+aether-release 1.0.0~rc4 ii 
+aether-runtime 1.0.0~rc4 ii 
+aether-update 1.0.0~rc4 ii 
+QA_PRODUCT_HASHES
+2daaf71f53094b2ff266af1f3960f4dde3185e864a715816e9cb6cd2b8155dd1  /usr/bin/aether-control
+da81a20ce339a226d32e142a4f97168a0604fadb5b96e0f3fff7304008684d3f  /usr/libexec/aether-session-start
+4fbb87bba58f3d87f0fc67ec579d8f6a48d946a35256d7454dc80fc639519368  /usr/libexec/aether-desktop-recovery-session
+QA_DPKG_AUDIT_BEGIN
+QA_DPKG_AUDIT_END
+QA_SDDM_CONFIGURATION
+[Theme]
+Current=aether
+CursorTheme=breeze_cursors
+[General]
+Numlock=none
+[Autologin]
+Session=plasma.desktop
+Relogin=false
+QA_NETWORKMANAGER_PROPERTIES_BEGIN
+State: u 60
+Connectivity: u 3
+Metered: u 4
+ConnectivityCheckAvailable: b false
+ConnectivityCheckEnabled: b false
+QA_NETWORKMANAGER_PROPERTIES_END
+QA_FRESH_F08_INSTALLED_STATE_END
