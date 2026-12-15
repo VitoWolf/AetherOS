@@ -107,8 +107,10 @@ jobs:
           export GNUPGHOME="$(mktemp -d)"
           chmod 700 "$GNUPGHOME"
           trap 'gpgconf --kill all || true; rm -rf "$GNUPGHOME"' EXIT
-          printf '%s\n' "$AETHER_GPG_PRIVATE_KEY" | gpg --batch --import
+          printf '%s\n' "$AETHER_GPG_PRIVATE_KEY" > "$GNUPGHOME/import.asc"
           unset AETHER_GPG_PRIVATE_KEY
+          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --import "$GNUPGHOME/import.asc" <<< "$AETHER_GPG_PASSPHRASE"
+          rm "$GNUPGHOME/import.asc"
           version="$(cat source/VERSION)"
           version="${version/-rc./~rc}"
           if [ "$version" = "1.0.0~rc3" ]; then
