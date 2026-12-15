@@ -158,6 +158,8 @@ jobs:
 
   verify:
     needs: [sign, deploy]
+    outputs:
+      image_manifest: ${{ steps.qualified-image.outputs.present }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -173,3 +175,30 @@ jobs:
           EXPECTED_RELEASE_HASH: ${{ needs.sign.outputs.release_hash }}
           EXPECTED_VERSION: ${{ needs.sign.outputs.version }}
         run: python3 -I updates/ota-online-check.py
+      - name: Check for an explicitly qualified RC4 image
+        id: qualified-image
+        run: python3 -I .github/scripts/publish_image.py gate >> "$GITHUB_OUTPUT"
+
+  publish-image:
+    needs: verify
+    if: needs.verify.outputs.image_manifest == 'true' && github.ref == 'refs/heads/release/preview' && github.repository == 'VitoWolf/AetherOS' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: write
+    concurrency:
+      group: aether-qualified-image-v1.0.0-rc.4
+      cancel-in-progress: false
+    # This job has no signing environment and receives no signing secrets.
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exercise publication guards without network or credentials
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: Publish only the previously qualified image artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/publish_image.py publish --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA"
