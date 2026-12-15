@@ -2,11 +2,11 @@ Origin: Aether OS
 Label: Aether OS
 Suite: preview
 Codename: preview
-Date: Mon, 14 Dec 2026 16:11:29 GMT
+Date: Tue, 15 Dec 2026 09:39:39 GMT
 Architectures: amd64
 Components: main
 Description: Aether OS signed updates
-Valid-Until: Sun, 14 Mar 2027 16:11:29 GMT
+Valid-Until: Mon, 15 Mar 2027 09:39:39 GMT
 SHA256:
- 75dd6f59d78dc4f0f381e4911b01c3fd5e6cf4743f80de177ec1331d4afebd8b             1246 main/binary-amd64/Packages
- 6695d8c512e7f2f8cdcb86182d96addd968a8c715cd176cfbfbba98ad00a77f9              547 main/binary-amd64/Packages.gz
+ 226ccc8892e6ca9f1d9d43998f631eb38184817b7ae3a50e687c5dd7e2d8f7f1             5702 main/binary-amd64/Packages
+ 890427ecce1fbb07acb0be8a6d1d267b1506a03946eb797017ef484ba1e44df8             1879 main/binary-amd64/Packages.gz
