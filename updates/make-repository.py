@@ -32,5 +32,9 @@ for f in sorted(index.glob("Packages*")):
     b=f.read_bytes();release+=f" {hashlib.sha256(b).hexdigest()} {len(b):16d} {f.relative_to(dist)}\n"
 (dist/"Release").write_text(release)
 for name,opts in [("InRelease",["--clearsign"]),("Release.gpg",["--armor","--detach-sign"])]:
-    subprocess.run(["gpg","--batch","--yes","--local-user",a.fingerprint,"--digest-algo","SHA256","--output",str(dist/name)]+opts+[str(dist/"Release")],check=True)
+    # Only the signing job supplies this value. Never pass it in argv or logs.
+    secret=os.environ.get("AETHER_GPG_PASSPHRASE")
+    env=dict(os.environ);env.pop("AETHER_GPG_PASSPHRASE",None)
+    flags=["--pinentry-mode","loopback","--passphrase-fd","0"] if secret is not None else []
+    subprocess.run(["gpg","--batch","--yes"]+flags+["--local-user",a.fingerprint,"--digest-algo","SHA256","--output",str(dist/name)]+opts+[str(dist/"Release")],check=True,env=env,**({"input":secret+"\n","text":True} if secret is not None else {}))
 (root/".nojekyll").touch()
