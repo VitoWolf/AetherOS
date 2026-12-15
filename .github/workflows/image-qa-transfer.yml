@@ -39,10 +39,10 @@ jobs:
           guards = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(guards)
           require = guards.require
-          source = 'e0b664bb5771a1052f725d185456ebe0114d10dd'
-          run_id, attempt, artifact_id = 49523595230, 1, 16869713296
-          zip_size = 1622911505
-          zip_digest = 'sha256:291db64f4109679b5f0e44e767e142fa221d46df260d2ddb31bececf66acfefe'
+          source = 'b91ad1ed1aeb657141648878a6bcbe4ea312a565'
+          run_id, attempt, artifact_id = 49527256217, 1, 16872532517
+          zip_size = 1622839825
+          zip_digest = 'sha256:d5859d76cb5bb38cd41934de71a6a2037b1ec68fb97f85e6e065668751c31ca2'
           # Leave room for the artifact ZIP wrapper below a 256 MiB transfer.
           part_limit = 240 * 1024**2
           require(shutil.disk_usage('.').free >= 5 * 1024**3, 'QA transfer requires 5 GiB of disposable runner space')

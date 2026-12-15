@@ -57,6 +57,13 @@ non sono pubblicati da questa pipeline. Dopo il push a gh-pages, il deploy
 esplicito GitHub Pages pubblica il sito e il job verify controlla l'indice
 firmato e tutti e sei i pacchetti della release via HTTPS.
 
+Per la RC4, il manifesto `docs/releases/rc4-packages.json` vincola la
+pubblicazione agli stessi DEB dell'artifact CI effettivamente collaudato
+nella VM. Il rinnovo successivo verifica e riusa i pacchetti già archiviati,
+anche dopo la scadenza dell'artifact Actions. La ISO ha un manifesto separato
+e viene pubblicata come prerelease soltanto dopo le sue prove di avvio e
+installazione. I dettagli sono in [Qualifica e pubblicazione](../.github/scripts/README.md).
+
 Il workflow su main programma una richiesta di rinnovo il giorno 1 e 15 del
 mese alle 03:17 UTC; non accede alle chiavi e non firma direttamente. Se non
 esiste release/preview, non fa nulla. Le pianificazioni GitHub possono essere

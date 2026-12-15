@@ -125,6 +125,31 @@ un digest per un asset, il contenuto viene scaricato e il SHA256 viene calcolato
 Il token del workflow viene inviato solo alle API GitHub; i redirect verso blob
 storage ricevono una richiesta HTTPS priva di `Authorization`.
 
+## Pacchetti OTA qualificati
+
+`promote_packages.py` applica la stessa distinzione fra compilazione e consegna
+ai sei DEB RC4. Il job esegue comunque compilazione e test, poi, se esiste
+`docs/releases/rc4-packages.json`, promuove gli otto file dell'artifact CI
+qualificato: sei DEB, `SHA256SUMS` e `PACKAGE-VALIDATION.json`. Il manifesto lega
+commit, run e tentativo, artifact, dimensioni, hash e rapporto VM. La verifica
+del prodotto e della validazione dei pacchetti precede la sostituzione di
+`dist/upgrade`. I binari ricompilati dal job non sostituiscono quelli collaudati.
+
+Dopo la prima pubblicazione, il rinnovo recupera gli stessi sei DEB dai blob
+regolari di `origin/gh-pages`, ne verifica ogni hash e ricostruisce i due file
+di validazione identici. Non dipende quindi dalla durata degli artifact CI.
+Un insieme parziale o diverso viene rifiutato, senza ripiegare su nuovi binari
+della stessa versione. Una versione successiva deve incrementare gli
+identificatori del prodotto; un manifesto RC4 storico non viene applicato
+automaticamente alle versioni future.
+
+`image-qa-transfer.yml` serve soltanto al trasporto interno dei byte ISO già
+costruiti quando il connettore non accetta un archivio di grandi dimensioni.
+Verifica l'artifact originale, produce parti limitate e controlla che la loro
+concatenazione abbia dimensione e hash dell'ISO originale. Non è un collaudo
+di avvio o installazione e non pubblica una release. La consegna all'utente
+resta un unico file ISO nella release GitHub.
+
 ## Verifica offline
 
 I test non richiedono credenziali e non effettuano chiamate di rete:
