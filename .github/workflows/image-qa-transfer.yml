@@ -1,17 +1,17 @@
-name: Transfer the unchanged RC4 ISO for QA
+name: Transfer the unchanged RC5 ISO for QA
 on:
   push:
-    branches: ['development/rc4-premium']
+    branches: ['development/rc5-experience']
     paths: ['.github/workflows/image-qa-transfer.yml', '.github/scripts/publish_image.py']
 permissions:
   actions: read
   contents: read
 concurrency:
-  group: aether-rc4-image-qa-transfer
+  group: aether-rc5-image-qa-transfer
   cancel-in-progress: false
 jobs:
   transfer:
-    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc4-premium' && github.event_name == 'push'
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc5-experience' && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     # Read-only source/artifact access. No signing environment or release write.
@@ -39,10 +39,10 @@ jobs:
           guards = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(guards)
           require = guards.require
-          source = 'f08b132149748a39af3d20f3e267350c8a6ae9f6'
-          run_id, attempt, artifact_id = 49529231708, 1, 16873286710
-          zip_size = 1622915601
-          zip_digest = 'sha256:4592262169e041b4bdb15a6ef3332b3d36bd9b56eaa0be254a55599408b0ccfc'
+          source = '35ed51d38ca7aa25ce3c707075dfedf0d2b8f20a'
+          run_id, attempt, artifact_id = 49594193929, 1, 16907735761
+          zip_size = 1619146910
+          zip_digest = 'sha256:b5d814a49ecf61b2c13fb9d5bb1fee9a328637b23ef62b4d6cff5ded6089d237'
           # Leave room for the artifact ZIP wrapper below a 256 MiB transfer.
           part_limit = 240 * 1024**2
           require(shutil.disk_usage('.').free >= 5 * 1024**3, 'QA transfer requires 5 GiB of disposable runner space')
@@ -93,13 +93,13 @@ jobs:
                   identities[entry.filename] = {'size': total, 'sha256': checksum.hexdigest()}
 
           # Shared strict validation binds the original sidecars to the ISO,
-          # clean source commit, exact run/attempt and six RC4 package versions.
+          # clean source commit, exact run/attempt and six RC5 package versions.
           pinned['iso'] = {'name': guards.ISO, **identities[guards.ISO]}
           pinned['assets'] = {name: identities[name] for name in guards.SIDE_NAMES}
           guards.inspect_bundle(archive_path, pinned, artifact)
           archive_path.unlink()
 
-          prefix = f"aether-rc4-qa-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+          prefix = f"aether-rc5-qa-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
           sections, complete, size = [], hashlib.sha256(), 0
           with image_path.open('rb') as original:
               for index in range(1, 8):
@@ -137,63 +137,63 @@ jobs:
       - name: Upload QA part 1 of 7
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: aether-rc4-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-01
-          path: qa-transfer/parts/Aether-OS-1.0.0-rc.4-amd64.iso.part-01
+          name: aether-rc5-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-01
+          path: qa-transfer/parts/Aether-OS-1.0.0-rc.5-amd64.iso.part-01
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
       - name: Upload QA part 2 of 7
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: aether-rc4-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-02
-          path: qa-transfer/parts/Aether-OS-1.0.0-rc.4-amd64.iso.part-02
+          name: aether-rc5-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-02
+          path: qa-transfer/parts/Aether-OS-1.0.0-rc.5-amd64.iso.part-02
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
       - name: Upload QA part 3 of 7
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: aether-rc4-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-03
-          path: qa-transfer/parts/Aether-OS-1.0.0-rc.4-amd64.iso.part-03
+          name: aether-rc5-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-03
+          path: qa-transfer/parts/Aether-OS-1.0.0-rc.5-amd64.iso.part-03
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
       - name: Upload QA part 4 of 7
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: aether-rc4-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-04
-          path: qa-transfer/parts/Aether-OS-1.0.0-rc.4-amd64.iso.part-04
+          name: aether-rc5-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-04
+          path: qa-transfer/parts/Aether-OS-1.0.0-rc.5-amd64.iso.part-04
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
       - name: Upload QA part 5 of 7
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: aether-rc4-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-05
-          path: qa-transfer/parts/Aether-OS-1.0.0-rc.4-amd64.iso.part-05
+          name: aether-rc5-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-05
+          path: qa-transfer/parts/Aether-OS-1.0.0-rc.5-amd64.iso.part-05
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
       - name: Upload QA part 6 of 7
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: aether-rc4-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-06
-          path: qa-transfer/parts/Aether-OS-1.0.0-rc.4-amd64.iso.part-06
+          name: aether-rc5-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-06
+          path: qa-transfer/parts/Aether-OS-1.0.0-rc.5-amd64.iso.part-06
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
       - name: Upload QA part 7 of 7
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: aether-rc4-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-07
-          path: qa-transfer/parts/Aether-OS-1.0.0-rc.4-amd64.iso.part-07
+          name: aether-rc5-qa-${{ github.run_id }}-${{ github.run_attempt }}-part-07
+          path: qa-transfer/parts/Aether-OS-1.0.0-rc.5-amd64.iso.part-07
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
       - name: Upload original sidecars and QA transfer checksums
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: aether-rc4-qa-${{ github.run_id }}-${{ github.run_attempt }}-metadata
+          name: aether-rc5-qa-${{ github.run_id }}-${{ github.run_attempt }}-metadata
           path: qa-transfer/metadata/*
           if-no-files-found: error
           compression-level: 0
