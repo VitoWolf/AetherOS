@@ -312,7 +312,8 @@ class SignedFixtures(unittest.TestCase):
             self.populate(root, record)
             stack.enter_context(mock.patch.object(guard, "ROOT", root))
             stack.enter_context(mock.patch.object(guard, "read_safe", side_effect=fixture_read))
-            stack.enter_context(mock.patch.object(guard, "checked_directory"))
+            stack.enter_context(mock.patch.object(guard, "checked_directory", side_effect=lambda path, create=False:
+                                path.mkdir(parents=True, exist_ok=True) if create else None))
             stack.enter_context(mock.patch.object(guard.os, "geteuid", return_value=0))
             stack.enter_context(mock.patch.object(guard, "component_state", side_effect=[partial, previous]))
             real_run = guard.run
@@ -359,6 +360,71 @@ class SignedFixtures(unittest.TestCase):
 
 
 class MetadataTests(unittest.TestCase):
+    def test_private_apt_cache_cleans_only_owned_atomic_temporaries_and_rejects_unsafe_entries(self):
+        original_lstat = Path.lstat
+
+        def fixture_owner(path):
+            fields = list(original_lstat(path))
+            fields[4] = 0  # Fixture UID only; real modes, links and sizes remain.
+            return os.stat_result(fields)
+
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(guard, "checked_directory"):
+            cache = Path(temporary)
+            archive = cache / "aether-runtime_1.0.0~rc3_all.deb"
+            archive.write_bytes(b"bounded cached fixture")
+            unfinished = cache / ".aether-abcdefgh"
+            unfinished.write_bytes(b"interrupted atomic copy")
+            with mock.patch.object(Path, "lstat", autospec=True, side_effect=fixture_owner):
+                guard.validate_apt_cache_directory(cache, {archive.name}, remove_stale=True)
+                self.assertFalse(unfinished.exists())
+                self.assertTrue(archive.exists())
+                unexpected = cache / "personal-note.txt"
+                unexpected.write_bytes(b"leave untouched")
+                with self.assertRaises(guard.RecoveryError):
+                    guard.validate_apt_cache_directory(cache)
+                self.assertEqual(unexpected.read_bytes(), b"leave untouched")
+                unexpected.unlink()
+                linked = cache / "aether-release_1.0.0~rc3_all.deb"
+                linked.symlink_to(archive)
+                with self.assertRaises(guard.RecoveryError):
+                    guard.validate_apt_cache_directory(cache)
+                linked.unlink()
+                os.link(archive, linked)
+                with self.assertRaises(guard.RecoveryError):
+                    guard.validate_apt_cache_directory(cache)
+                linked.unlink()
+                archive.chmod(0o666)
+                with self.assertRaises(guard.RecoveryError):
+                    guard.validate_apt_cache_directory(cache)
+
+    def test_old_transaction_pruning_accepts_private_apt_cache_without_touching_unknown_files(self):
+        original_lstat = Path.lstat
+
+        def fixture_owner(path):
+            fields = list(original_lstat(path))
+            fields[4] = 0
+            return os.stat_result(fields)
+
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.object(guard, "checked_directory"), \
+             mock.patch.object(Path, "lstat", autospec=True, side_effect=fixture_owner):
+            root = Path(temporary)
+            stage = root / "ota-20261215T120000Z-12345678"
+            for name in ("before", "after", "apt-cache/partial"):
+                (stage / name).mkdir(parents=True, exist_ok=True)
+            (stage / "before/aether-runtime.deb").write_bytes(b"old")
+            (stage / "after/aether-runtime.deb").write_bytes(b"new")
+            (stage / "apt-cache/aether-runtime_1.0.0~rc3_all.deb").write_bytes(b"old copy")
+            (stage / "apt-cache/lock").touch()
+            unknown = stage / "apt-cache/do-not-delete"
+            unknown.write_bytes(b"unexpected")
+            with mock.patch.object(guard, "ROOT", root):
+                with self.assertRaises(guard.RecoveryError):
+                    auto.remove_owned_cache(stage)
+                self.assertTrue(unknown.exists())
+                unknown.unlink()
+                auto.remove_owned_cache(stage)
+                self.assertFalse(stage.exists())
+
     def test_expired_future_missing_and_wrong_channel_metadata_are_rejected(self):
         index = b"package test"
         now = dt.datetime.now(dt.timezone.utc)

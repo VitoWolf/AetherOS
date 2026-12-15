@@ -15,8 +15,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import pwd
 import re
 import selectors
+import shutil
 import signal
 import stat
 import subprocess
@@ -35,6 +37,7 @@ APT_BASE = ["/usr/bin/apt-get", "-o", "Dpkg::Use-Pty=0", "-o", "APT::Get::AllowU
             "-o", "Acquire::AllowInsecureRepositories=false", "-o", "Acquire::AllowDowngradeToInsecureRepositories=false",
             "-o", "Dpkg::Options::=--force-confold", "-o", "APT::Install-Recommends=false"]
 MAX_ARCHIVE = 256 * 1024 * 1024
+MAX_CACHE_SET = 768 * 1024 * 1024
 MAX_ATTEMPTS = 2
 ACTIVE_STATES = ("prepared", "installing", "succeeded", "restoring", "restored", "failed")
 
@@ -243,6 +246,85 @@ def verify_archives(record, group):
     return paths
 
 
+def canonical_archive_name(item):
+    # Aether's signed repository explicitly excludes Debian epoch filenames.
+    if ":" in item["version"]:
+        raise RecoveryError("Epoch-bearing Aether cache filenames are unsupported")
+    return f"{item['name']}_{item['version']}_{item['architecture']}.deb"
+
+
+def validate_apt_cache_directory(cache, expected=None, *, remove_stale=False):
+    """Only this transaction's bounded APT scratch files may be retained/pruned."""
+    checked_directory(cache)
+    entries = list(cache.iterdir())
+    if len(entries) > 16:
+        raise RecoveryError("Unexpected private APT cache contents")
+    try:
+        apt_uid = pwd.getpwnam("_apt").pw_uid
+    except KeyError:
+        apt_uid = 0
+    total, changed = 0, False
+    for path in entries:
+        info = path.lstat()
+        if path.name == "partial":
+            if (not stat.S_ISDIR(info.st_mode) or info.st_uid not in (0, apt_uid) or info.st_mode & 0o022
+                    or next(path.iterdir(), None) is not None):
+                raise RecoveryError("Unexpected partial private APT cache")
+            continue
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_nlink != 1 or info.st_mode & 0o022
+                or info.st_size > MAX_ARCHIVE):
+            raise RecoveryError("Unsafe private APT cache file")
+        if re.fullmatch(r"\.aether-[a-z0-9_]{8}", path.name):
+            if remove_stale:
+                path.unlink()  # A root-owned unfinished atomic cache copy only.
+                changed = True
+            continue
+        if path.name == "lock" and info.st_size == 0:
+            continue
+        match = re.fullmatch(r"(aether-[a-z-]+)_([A-Za-z0-9.+~\-]{1,160})_(all|amd64)\.deb", path.name)
+        if (not match or match[1] not in COMPONENTS or match[3] != ("amd64" if match[1] == "aether-control" else "all")
+                or expected is not None and path.name not in expected):
+            raise RecoveryError("Unexpected archive in the private APT cache")
+        total += info.st_size
+    if total > MAX_CACHE_SET:
+        raise RecoveryError("The private APT cache exceeds its size limit")
+    if changed:
+        sync_directory(cache)
+
+
+def prepare_apt_cache(record, group):
+    """Give --no-download real canonical cache entries, never remote acquisition.
+
+    APT 3's local-file acquisition is skipped by --no-download. Without an
+    already present canonical archive it can pass a basename to dpkg instead
+    of the original absolute path. Verified independent copies resolve that
+    path while preserving the explicit offline boundary. Originals remain the
+    durable authority and are never hardlinked into an APT-owned scratch area.
+    """
+    paths = verify_archives(record, group)
+    if sum(item["size"] for key in ("before", "after") for item in record[key]) > MAX_CACHE_SET:
+        raise RecoveryError("The coordinated cache set exceeds its size limit")
+    cache = ROOT / record["id"] / "apt-cache"
+    checked_directory(cache, create=True)
+    allowed = {canonical_archive_name(item) for key in ("before", "after") for item in record[key]}
+    validate_apt_cache_directory(cache, allowed, remove_stale=True)
+    additional = sum(item["size"] for item in record[group] if not (cache / canonical_archive_name(item)).exists())
+    if additional and shutil.disk_usage(cache).free < additional + 32 * 1024**2:
+        raise RecoveryError("Insufficient space to reconstruct the private verified APT cache")
+    for item, original in zip(record[group], paths):
+        destination = cache / canonical_archive_name(item)
+        if destination.exists() or destination.is_symlink():
+            data = read_safe(destination, MAX_ARCHIVE)
+            if len(data) != item["size"] or hashlib.sha256(data).hexdigest() != item["sha256"]:
+                raise RecoveryError("A private APT cache copy failed its signed checksum")
+        else:
+            data = read_safe(original, MAX_ARCHIVE)
+            if len(data) != item["size"] or hashlib.sha256(data).hexdigest() != item["sha256"]:
+                raise RecoveryError("A recovery archive changed while preparing the private APT cache")
+            atomic_bytes(destination, data)
+    return paths, ["-o", "Dir::Cache::archives=" + str(cache) + "/"]
+
+
 def ensure_component_only_simulation(text, expected):
     """APT simulation is an additional gate, never a substitute for --no-remove."""
     changed = {}
@@ -419,12 +501,12 @@ def restore(record, *, manual=False):
         save(record)
         pause_automatic_install()
         return {"ok": True, "state": "restored", "changed": False}
-    paths = verify_archives(record, "before")
+    paths, cache_options = prepare_apt_cache(record, "before")
     session_helper = read_safe(ROOT / "desktop-session.py", 256 * 1024)
     if hashlib.sha256(session_helper).hexdigest() != record["desktop_recovery_sha256"]:
         raise RecoveryError("The retained desktop recovery helper failed its checksum")
     expected = {item["name"]: item["version"] for item in record["before"]}
-    arguments = ["--no-download", "--no-remove", "--allow-downgrades", "--reinstall", "install", *map(str, paths)]
+    arguments = [*cache_options, "--no-download", "--no-remove", "--allow-downgrades", "--reinstall", "install", *map(str, paths)]
     simulation = run(APT_BASE + ["--simulate", *arguments], 120)
     if simulation.returncode:
         raise RecoveryError("APT cannot safely resolve the cached rollback; no recovery package was changed")

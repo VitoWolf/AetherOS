@@ -404,7 +404,7 @@ def prepare(core, index, plan):
               "created_at_utc": core.now_utc(), "before": [], "after": []}
     total = sum(index["packages"][(name, version)]["size"]
                 for version in (plan["installed_version"], plan["candidate_version"]) for name in recovery.COMPONENTS)
-    if total > 768 * 1024 * 1024 or shutil.disk_usage(recovery.ROOT).free < total + 2 * 1024**3:
+    if total > recovery.MAX_CACHE_SET or shutil.disk_usage(recovery.ROOT).free < total * 2 + 2 * 1024**3:
         raise recovery.RecoveryError("Insufficient space for verified new packages and rollback archives")
     stage = recovery.ROOT / identifier
     if stage.exists() or stage.is_symlink():
@@ -475,9 +475,12 @@ def remove_owned_cache(path):
         raise recovery.RecoveryError("Invalid recovery cache path")
     recovery.checked_directory(path)
     entries = list(path.iterdir())
-    if any(p.name not in ("before", "after") or p.is_symlink() or not p.is_dir() for p in entries):
+    if any(p.name not in ("before", "after", "apt-cache") or p.is_symlink() or not p.is_dir() for p in entries):
         raise recovery.RecoveryError("Unexpected recovery cache content")
     for group in entries:
+        if group.name == "apt-cache":
+            recovery.validate_apt_cache_directory(group)
+            continue
         recovery.checked_directory(group)
         for archive in group.iterdir():
             info = archive.lstat()
@@ -498,10 +501,12 @@ def install_prepared(core, record, *, automatic=False):
         raise recovery.RecoveryError(" ".join(readiness["blockers"]))
     if not recovery.matches(recovery.component_state(), record["before"]):
         raise recovery.RecoveryError("The installed Aether release changed while preparing the update")
-    before_paths = recovery.verify_archives(record, "before")
-    paths = recovery.verify_archives(record, "after")
+    before_paths, cache_options = recovery.prepare_apt_cache(record, "before")
+    paths, _ = recovery.prepare_apt_cache(record, "after")
+    if shutil.disk_usage(recovery.ROOT).free < 2 * 1024**3:
+        raise recovery.RecoveryError("At least 2 GiB must remain after preparing the private APT cache")
     expected = {item["name"]: item["version"] for item in record["after"]}
-    arguments = ["--no-download", "--no-remove", "--no-install-recommends", "install", *map(str, paths)]
+    arguments = [*cache_options, "--no-download", "--no-remove", "--no-install-recommends", "install", *map(str, paths)]
     simulation = core.run(core.APT_BASE + ["--simulate", *arguments], 120)
     if simulation.returncode:
         raise recovery.RecoveryError("New dependencies or a package conflict require a manual system update first")
@@ -509,7 +514,7 @@ def install_prepared(core, record, *, automatic=False):
     if set(changed) != set(recovery.COMPONENTS):
         raise recovery.RecoveryError("APT did not resolve exactly the six requested Aether component upgrades")
     # Resolve the reverse operation while the current system is still intact.
-    reverse = core.run(core.APT_BASE + ["--simulate", "--no-download", "--no-remove", "--no-install-recommends",
+    reverse = core.run(core.APT_BASE + [*cache_options, "--simulate", "--no-download", "--no-remove", "--no-install-recommends",
                        "--reinstall", "install", *map(str, before_paths)], 120)
     if reverse.returncode:
         raise recovery.RecoveryError("The previous Aether package set cannot be safely reinstalled")

@@ -37,6 +37,13 @@ The program then checks every resulting dpkg version/status and `dpkg --audit`.
 The failed update and recovery outcome remain visible; an error is not relabeled
 as a successful upgrade.
 
+APT 3 requires canonical archive names in its cache when `--no-download` is
+used. Each transaction therefore has a private `apt-cache` containing independent,
+hash-verified copies of the retained originals. The twelve original archives are
+limited to 768 MiB combined, and the twelve cache copies to another 768 MiB.
+Preparation reserves both sets plus 2 GiB free space. Recovery can reconstruct
+missing cache entries from the originals without a network connection.
+
 An interrupted receipt is reconciled by `aether-update-recover.service` on the
 next boot, before the display manager but after `multi-user.target`. This order
 allows Debian maintainer scripts to restart Aether's power service. If all new
@@ -68,6 +75,8 @@ this is distinct from the original RC3 updater's behavior.
 Only the current and preceding protected package cache directories are retained.
 Partially downloaded new caches are removed on failure; no user directory is
 part of this cleanup. `clean-cache` still applies only to APT's ordinary cache.
+Unexpected files or unsafe ownership in a transaction directory stop automatic
+pruning and leave that directory intact for inspection.
 
 ## First use the least disruptive recovery path
 
