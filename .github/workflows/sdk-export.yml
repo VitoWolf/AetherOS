@@ -1,0 +1,79 @@
+name: Aether isolated Debian QA SDK
+on:
+  push:
+    branches: ['development/rc5-experience']
+    paths: ['.github/workflows/sdk-export.yml', '.github/scripts/export-sdk.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sdk:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc5-experience'
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/export-sdk.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aether-sdk-manifest
+          path: sdk-output/SDK-MANIFEST.json
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aether-sdk-part01
+          path: sdk-output/sdk.part01
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: hashFiles('sdk-output/sdk.part02') != ''
+        with:
+          name: aether-sdk-part02
+          path: sdk-output/sdk.part02
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: hashFiles('sdk-output/sdk.part03') != ''
+        with:
+          name: aether-sdk-part03
+          path: sdk-output/sdk.part03
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: hashFiles('sdk-output/sdk.part04') != ''
+        with:
+          name: aether-sdk-part04
+          path: sdk-output/sdk.part04
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: hashFiles('sdk-output/sdk.part05') != ''
+        with:
+          name: aether-sdk-part05
+          path: sdk-output/sdk.part05
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: hashFiles('sdk-output/sdk.part06') != ''
+        with:
+          name: aether-sdk-part06
+          path: sdk-output/sdk.part06
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: hashFiles('sdk-output/sdk.part07') != ''
+        with:
+          name: aether-sdk-part07
+          path: sdk-output/sdk.part07
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: hashFiles('sdk-output/sdk.part08') != ''
+        with:
+          name: aether-sdk-part08
+          path: sdk-output/sdk.part08
+          compression-level: 0
+          retention-days: 7
