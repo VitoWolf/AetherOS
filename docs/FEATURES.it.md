@@ -1,6 +1,6 @@
 # Aether OS: funzioni effettive e limiti
 
-**Versione: 1.0.0-rc.4.** Aether è una distribuzione derivata da Debian 13 per
+**Versione: 1.0.0-rc.5.** Aether è una distribuzione derivata da Debian 13 per
 PC x86-64, con un desktop personalizzato, un centro di controllo nativo e
 strumenti energetici originali. Questa versione è un rilascio candidato: la
 parola «Stable» non viene usata per anticipare il risultato del collaudo.
@@ -17,8 +17,9 @@ qualificata su ogni PC.
 |---|---|
 | Base del sistema | Debian GNU/Linux 13, pacchetti e kernel della distribuzione |
 | Sessione grafica | Plasma 6 e KWin; Wayland come esperienza principale, compatibilità dipendente dall'hardware |
-| Barra superiore | Disposizione Aether con menu, indicatori, Quick Center caricato su richiesta e orologio senza secondi |
-| Dock | Pannello Plasma centrato, flottante, con icone delle applicazioni e gestione delle finestre aperte |
+| Barra e layout | Barra menu Mac con applicazione attiva e comandi di finestra; alternativa Windows con barra inferiore; migrazione con backup e conservazione dei collegamenti |
+| Dock | Widget Aether con TasksModel, ingrandimento finito su hover/focus, apertura app, gruppi finestre, pin, menu contestuale e un solo materiale di sfondo |
+| Stage | Script KWin e colonna laterale per gruppi di app, applicazione mantenuta tra i gruppi, rispetto di schermo/desktop e ripristino dello stato alla disattivazione |
 | Vetro | Superfici SVG originali, trasparenze, bordi e sfocatura KWin; ripiego opaco quando gli effetti sono disattivati |
 | Temi | Chiaro, scuro e OLED, con tavolozze Aether coordinate |
 | Sfondo | Opera vettoriale originale Prism, statica; selezione di immagini locali da Aether Control |
@@ -65,8 +66,8 @@ seguenti.
 | Ripristino | Recupero dei pacchetti Aether precedenti, snapshot Btrfs, rimozione verificata con conferma, pulizia della cache e guida |
 | Gaming e compatibilità | Inventario passivo hardware/driver; stato dei componenti e installazione su richiesta di Steam, Mesa 32 bit, VMware Tools e Flatpak |
 | Applicazioni | Catalogo dei programmi nativi presenti; i programmi non inclusi sono indicati e non hanno un pulsante di avvio attivo |
-| Aspetto | Tema chiaro/scuro/OLED, sfondo locale, accento dallo sfondo e preferenze degli effetti |
-| Sicurezza | Account corrente, preferenze di blocco salvate, stato Secure Boot se leggibile, protezione del kernel se esposta, accesso a utenti/password e blocco schermo |
+| Aspetto | Mac/Windows/personalizzata, Stage, ingrandimento Dock, tema chiaro/scuro/OLED, sfondo locale, accento e preferenze degli effetti |
+| Sicurezza | Standard/Computer personale persistenti per l’account locale attivo, nuova password 4–128 caratteri via pipe, preferenze di blocco e diagnostica della protezione disponibile |
 | Informazioni | Versione, kernel, architettura, componenti, documentazione delle licenze e diagnostica locale |
 
 Le operazioni amministrative usano azioni ammesse esplicitamente e Polkit.
@@ -148,11 +149,10 @@ Gli altri programmi mantengono identità e licenza dei rispettivi progetti.
 
 | Esigenza | Componente |
 |---|---|
-| File locali | Aether File: griglia/lista, filtri, anteprime raster, copia file, spostamento locale, rinomina e cestino |
-| Cartelle NAS e operazioni avanzate | Dolphin con KIO Extras / SMB; anche per copie ricorsive e spostamenti fra filesystem |
+| File, volumi e NAS | Aether File: schede, griglia/lista, selezione multipla, clipboard, ricerca locale su richiesta, anteprime raster, operazioni KIO ricorsive, progressi, conflitti, cancellazione e cestino; SMB/SFTP con autenticazione del server e Solid per mount/espulsione |
 | Introduzione al sistema | Benvenuto in Aether con scelta effettiva di aspetto e profilo |
 | Foto e immagini | Gwenview |
-| Terminale e SSH | Konsole e strumenti di sistema |
+| Terminale e SSH | Aether Terminale, launcher e profili coordinati sopra il motore Konsole; strumenti SSH di sistema |
 | Editor di testo e codice | Kate |
 | Archivi compressi | Ark |
 | Documenti e PDF | Okular |
@@ -179,6 +179,14 @@ verifica la sessione Live e gestisce l'autorizzazione grafica. Non sceglie un
 disco né avvia un'installazione in automatico. Il riepilogo di Calamares e la
 conferma dell'utente precedono le modifiche alle partizioni.
 
+La Live mostra l’installer sulla scrivania XDG localizzata e in Benvenuto;
+non richiede una password predefinita da conoscere. Il primo selettore distingue
+password da 4 a 128 caratteri e accesso personale senza password. Il secondo
+percorso imposta autologin e accesso locale mirato; l’account rimane bloccato
+per l’autenticazione remota con password. Nessuna modifica globale a common-auth,
+sudo o sshd. Impostando poi una password da Control viene rimossa l’eccezione
+PAM locale dell’account.
+
 La configurazione propone Btrfs con sottovolumi separati per sistema, home,
 cache e log; ext4 resta disponibile. Il supporto di installazione contiene un
 repository locale firmato per i pacchetti del bootloader necessari al percorso
@@ -203,7 +211,7 @@ limitano le attività automatiche. Sono esclusi da questo automatismo gli
 aggiornamenti generali Debian, che conservano un pulsante esplicito.
 
 Il repository pubblico Aether è disponibile su GitHub Pages con indici APT
-firmati. Il canale Preview distribuisce i componenti originali; RC4 coordina
+firmati. Il canale Preview distribuisce i componenti originali; RC5 coordina
 sei pacchetti con versioni esatte e aggiunge le dipendenze necessarie. La chiave
 di fiducia esistente viene conservata. La pubblicazione di una nuova release
 richiede la firma del manutentore: avere compilato il bundle non lo rende già
@@ -238,7 +246,9 @@ file personali. I limiti sono documentati in [AUTOMATION](../system/AUTOMATION.i
 
 ## Verifiche del centro di controllo
 
-Sono stati eseguiti sul runtime Debian 13 / Qt 6.8.2:
+La qualifica specifica RC5 è registrata nel [rapporto di rilascio](releases/RC5-QUALIFICATION.it.md).
+Le seguenti verifiche erano già presenti sul runtime Debian 13 / Qt 6.8.2 e
+vengono mantenute nella suite di regressione:
 
 - compilazione Release C++ completata;
 - prove dei contatori CPU, delle conversioni della memoria e del parsing dei

@@ -1,0 +1,18 @@
+#!/usr/bin/python3
+"""Start the native Konsole engine with the selected Aether presentation."""
+# SPDX-License-Identifier: GPL-3.0-or-later
+import json
+import os
+from pathlib import Path
+import sys
+profile = "Aether"
+directory = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
+if not directory.is_absolute():
+    directory = Path.home() / ".config"
+try:
+    data = json.loads((directory / "aether/appearance.json").read_text(encoding="utf-8"))
+    if data.get("scheme") in ("dark", "oled"):
+        profile = "AetherDark"
+except (OSError, ValueError, AttributeError):
+    pass
+os.execvp("konsole", ["konsole", "--profile", profile, *sys.argv[1:]])

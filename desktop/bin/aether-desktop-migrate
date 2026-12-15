@@ -24,10 +24,13 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "1.0.0-rc.4"
-SCRIPT = Path("/usr/share/aether/desktop/rc4-layout.js")
+VERSION = "1.0.0-rc.5"
+SCRIPT = Path("/usr/share/aether/desktop/rc5-layout.js")
 FILES = ("plasma-org.kde.plasma.desktop-appletsrc", "kdeglobals", "kwinrc",
-         "plasmarc", "kglobalshortcutsrc", "aether/appearance.json")
+         "plasmarc", "kglobalshortcutsrc", "konsolerc", "mimeapps.list", "aether/appearance.json")
+DATA_FILES = ("dbus-1/services/org.freedesktop.FileManager1.service",
+              "applications/org.kde.dolphin.desktop", "applications/org.kde.konsole.desktop")
+PRESENTATION_MARKER = "# Aether RC5 user presentation\n"
 MAX_CONFIG_BYTES = 16 * 1024 * 1024
 SCHEMES = ("AetherDark", "AetherLight", "AetherOLED")
 
@@ -59,11 +62,12 @@ def dbus_tool() -> str:
     raise RuntimeError("qdbus per Qt 6 non è installato.")
 
 
-def inspect_layout(tool: str, *, apply: bool = False, script_path: Path = SCRIPT) -> dict:
+def inspect_layout(tool: str, *, apply: bool = False, script_path: Path = SCRIPT, options: dict | None = None) -> dict:
     source = script_path.read_text(encoding="utf-8")
     if len(source) > 256 * 1024:
         raise RuntimeError("Lo script di aggiornamento del desktop non è valido.")
-    script = "var AETHER_APPLY = " + ("true" if apply else "false") + ";\n" + source
+    script = "var AETHER_APPLY = " + ("true" if apply else "false") + ";\n"
+    script += "var AETHER_OPTIONS = " + json.dumps(options or {}) + ";\n" + source
     output = run([tool, "org.kde.plasmashell", "/PlasmaShell",
                   "org.kde.PlasmaShell.evaluateScript", script])
     try:
@@ -77,7 +81,7 @@ def inspect_layout(tool: str, *, apply: bool = False, script_path: Path = SCRIPT
 
 def read_state(state_dir: Path) -> dict:
     try:
-        value = json.loads((state_dir / "desktop-v4.json").read_text(encoding="utf-8"))
+        value = json.loads((state_dir / "desktop-v5.json").read_text(encoding="utf-8"))
         return value if isinstance(value, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -98,7 +102,7 @@ def write_json(path: Path, value: dict) -> None:
             os.unlink(temporary)
 
 
-def backup_config(config_dir: Path, state_dir: Path, layout: dict) -> Path:
+def backup_config(config_dir: Path, state_dir: Path, layout: dict, data_dir: Path | None = None) -> Path:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     destination = state_dir / "desktop-backups" / (stamp + "-" + secrets.token_hex(4))
     destination.mkdir(parents=True, mode=0o700)
@@ -129,11 +133,102 @@ def backup_config(config_dir: Path, state_dir: Path, layout: dict) -> Path:
                 os.fsync(handle.fileno())
             manifest["files"][relative] = {"present": True, "size": len(data),
                                           "sha256": hashlib.sha256(data).hexdigest()}
+        if data_dir is not None:
+            manifest["dataDirectory"] = str(data_dir)
+            manifest["dataFiles"] = {}
+            for relative in DATA_FILES:
+                source = data_dir / relative
+                try:
+                    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                except FileNotFoundError:
+                    manifest["dataFiles"][relative] = {"present": False}
+                    continue
+                with os.fdopen(descriptor, "rb") as handle:
+                    info = os.fstat(handle.fileno())
+                    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CONFIG_BYTES:
+                        raise RuntimeError(f"Preferenza applicazione non copiabile: {relative}")
+                    data = handle.read(MAX_CONFIG_BYTES + 1)
+                    if len(data) > MAX_CONFIG_BYTES:
+                        raise RuntimeError(f"Preferenza applicazione troppo grande: {relative}")
+                target = destination / "data" / relative
+                target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+                with target.open("xb") as handle:
+                    os.fchmod(handle.fileno(), 0o600)
+                    handle.write(data)
+                manifest["dataFiles"][relative] = {"present": True, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
         write_json(destination / "manifest.json", manifest)
         return destination
     except Exception:
         shutil.rmtree(destination)
         raise
+
+
+def atomic_text(path: Path, contents: str) -> None:
+    path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    if path.is_symlink():
+        raise RuntimeError("Preferenza applicazione collegata simbolicamente: " + str(path))
+    descriptor, temporary = tempfile.mkstemp(prefix=".aether-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(contents)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def configure_native_apps(data_dir: Path, source: Path = Path("/usr/share")) -> None:
+    """Use Aether File for the stock desktop without erasing custom handlers."""
+    service = source / "dbus-1/services/org.freedesktop.FileManager1.service"
+    if not service.is_file():
+        return  # The separate aether-control package has not been installed.
+    current = run(["xdg-mime", "query", "default", "inode/directory"])
+    if current not in ("", "org.kde.dolphin.desktop", "org.aetheros.Files.desktop"):
+        return
+    target = data_dir / "dbus-1/services/org.freedesktop.FileManager1.service"
+    if target.exists():
+        old = target.read_text(encoding="utf-8")
+        if not old.startswith(PRESENTATION_MARKER) and "Exec=/usr/bin/dolphin" not in old:
+            # A user-supplied D-Bus service has priority even when MIME defaults
+            # are different. Do not silently replace it with a new override.
+            return
+    atomic_text(target, PRESENTATION_MARKER + service.read_text(encoding="utf-8"))
+    run(["xdg-mime", "default", "org.aetheros.Files.desktop", "inode/directory"])
+    for name in ("org.kde.dolphin.desktop", "org.kde.konsole.desktop"):
+        original = source / "applications" / name
+        destination = data_dir / "applications" / name
+        if not original.is_file():
+            continue
+        if destination.exists() and not destination.read_text(encoding="utf-8").startswith(PRESENTATION_MARKER):
+            continue
+        entry = configparser.ConfigParser(interpolation=None, strict=False)
+        entry.optionxform = str
+        entry.read(original, encoding="utf-8")
+        if not entry.has_section("Desktop Entry"):
+            continue
+        # Keep the original desktop entry's MIME/actions/Exec intact; hide its
+        # duplicate launcher only. Existing running processes are not touched.
+        entry["Desktop Entry"]["NoDisplay"] = "true"
+        import io
+        output = io.StringIO()
+        entry.write(output, space_around_delimiters=False)
+        atomic_text(destination, PRESENTATION_MARKER + output.getvalue())
+
+
+def configure_terminal(config_dir: Path) -> None:
+    settings = configparser.ConfigParser(interpolation=None, strict=False)
+    settings.optionxform = str
+    settings.read(config_dir / "konsolerc", encoding="utf-8")
+    if settings.get("Desktop Entry", "DefaultProfile", fallback="") not in ("", "Aether.profile", "AetherDark.profile"):
+        return
+    for group, key, value in (("KonsoleWindow", "ShowMenuBarByDefault", "false"),
+                              ("MainWindow", "MenuBar", "Disabled")):
+        run(["kwriteconfig6", "--file", "konsolerc", "--group", group, "--key", key, value])
+    for toolbar in ("mainToolBar", "sessionToolbar"):
+        run(["kwriteconfig6", "--file", "konsolerc", "--group", "MainWindow", "--group", "Toolbar " + toolbar,
+             "--key", "Hidden", "--type", "bool", "true"])
 
 
 def current_kde_settings(config_dir: Path) -> tuple[str, str]:
@@ -149,8 +244,13 @@ def current_kde_settings(config_dir: Path) -> tuple[str, str]:
 
 
 def current_panel(panel: dict) -> bool:
-    return (panel.get("layoutVersion") == 4 and panel.get("hasLaunchpad", False)
-            and (panel.get("role") == "dock" or panel.get("hasQuickCenter", False)))
+    if panel.get("layoutVersion") != 5:
+        return False
+    if panel.get("role") == "stage":
+        return "org.aetheros.stage" in panel.get("widgets", [])
+    return (panel.get("hasLaunchpad", False) and
+            (panel.get("hasDock", False) if panel.get("role") == "dock" else
+             panel.get("hasQuickCenter", False) and panel.get("hasActiveApp", False)))
 
 
 def current_decoration(config_dir: Path) -> tuple[str, str]:
@@ -171,11 +271,14 @@ def pending(layout: dict, state_dir: Path) -> bool:
 
 
 def migrate(config_dir: Path, state_dir: Path, tool: str, *, script_path: Path = SCRIPT,
-            login: bool = False) -> dict:
+            login: bool = False, layout: str | None = None, stage: bool | None = None,
+            data_dir: Path | None = None) -> dict:
+    explicit = layout is not None or stage is not None
+    options = {"layout": layout, "stage": stage}
     if os.geteuid() == 0:
         raise RuntimeError("Esegui l'aggiornamento come utente desktop, senza sudo.")
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    lock_fd = os.open(state_dir / "desktop-v4.lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    lock_fd = os.open(state_dir / "desktop-v5.lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(lock_fd, "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -185,21 +288,21 @@ def migrate(config_dir: Path, state_dir: Path, tool: str, *, script_path: Path =
         count = len(before["recognized"])
         if not count:
             if login and before.get("otherPanels", 0) > 0:
-                write_json(state_dir / "desktop-v4.json", {"version": VERSION, "preservedCustomLayout": True})
+                write_json(state_dir / "desktop-v5.json", {"version": VERSION, "preservedCustomLayout": True})
                 return {"ok": True, "changed": False, "panels": 0, "backup": None,
                         "message": "Layout personale preservato: nessun pannello Aether da migrare."}
             return {"ok": False, "changed": False, "panels": 0, "backup": None,
                     "message": "Nessun pannello Aether riconosciuto: il layout personale è stato preservato. Puoi aggiungere Centro rapido dal menu Widget di Plasma."}
         if login and all(current_panel(panel) for panel in before["recognized"]):
-            # A newly created RC4 session already uses current assets. Record
+            # A newly created RC5 session already uses current assets. Record
             # completion without a redundant backup or preference rewrite.
-            write_json(state_dir / "desktop-v4.json", {"version": VERSION, "panels": before["recognized"]})
+            write_json(state_dir / "desktop-v5.json", {"version": VERSION, "panels": before["recognized"]})
             return {"ok": True, "changed": False, "panels": count, "backup": None,
-                    "message": "Il desktop usa già il layout Aether RC4."}
-        if not pending(before, state_dir):
+                    "message": "Il desktop usa già il layout Aether RC5."}
+        if not explicit and not pending(before, state_dir):
             return {"ok": True, "changed": False, "panels": count, "backup": None,
-                    "message": "Il desktop Aether RC4 è già aggiornato."}
-        backup = backup_config(config_dir, state_dir, before)
+                    "message": "Il desktop Aether RC5 è già aggiornato."}
+        backup = backup_config(config_dir, state_dir, before, data_dir)
         try:
             # Keep the proven Breeze animation workaround before notifying any
             # palette change. This does not reset unrelated KWin preferences.
@@ -221,25 +324,30 @@ def migrate(config_dir: Path, state_dir: Path, tool: str, *, script_path: Path =
                 run(["kwriteconfig6", "--file", "kwinrc", "--group", "org.kde.kdecoration2",
                      "--key", "theme", "__aurorae__svg__" + scheme])
                 run([tool, "org.kde.KWin", "/KWin", "reconfigure"])
-            after = inspect_layout(tool, apply=True, script_path=script_path)
+            if not explicit:
+                configure_terminal(config_dir)
+                if data_dir is not None:
+                    configure_native_apps(data_dir)
+            after = inspect_layout(tool, apply=True, script_path=script_path, options=options)
             if not after["recognized"]:
                 raise RuntimeError("Il layout è cambiato durante l'aggiornamento. Ripeti dalla sessione Plasma.")
             # Apply the bounded renderer/power policy after changing chrome.
             # A software-only VM keeps opaque surfaces and native Breeze even
             # when its requested profile is Performance / full effects.
-            run(["aether-appearance", "apply"])
+            if not explicit:
+                run(["aether-appearance", "apply"])
             # Re-read the live shell before recording success. A stale marker
             # must never hide a missing widget after a failed D-Bus operation.
             verified = inspect_layout(tool, script_path=script_path)
             if not verified["recognized"] or any(not current_panel(panel) for panel in verified["recognized"]):
                 raise RuntimeError("Il nuovo layout non risulta completo in tutti i pannelli Aether.")
-            write_json(state_dir / "desktop-v4.json", {"version": VERSION, "backup": str(backup),
+            write_json(state_dir / "desktop-v5.json", {"version": VERSION, "backup": str(backup),
                                                        "panels": verified["recognized"]})
         except Exception as error:
             return {"ok": False, "changed": True, "panels": count, "backup": str(backup),
                     "message": f"Aggiornamento incompleto. Il backup è disponibile: {error}"}
         return {"ok": True, "changed": True, "panels": count, "backup": str(backup),
-                "message": "Desktop RC4 aggiornato. Preferenze e pannelli personali sono stati preservati; il dock standard ora apre File Aether. Non serve riavviare il PC."}
+                "message": "Desktop RC5 aggiornato. Dock, pannelli personali e preferenze sono stati preservati. La nuova disposizione è già attiva."}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -248,17 +356,21 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--apply", action="store_true", help="Aggiorna i pannelli Aether dopo il backup")
     group.add_argument("--status", action="store_true", help="Mostra lo stato, senza modifiche")
     group.add_argument("--login", action="store_true", help="Migrazione una volta per versione, dalla sessione utente")
+    parser.add_argument("--layout", choices=("mac", "windows", "custom"))
+    parser.add_argument("--stage", choices=("on", "off"))
     args = parser.parse_args(argv)
     config_dir = xdg_path("XDG_CONFIG_HOME", ".config")
     state_dir = xdg_path("XDG_STATE_HOME", ".local/state") / "aether"
     try:
         if args.login and read_state(state_dir).get("version") == VERSION:
             result = {"ok": True, "changed": False, "panels": 0, "backup": None,
-                      "message": "Migrazione RC4 già completata per questo utente."}
+                      "message": "Migrazione RC5 già completata per questo utente."}
         else:
             tool = dbus_tool()
-            if args.apply or args.login:
-                result = migrate(config_dir, state_dir, tool, login=args.login)
+            if args.apply or args.login or args.layout is not None or args.stage is not None:
+                result = migrate(config_dir, state_dir, tool, login=args.login, layout=args.layout,
+                                 stage=None if args.stage is None else args.stage == "on",
+                                 data_dir=xdg_path("XDG_DATA_HOME", ".local/share"))
             else:
                 layout = inspect_layout(tool)
                 count = len(layout["recognized"])

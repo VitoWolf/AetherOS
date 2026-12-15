@@ -22,7 +22,7 @@ import tempfile
 import time
 from typing import Any
 
-VERSION = "1.0.0-rc.4"
+VERSION = "1.0.0-rc.5"
 PROFILES = ("ultra", "efficiency", "balanced", "performance")
 DEFAULT_PROFILE = "efficiency"
 SAFE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C"}

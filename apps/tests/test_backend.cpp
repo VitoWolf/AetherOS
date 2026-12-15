@@ -31,6 +31,7 @@ public:
         backend.readAppearancePolicy();
     }
     static void request(Backend &backend){backend.readAppearancePolicy();}
+    static void secretOperation(Backend &backend,const QString &program,const QByteArray &input){backend.runOperation("Private input",program,{},false,input);}
     static bool watches(const Backend &backend,const QString &path){return backend.m_settingsWatch.directories().contains(path);}
 };
 
@@ -93,8 +94,28 @@ static void checkAppearancePolicy() {
     CHECK(child>0);errno=0;CHECK(::kill(pid_t(child),0)==-1&&errno==ESRCH);
 }
 
+static void checkPrivateInput() {
+    QTemporaryDir directory;CHECK(directory.isValid());
+    const auto helper=directory.path()+"/read-stdin";
+    QFile script(helper);CHECK(script.open(QIODevice::WriteOnly));
+    script.write("#!/usr/bin/python3\nimport sys,json,pathlib\n"
+                 "p=pathlib.Path(__file__).parent\n"
+                 "(p/'argv').write_text(repr(sys.argv))\n"
+                 "data=json.loads(sys.stdin.read())\n"
+                 "assert data['password']=='test-only-credential'\n"
+                 "print(data['password'])\n");script.close();
+    CHECK(script.setPermissions(QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner));
+    Backend backend(nullptr,"files");
+    BackendPolicyTestAccess::secretOperation(backend,helper,"{\"password\":\"test-only-credential\"}\n");
+    for(int count=0;count<30&&backend.busy();++count)eventsFor(50);
+    CHECK(!backend.busy());CHECK(!backend.operationLog().contains("test-only-credential"));
+    CHECK(backend.operationLog().contains("Password aggiornata"));
+    QFile args(directory.path()+"/argv");CHECK(args.open(QIODevice::ReadOnly));CHECK(!args.readAll().contains("test-only-credential"));
+}
+
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
+    checkPrivateInput();
     Backend backend;
     CHECK(!backend.sampling());
     backend.setWindowActive(true);
@@ -133,6 +154,8 @@ int main(int argc, char **argv) {
     backend.setTheme("not-a-theme");
     backend.setEffects("not-an-effect");
     backend.setAccent("not-an-accent");
+    backend.setDesktopLayout("mac; reboot");
+    backend.setAccessMode("personal; reboot");
     CHECK(!backend.busy());
     backend.openAction("not-an-application");
     CHECK(backend.notificationError());

@@ -28,7 +28,7 @@ from typing import Any
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
-VERSION = "1.0.0-rc.4"
+VERSION = "1.0.0-rc.5"
 SAFE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C",
             "DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_MODE": "l"}
 SNAPSHOT_DIR = Path("/.aether-snapshots")
@@ -52,10 +52,22 @@ RELEASE_FILE = Path("/usr/share/aether/release.json")
 APT_CACHE = Path("/var/cache/apt/archives")
 RUNTIME_DIR = Path("/run/aether-system")
 _AUTOMATION_MODULE = None
+_ACCESS_MODULE = None
 
 
 class SystemError(Exception):
     pass
+
+
+def access_module():
+    global _ACCESS_MODULE
+    if _ACCESS_MODULE is None:
+        source = (Path("/usr/lib/aether-system/aether_access.py") if Path(__file__).parent == Path("/usr/bin")
+                  else Path(__file__).with_name("aether_access.py"))
+        specification = importlib.util.spec_from_file_location("aether_access", source)
+        _ACCESS_MODULE = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(_ACCESS_MODULE)
+    return _ACCESS_MODULE
 
 
 def automation_module():
@@ -1013,11 +1025,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=VERSION)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("status", "storage", "snapshots", "check-updates", "refresh", "upgrade", "snapshot", "history", "preflight", "clean-cache",
-                 "automation", "automation-run", "upgrade-aether", "rollback-aether"):
+                 "automation", "automation-run", "upgrade-aether", "rollback-aether", "access", "set-password"):
         sub.add_parser(name).add_argument("--json", action="store_true", help="JSON output (also the default)")
     auto = sub.add_parser("set-automation")
     auto.add_argument("mode", choices=("off", "check", "download", "install"))
     auto.add_argument("--json", action="store_true")
+    access = sub.add_parser("set-access")
+    access.add_argument("mode", choices=("standard", "personal"))
+    access.add_argument("--json", action="store_true")
     for name in ("remove-snapshot", "recovery-plan"):
         command = sub.add_parser(name)
         command.add_argument("identifier")
@@ -1028,6 +1043,9 @@ def main(argv: list[str] | None = None) -> int:
                       "check-updates": check_updates, "refresh": refresh,
                       "upgrade": upgrade, "snapshot": snapshot, "history": history,
                       "automation": automation_status,
+                      "access": lambda: access_module().status(core_context()),
+                      "set-access": lambda: access_module().set_mode(core_context(), args.mode),
+                      "set-password": lambda: access_module().set_password(core_context()),
                       "set-automation": lambda: automation_module().set_mode(core_context(), args.mode),
                       "automation-run": lambda: automation_module().automatic_run(core_context()),
                       "upgrade-aether": lambda: automation_module().upgrade(core_context()),

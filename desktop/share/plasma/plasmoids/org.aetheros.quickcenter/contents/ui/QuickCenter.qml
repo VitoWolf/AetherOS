@@ -14,6 +14,8 @@ import org.kde.config as KConfig
 FocusScope {
     id: center
     signal dismiss()
+    property bool stageEnabled: false
+    property string desktopLayout: "mac"
     Keys.onEscapePressed: dismiss()
     function tint(color, opacity) { return Qt.rgba(color.r, color.g, color.b, opacity); }
 
@@ -23,6 +25,8 @@ FocusScope {
                     "org.aetheros.Appearance.desktop", "org.aetheros.Update.desktop",
                     "org.aetheros.Recovery.desktop", "org.aetheros.Gaming.desktop"]
     }
+
+    Kicker.FavoritesModel { id: stageAction; favorites: ["org.aetheros.Stage.desktop"] }
 
     ColumnLayout {
         anchors.fill: parent
@@ -35,11 +39,11 @@ FocusScope {
                 spacing: 2
                 PlasmaComponents.Label {
                     text: i18n("Centro di controllo")
-                    font.pixelSize: 23
+                    font.pixelSize: 21
                     font.weight: Font.DemiBold
                     font.letterSpacing: -0.5
                 }
-                PlasmaComponents.Label { text: i18n("Tutto, sotto controllo."); font.pixelSize: 11; opacity: 0.6 }
+                PlasmaComponents.Label { text: i18n("Il tuo spazio, a portata di mano."); font.pixelSize: 11; opacity: 0.6 }
             }
             Item { Layout.fillWidth: true }
             SymbolButton {
@@ -70,6 +74,42 @@ FocusScope {
                         Layout.preferredHeight: status === Loader.Ready ? item.implicitHeight : 0
                         source: "Connectivity.qml"
                     }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        PlasmaComponents.AbstractButton {
+                            id: stageTile
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            implicitHeight: 88
+                            hoverEnabled: true
+                            Accessible.name: center.stageEnabled ? i18n("Disattiva Aether Stage") : i18n("Attiva Aether Stage")
+                            onClicked: { if (stageAction.trigger(0, "", null)) center.dismiss(); }
+                            background: GlassSurface { highlighted: center.stageEnabled || stageTile.hovered; border.width: stageTile.activeFocus ? 2 : 1 }
+                            contentItem: ColumnLayout {
+                                spacing: 5
+                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 25; Layout.preferredHeight: 25; source: "view-grid"; color: center.stageEnabled ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor }
+                                PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: "Aether Stage"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                                PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: center.stageEnabled ? i18n("Attivo") : i18n("Gruppi di finestre"); font.pixelSize: 10; opacity: 0.6 }
+                            }
+                        }
+                        PlasmaComponents.AbstractButton {
+                            id: displayTile
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            implicitHeight: 88
+                            hoverEnabled: true
+                            Accessible.name: i18n("Apri le impostazioni dello schermo")
+                            onClicked: { KCMUtils.KCMLauncher.openSystemSettings("kcm_kscreen"); center.dismiss(); }
+                            background: GlassSurface { highlighted: displayTile.hovered; border.width: displayTile.activeFocus ? 2 : 1 }
+                            contentItem: ColumnLayout {
+                                spacing: 5
+                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 25; Layout.preferredHeight: 25; source: "video-display" }
+                                PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: i18n("Schermi"); font.pixelSize: 11; font.weight: Font.DemiBold }
+                                PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: i18n("Risoluzione e disposizione"); font.pixelSize: 10; opacity: 0.6 }
+                            }
+                        }
+                    }
                     Loader {
                         id: brightness
                         Layout.fillWidth: true
@@ -81,6 +121,11 @@ FocusScope {
                         Layout.fillWidth: true
                         Layout.preferredHeight: status === Loader.Ready ? item.implicitHeight : 0
                         source: "AudioControl.qml"
+                    }
+                    Loader {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: status === Loader.Ready ? item.implicitHeight : 0
+                        source: "MediaControl.qml"
                     }
                     PlasmaComponents.Label {
                         Layout.fillWidth: true
@@ -103,7 +148,7 @@ FocusScope {
                                 required property var model
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
-                                implicitHeight: 82
+                                implicitHeight: 74
                                 hoverEnabled: true
                                 Accessible.name: model.display
                                 Accessible.description: model.description

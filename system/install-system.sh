@@ -15,7 +15,7 @@ system_target=$(CDPATH= cd -- "$system_target" && pwd -P)
 [ -d "$system_target/etc" ] || { echo 'The Debian image root is not populated.' >&2; exit 2; }
 install -Dm755 "$system_source/aether_power.py" "$system_target/usr/bin/aether-power"
 install -Dm755 "$system_source/aether_system.py" "$system_target/usr/bin/aether-system"
-for system_module in aether_automation.py aether_recovery.py; do
+for system_module in aether_automation.py aether_recovery.py aether_access.py; do
   install -Dm644 "$system_source/$system_module" "$system_target/usr/lib/aether-system/$system_module"
 done
 for system_unit in aether-auto-update.service aether-auto-update.timer; do
@@ -56,10 +56,11 @@ if [ ! -e "$system_target/var/lib/aether-power/profile" ]; then
   printf '%s\n' efficiency > "$system_target/var/lib/aether-power/profile"
   chmod 0644 "$system_target/var/lib/aether-power/profile"
 fi
-for system_document in README.md API.md RECOVERY.md AUTOMATION.it.md; do
+for system_document in README.md API.md RECOVERY.md AUTOMATION.it.md ACCESS.it.md; do
   if [ -f "$system_source/$system_document" ]; then
     install -Dm644 "$system_source/$system_document" "$system_target/usr/share/doc/aether-os/power/$system_document"
   fi
 done
 install -Dm644 "$system_source/RECOVERY.md" "$system_target/usr/share/doc/aether-system/RECOVERY.md"
+install -Dm644 "$system_source/ACCESS.it.md" "$system_target/usr/share/doc/aether-system/ACCESS.it.md"
 echo 'Aether Power and maintenance utilities installed.'

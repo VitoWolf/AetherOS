@@ -1,0 +1,7 @@
+[Default Applications]
+inode/directory=org.aetheros.Files.desktop;
+x-scheme-handler/smb=org.aetheros.Files.desktop;
+x-scheme-handler/sftp=org.aetheros.Files.desktop;
+
+[Added Associations]
+inode/directory=org.aetheros.Files.desktop;

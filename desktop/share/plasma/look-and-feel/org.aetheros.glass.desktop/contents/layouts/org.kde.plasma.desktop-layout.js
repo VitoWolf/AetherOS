@@ -13,29 +13,33 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
         desktop.writeConfig("Image", "file:///usr/share/wallpapers/Aether/contents/images/3840x2160.svg");
         desktop.currentConfigGroup = ["General"];
         desktop.writeConfig("showToolbox", false);
+        // Plasma Desktop 6 defaults to org.kde.plasma.folder. Its desktop:/
+        // URL resolves the real localized XDG desktop folder (including Live).
+        desktop.writeConfig("url", "desktop:/");
     }
 
     var menuBar = new Panel;
     menuBar.screen = screenIndex;
     menuBar.location = "top";
-    menuBar.height = 36;
+    menuBar.height = 30;
     menuBar.floating = false;
     menuBar.lengthMode = "fill";
     menuBar.hiding = "none";
-    menuBar.opacity = "adaptive";
+    menuBar.opacity = "translucent";
     menuBar.currentConfigGroup = ["Aether"];
     menuBar.writeConfig("role", "menu");
-    menuBar.writeConfig("layoutVersion", 4);
+    menuBar.writeConfig("layoutVersion", 5);
 
     var menu = menuBar.addWidget("org.aetheros.launchpad");
     menu.currentConfigGroup = ["General"];
     menu.writeConfig("icon", "aether");
     menu.writeConfig("favorites", ["org.aetheros.Control.desktop", "org.aetheros.Files.desktop",
-                                   "firefox-esr.desktop", "org.kde.konsole.desktop",
+                                   "firefox-esr.desktop", "org.aetheros.Terminal.desktop",
                                    "org.kde.discover.desktop", "systemsettings.desktop"]);
 
     // Global application menus remain the real application's actions. Apps that
     // do not export a menu simply leave this area empty.
+    menuBar.addWidget("org.aetheros.activeapp");
     menuBar.addWidget("org.kde.plasma.appmenu");
     var leftSpacer = menuBar.addWidget("org.kde.plasma.panelspacer");
     leftSpacer.currentConfigGroup = ["General"];
@@ -46,9 +50,6 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     if (screenIndex === 0) {
         menuBar.addWidget("org.aetheros.island");
     }
-    var rightSpacer = menuBar.addWidget("org.kde.plasma.panelspacer");
-    rightSpacer.currentConfigGroup = ["General"];
-    rightSpacer.writeConfig("expanding", true);
 
     var tray = menuBar.addWidget("org.kde.plasma.systemtray");
     // The visible applet owns a private containment; tray settings live on that
@@ -67,9 +68,9 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
         trayContainment.writeConfig("knownItems", trayItems.concat(["org.kde.kdeconnect", "org.kde.plasma.mediacontroller"]));
         trayContainment.writeConfig("extraItems", trayItems);
         trayContainment.writeConfig("showAllItems", false);
-        trayContainment.writeConfig("hiddenItems", ["org.kde.plasma.clipboard"]);
+        trayContainment.writeConfig("hiddenItems", ["org.kde.plasma.clipboard", "org.kde.plasma.volume", "org.kde.plasma.brightness", "org.kde.plasma.bluetooth"]);
         trayContainment.writeConfig("shownItems", ["org.kde.plasma.battery", "org.kde.plasma.networkmanagement",
-                                                  "org.kde.plasma.volume", "org.kde.plasma.notifications"]);
+                                                  "org.kde.plasma.notifications"]);
     }
 
     menuBar.addWidget("org.aetheros.quickcenter");
@@ -86,33 +87,29 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     var dock = new Panel;
     dock.screen = screenIndex;
     dock.location = "bottom";
-    dock.height = 78;
+    dock.height = 84;
     dock.floating = true;
     dock.lengthMode = "fit";
     dock.alignment = "center";
     dock.hiding = "dodgewindows";
-    dock.opacity = "adaptive";
+    dock.opacity = "translucent";
     dock.currentConfigGroup = ["Aether"];
     dock.writeConfig("role", "dock");
-    dock.writeConfig("layoutVersion", 4);
+    dock.writeConfig("layoutVersion", 5);
 
     dock.addWidget("org.aetheros.launchpad");
 
-    var tasks = dock.addWidget("org.kde.plasma.icontasks");
+    var tasks = dock.addWidget("org.aetheros.dock");
     tasks.currentConfigGroup = ["General"];
     tasks.writeConfig("launchers", ["applications:org.aetheros.Files.desktop",
                                     "applications:firefox-esr.desktop",
-                                    "applications:org.kde.konsole.desktop",
+                                    "applications:org.aetheros.Terminal.desktop",
                                     "applications:org.kde.gwenview.desktop",
                                     "applications:org.kde.discover.desktop",
                                     "applications:org.aetheros.Control.desktop"]);
     tasks.writeConfig("showOnlyCurrentScreen", true);
     tasks.writeConfig("showOnlyCurrentDesktop", false);
-    tasks.writeConfig("groupingStrategy", 1);
-    tasks.writeConfig("groupPopups", true);
-    tasks.writeConfig("showToolTips", true);
-    tasks.writeConfig("indicateAudioStreams", true);
-    tasks.writeConfig("maxStripes", 1);
-    tasks.writeConfig("forceStripes", false);
-    tasks.writeConfig("iconSpacing", 1);
+    tasks.writeConfig("magnification", true);
+    tasks.writeConfig("interactionDuration", 150);
+    tasks.writeConfig("layout", "mac");
 }

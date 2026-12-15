@@ -18,6 +18,7 @@ install -d "$root/usr/share" "$root/usr/bin" "$root/usr/libexec" \
     "$root/usr/lib/systemd/user" "$root/etc/skel" "$root/etc/xdg/autostart"
 cp -R "$base/share/." "$root/usr/share/"
 cp -R "$base/skel/." "$root/etc/skel/"
+install -m 0755 "$base/bin/aether-terminal" "$root/usr/bin/aether-terminal"
 install -m 0755 "$base/bin/aether-appearance" "$root/usr/bin/aether-appearance"
 install -m 0755 "$base/bin/aether-desktop-migrate" "$root/usr/bin/aether-desktop-migrate"
 install -m 0755 "$base/bin/aether-desktop-recovery-session" "$root/usr/libexec/aether-desktop-recovery-session"
@@ -58,7 +59,7 @@ with destination.open('w', encoding='utf-8') as stream:
     config.write(stream, space_around_delimiters=False)
 prefs = target / 'etc/skel/.config/aether/appearance.json'
 prefs.parent.mkdir(parents=True, exist_ok=True)
-prefs.write_text(json.dumps({'scheme':'light', 'effects':'auto', 'accent':'scheme', 'wallpaper':''}, indent=2) + '\n', encoding='utf-8')
+prefs.write_text(json.dumps({'scheme':'light', 'effects':'auto', 'accent':'scheme', 'wallpaper':'', 'layout':'mac', 'dockMagnification':True, 'stageEnabled':False}, indent=2) + '\n', encoding='utf-8')
 PY
 
 # These launchers are aliases to established native applications. Branding is
@@ -71,7 +72,7 @@ import sys
 target = pathlib.Path(sys.argv[1]) / 'usr/share/applications'
 entries = (
  ('Gallery', 'Galleria', 'aether-gallery', 'gwenview %U', 'gwenview', 'Graphics;Viewer;', 'Gwenview, il visualizzatore immagini nativo di Aether'),
- ('Terminal', 'Terminale', 'aether-terminal', 'konsole', 'konsole', 'System;TerminalEmulator;', 'Konsole, il terminale nativo di Aether'),
+ ('Terminal', 'Terminale', 'aether-terminal', 'aether-terminal', 'aether-terminal', 'System;TerminalEmulator;', 'Konsole, il terminale nativo di Aether'),
  ('Store', 'Applicazioni', 'aether-store', 'plasma-discover', 'plasma-discover', 'System;PackageManager;', 'Discover, installazione e aggiornamento di applicazioni'),
  ('SystemMonitor', 'Monitor di sistema', 'aether-monitor', 'plasma-systemmonitor', 'plasma-systemmonitor', 'System;Monitor;', 'KDE System Monitor con dati reali di processi e sensori'),
 )
@@ -81,7 +82,7 @@ for ident, title, icon, command, executable, categories, comment in entries:
         f'Name=Aether {title}\nGenericName={title}\nComment={comment}\n'
         f'Exec={command}\nTryExec={executable}\nIcon={icon}\n'
         f'Categories={categories}\nTerminal=false\nStartupNotify=true\n'
-        'NoDisplay=true\n', encoding='utf-8')
+        + ('NoDisplay=false\nStartupWMClass=konsole\n' if ident == 'Terminal' else 'NoDisplay=true\n'), encoding='utf-8')
 PY
 
 echo "Aether desktop files installed in $root"

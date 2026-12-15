@@ -64,11 +64,11 @@ class EnergyPolicyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             path = pathlib.Path(temporary) / 'appearance.json'
             path.write_text('{"scheme":"dark;touch /tmp/oops","effects":"arbitrary"}')
-            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'auto', 'accent': 'scheme', 'wallpaper': ''})
+            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'auto', 'accent': 'scheme', 'wallpaper': '', 'layout': 'mac', 'dockMagnification': True, 'stageEnabled': False})
             path.write_text('[1,2,3]')
-            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'auto', 'accent': 'scheme', 'wallpaper': ''})
+            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'auto', 'accent': 'scheme', 'wallpaper': '', 'layout': 'mac', 'dockMagnification': True, 'stageEnabled': False})
             path.write_text('broken')
-            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'auto', 'accent': 'scheme', 'wallpaper': ''})
+            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'auto', 'accent': 'scheme', 'wallpaper': '', 'layout': 'mac', 'dockMagnification': True, 'stageEnabled': False})
 
     def test_theme_change_uses_only_fixed_argv(self):
         invocations = []
@@ -103,7 +103,7 @@ class EnergyPolicyTests(unittest.TestCase):
             with mock.patch.object(appearance, 'execute', side_effect=lambda argv, **kwargs: calls.append(argv)), \
                  mock.patch.object(appearance, 'read_profile', return_value='efficiency'), \
                  mock.patch.object(appearance, 'dbus_tool', return_value=None), \
-                 mock.patch.object(appearance, 'read_desktop_setting', side_effect=[library, theme, 'aether-glass']):
+                 mock.patch.object(appearance, 'read_desktop_setting', side_effect=[library, theme, 'aether-glass', 'Aether.profile']):
                 appearance.apply({'scheme': 'light', 'effects': 'auto'}, change_scheme=True)
             self.assertEqual(any('__aurorae__svg__AetherLight' in call for call in calls), expected)
 
@@ -112,7 +112,7 @@ class EnergyPolicyTests(unittest.TestCase):
             path = pathlib.Path(temporary) / 'aether' / 'appearance.json'
             with mock.patch.object(appearance, 'preferences_path', return_value=path):
                 appearance.save_preferences({'scheme': 'light', 'effects': 'reduced'})
-            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'reduced', 'accent': 'scheme', 'wallpaper': ''})
+            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'reduced', 'accent': 'scheme', 'wallpaper': '', 'layout': 'mac', 'dockMagnification': True, 'stageEnabled': False})
             self.assertEqual([p.name for p in path.parent.iterdir()], ['appearance.json'])
 
 

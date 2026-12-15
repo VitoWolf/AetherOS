@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import html
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -26,6 +27,9 @@ AETHER_REMOTE = "etc/aether-update/remote.json"
 AETHER_PUBLIC_KEY = "usr/share/keyrings/aether-release.gpg"
 AETHER_REPOSITORY_URL = "https://vitowolf.github.io/AetherOS"
 AETHER_REPOSITORY_FINGERPRINT = "1206944B41278832B3DF6568BA712D1AD1ABBC23"
+ACCOUNT_MODE = Path("/etc/calamares/aether-account-mode.json")
+USERS_CONF = Path("/etc/calamares/modules/users.conf")
+ACCOUNT_STYLESHEET = Path("/etc/calamares/branding/aether/stylesheet.qss")
 LIVE_PACKAGES = (
     "live-boot", "live-boot-initramfs-tools", "live-config", "live-config-systemd",
     "live-tools", "calamares", "calamares-settings-debian",
@@ -41,6 +45,135 @@ APT_SECURITY = ["-o", "APT::Get::AllowUnauthenticated=false",
 
 class InstallerError(Exception):
     pass
+
+
+def load_access():
+    source = (Path("/usr/lib/aether-system/aether_access.py") if Path(__file__).parent == Path("/usr/share/calamares/aether")
+              else Path(__file__).resolve().parents[2] / "system/aether_access.py")
+    spec = importlib.util.spec_from_file_location("aether_access", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def account_settings(mode):
+    if mode not in ("password", "passwordless"):
+        raise InstallerError("Modalità di accesso non valida.")
+    # Calamares 3.3.14 permits an empty password with minLength 0. Zero maxLength
+    # is ignored upstream; empty-only is enforced by the profile UI plus the
+    # pre-partition check, without ever decoding or logging the password.
+    return {"doAutologin": mode == "passwordless", "setRootPassword": False,
+            "passwordRequirements": {"minLength": 0 if mode == "passwordless" else 4,
+                                     "maxLength": 128},
+            "allowWeakPasswords": False, "allowWeakPasswordsDefault": False}
+
+
+def account_styles(mode):
+    account_settings(mode)
+    if mode == "passwordless":
+        return '''
+/* AETHER ACCOUNT MODE */
+QLineEdit#textBoxUserPassword, QLineEdit#textBoxUserVerifiedPassword {
+    qproperty-enabled: false; qproperty-placeholderText: "Non richiesta";
+    qproperty-toolTip: "Hai scelto l'accesso senza password per questo PC personale.";
+    background: #e9edf5; color: #78859b;
+}
+QCheckBox#checkBoxDoAutoLogin { qproperty-enabled: false; }
+QLabel#password_label_2 { qproperty-text: "Accesso senza password. Potrai aggiungerne una in Aether Control."; }
+'''
+    return '''
+/* AETHER ACCOUNT MODE */
+QLineEdit#textBoxUserPassword, QLineEdit#textBoxUserVerifiedPassword {
+    qproperty-toolTip: "Scegli da 4 a 128 caratteri e ripeti la stessa password.";
+}
+QLabel#password_label_2 { qproperty-text: "Scegli una password di almeno 4 caratteri."; }
+'''
+
+
+def configure_account_mode(mode):
+    settings = account_settings(mode)
+    if os.geteuid() != 0:
+        raise InstallerError("La configurazione del programma richiede l'avvio autorizzato.")
+    for path in (USERS_CONF, ACCOUNT_MODE, ACCOUNT_STYLESHEET):
+        if path.is_symlink() or not path.is_file() or path.stat().st_uid != 0 or path.stat().st_mode & 0o022:
+            raise InstallerError("La configurazione del programma di installazione non è valida.")
+    users = json.loads(USERS_CONF.read_text())
+    users.update(settings)
+    stylesheet = ACCOUNT_STYLESHEET.read_text().split("/* AETHER ACCOUNT MODE */")[0].rstrip()
+    ACCOUNT_STYLESHEET.write_text(stylesheet + "\n" + account_styles(mode))
+    USERS_CONF.write_text(json.dumps(users, ensure_ascii=False, indent=2) + "\n")
+    ACCOUNT_MODE.write_text(json.dumps({"schema": 1, "mode": mode}) + "\n")
+
+
+def account_preflight(storage):
+    if ACCOUNT_MODE.is_symlink() or not ACCOUNT_MODE.is_file():
+        raise InstallerError("Avvia il programma dalla voce Installa Aether OS.")
+    info = ACCOUNT_MODE.stat()
+    if info.st_uid != 0 or info.st_mode & 0o022 or info.st_size > 1024:
+        raise InstallerError("Configurazione dell'accesso non valida.")
+    mode = json.loads(ACCOUNT_MODE.read_text()).get("mode")
+    account_settings(mode)
+    user = storage.value("username")
+    if mode == "passwordless":
+        if not isinstance(user, str) or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", user):
+            raise InstallerError("Per l'accesso senza password scegli un nome utente semplice, con lettere minuscole e numeri.")
+        if storage.value("autoLoginUser") != user:
+            raise InstallerError("Hai scelto l'accesso senza password: nella pagina Utenti mantieni selezionato l'accesso automatico.")
+        # Calamares String::obscure preserves an empty string. Compare only to
+        # empty: no plaintext, decoding, output or password field in a log.
+        if storage.value("password") != "":
+            raise InstallerError("Hai scelto l'accesso senza password: lascia vuoti i campi della password.")
+    storage.insert("aetherAccountMode", mode)
+
+
+def configure_target_account(root, user, mode):
+    account_settings(mode)
+    if mode == "password":
+        return  # Calamares owns ordinary credentials and the chosen autologin.
+    access = load_access()
+    if not isinstance(user, str) or not access.USERNAME.fullmatch(user):
+        raise InstallerError("Account dell'installazione non valido.")
+    records = [line.split(":") for line in target(root, "etc/passwd").read_text().splitlines()]
+    records = [row for row in records if len(row) == 7 and row[0] == user]
+    if len(records) != 1 or not records[0][2].isdigit() or int(records[0][2]) < 1000:
+        raise InstallerError("Calamares non ha creato l'account personale atteso.")
+    uid, gid = int(records[0][2]), int(records[0][3])
+    groups = [line.split(":") for line in target(root, "etc/group").read_text().splitlines()]
+    if not any(len(row) == 4 and row[0] == "sudo" and
+               (str(gid) == row[2] or user in row[3].split(",")) for row in groups):
+        raise InstallerError("L'account personale deve appartenere al gruppo amministratori.")
+    changes = []
+    for service in ("sddm", "kde"):
+        relative = f"etc/pam.d/{service}"
+        changes.append((relative, access.local_pam_text(target(root, relative).read_text(), user, uid, True)))
+    import configparser
+    sddm = configparser.ConfigParser(interpolation=None)
+    sddm.read_string(target(root, "etc/sddm.conf").read_text())
+    if sddm.get("Autologin", "User", fallback="").strip() != user:
+        raise InstallerError("Il login automatico non è stato configurato correttamente.")
+    home = records[0][5]
+    if home != f"/home/{user}":
+        raise InstallerError("Percorso della cartella personale inatteso.")
+    for relative in (f"home/{user}", f"home/{user}/.config", f"home/{user}/.config/kscreenlockerrc"):
+        if (root / relative).is_symlink():
+            raise InstallerError("La configurazione personale contiene un collegamento inatteso.")
+    # Replace Calamares' hash-of-empty with an unusable password: remote PAM/SSH
+    # and sudo get no empty-password bypass. Only the two local services above
+    # permit this exact name AND UID; personal polkit grants selected actions.
+    chroot(root, ["/usr/sbin/usermod", "--password", "!", user])
+    for relative, content in changes:
+        write(root, relative, content)
+    write(root, f"etc/polkit-1/rules.d/40-aether-personal-{uid}.rules", access.render_rule(user, uid))
+    write(root, f"var/lib/aether-system/access/{uid}.json", json.dumps({
+        "schema": 1, "mode": "personal", "user": user, "uid": uid,
+        "passwordless_local": True, "source": "installer-explicit-choice"}, indent=2) + "\n")
+    write(root, "etc/sddm.conf.d/90-aether-personal.conf",
+          f"[Autologin]\nUser={user}\nSession=plasma.desktop\nRelogin=true\n")
+    relative = home.lstrip("/") + "/.config/kscreenlockerrc"
+    write(root, relative, "[Daemon]\nAutolock=false\nLockOnResume=false\n", 0o600)
+    path = target(root, relative)
+    os.chown(path.parent, uid, gid)
+    os.chown(path, uid, gid)
 
 
 def command(args: list[str], timeout: int = 600, input_text: str | None = None,
@@ -232,6 +365,9 @@ def remove_live_components(root: Path) -> None:
         "usr/bin/aether-installer", "usr/share/applications/org.aetheros.Installer.desktop",
         "usr/share/applications/calamares.desktop", "usr/share/applications/calamares-install-debian.desktop",
         "etc/xdg/autostart/calamares-desktop-icon.desktop",
+        "etc/xdg/autostart/aether-live-desktop.desktop",
+        "usr/libexec/aether/live-desktop", "usr/libexec/aether/installer-launch",
+        "usr/share/polkit-1/actions/org.aetheros.installer.policy",
         "usr/lib/systemd/system/aether-live-smoke.service", "usr/libexec/aether/live-smoke",
         "usr/lib/live/config/0990-aether-session",
         "etc/systemd/system/graphical.target.wants/aether-live-smoke.service",
@@ -384,6 +520,7 @@ def run_phase(phase: str):
         platform = Path("/sys/firmware/efi/fw_platform_size")
         bits = platform.read_text().strip() if platform.exists() else "64"
         if phase == "preflight":
+            account_preflight(libcalamares.globalstorage)
             verify_runtime_tools()
             if not MEDIA.is_mount() or not (MEDIA / "live/filesystem.squashfs").is_file():
                 raise InstallerError("Aether Live installation media is not mounted at /run/live/medium")
@@ -398,6 +535,8 @@ def run_phase(phase: str):
         elif phase == "bootpackages":
             boot_packages(root, firmware, libcalamares.globalstorage.value("partitions") or [], bits)
         elif phase == "cleanup":
+            configure_target_account(root, libcalamares.globalstorage.value("username"),
+                                     libcalamares.globalstorage.value("aetherAccountMode"))
             remove_live_components(root)
         elif phase == "finalize":
             finalize(root, firmware, libcalamares.globalstorage.value("bootLoader"))

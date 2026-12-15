@@ -25,6 +25,8 @@ SCHEMES = {"dark": "AetherDark", "light": "AetherLight", "oled": "AetherOLED"}
 EFFECTS = ("auto", "full", "reduced", "off")
 PROFILES = ("ultra", "efficiency", "balanced", "performance")
 ACCENTS = ("wallpaper", "scheme")
+LAYOUTS = ("mac", "windows", "custom")
+STAGE_SCRIPT = Path("/usr/share/kwin/scripts/aether-stage/contents/code/main.js")
 COMMANDS = (*SCHEMES, *("effects-" + effect for effect in EFFECTS),
             "accent-wallpaper", "accent-scheme", "apply", "--status")
 
@@ -36,8 +38,9 @@ def preferences_path() -> Path:
     return directory / "aether" / "appearance.json"
 
 
-def read_preferences(path: Path | None = None) -> dict[str, str]:
-    result = {"scheme": "light", "effects": "auto", "accent": "scheme", "wallpaper": ""}
+def read_preferences(path: Path | None = None) -> dict[str, Any]:
+    result = {"scheme": "light", "effects": "auto", "accent": "scheme", "wallpaper": "",
+              "layout": "mac", "dockMagnification": True, "stageEnabled": False}
     try:
         data = json.loads((path or preferences_path()).read_text(encoding="utf-8"))
         if isinstance(data, dict):
@@ -47,6 +50,11 @@ def read_preferences(path: Path | None = None) -> dict[str, str]:
                 result["effects"] = data["effects"]
             if data.get("accent") in ACCENTS:
                 result["accent"] = data["accent"]
+            if data.get("layout") in LAYOUTS:
+                result["layout"] = data["layout"]
+            for key in ("dockMagnification", "stageEnabled"):
+                if isinstance(data.get(key), bool):
+                    result[key] = data[key]
             if isinstance(data.get("wallpaper"), str) and len(data["wallpaper"]) < 4096:
                 result["wallpaper"] = data["wallpaper"]
     except (OSError, ValueError, TypeError):
@@ -54,7 +62,7 @@ def read_preferences(path: Path | None = None) -> dict[str, str]:
     return result
 
 
-def save_preferences(prefs: dict[str, str]) -> None:
+def save_preferences(prefs: dict[str, Any]) -> None:
     path = preferences_path()
     path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     descriptor, temporary = tempfile.mkstemp(prefix=".appearance-", dir=path.parent)
@@ -81,7 +89,7 @@ def read_profile() -> str:
     return "efficiency"
 
 
-def effective_settings(prefs: dict[str, str], profile: str, renderer: dict | None = None) -> dict[str, Any]:
+def effective_settings(prefs: dict[str, Any], profile: str, renderer: dict | None = None) -> dict[str, Any]:
     """Clamp decorative work to the selected power tier; never touch devices."""
     choice = prefs.get("effects", "auto")
     if choice not in EFFECTS:
@@ -102,6 +110,11 @@ def effective_settings(prefs: dict[str, str], profile: str, renderer: dict | Non
     # Keep it zero in every tier; blur remains governed independently above.
     return {"scheme": prefs.get("scheme", "light"), "effects": choice,
             "accent": prefs.get("accent", "scheme"), "wallpaper": prefs.get("wallpaper", ""),
+            "layout": prefs.get("layout", "mac"), "dockMagnification": prefs.get("dockMagnification", True),
+            "stageEnabled": prefs.get("stageEnabled", False), "stageAvailable": STAGE_SCRIPT.is_file(),
+            # Our small, finite icon transforms are independent of the affected
+            # Breeze decoration animation. No frame loop runs while idle.
+            "interactionDuration": 0 if choice == "off" or profile == "ultra" else 90 if software or choice == "reduced" else 150,
             "profile": profile, "blurEnabled": blur, "blurStrength": strength,
             "desktopTheme": "aether-glass" if blur else "aether-solid",
             "animationDurationFactor": 0.0, "backgroundContrastEnabled": False,
@@ -225,7 +238,7 @@ def detect_renderer(tool: str | None) -> dict:
     return report
 
 
-def apply(prefs: dict[str, str], *, change_scheme: bool = False,
+def apply(prefs: dict[str, Any], *, change_scheme: bool = False,
           wallpaper: Path | None = None) -> dict[str, Any]:
     command = dbus_tool()
     state = effective_settings(prefs, read_profile(), detect_renderer(command))
@@ -252,6 +265,19 @@ def apply(prefs: dict[str, str], *, change_scheme: bool = False,
         # with neither backdrop blur nor unreadable transparent text panels.
         execute(["plasma-apply-desktoptheme", state["desktopTheme"]])
 
+    # The script remains loaded when its mode is off: configChanged lets it
+    # restore only windows it minimized. Unloading first would lose that state.
+    if STAGE_SCRIPT.is_file():
+        config("kwinrc", "Plugins", "aether-stageEnabled", "true", "bool")
+        config("kwinrc", "Script-aether-stage", "active", str(prefs.get("stageEnabled", False)).lower(), "bool")
+    # Konsole has a deliberately opaque surface. Never combine a second blur
+    # layer with terminal glyphs. Respect separately selected user profiles.
+    if change_scheme:
+        profile = "Aether" if prefs.get("scheme") == "light" else "AetherDark"
+        default_profile = read_desktop_setting("konsolerc", "Desktop Entry", "DefaultProfile")
+        if default_profile in ("", "Aether.profile", "AetherDark.profile"):
+            config("konsolerc", "Desktop Entry", "DefaultProfile", profile + ".profile")
+
     # KWin reloads the effects immediately when available. Config is still valid
     # at next login when invoked before the session has acquired its D-Bus name.
     if state["rendererFallback"]:
@@ -266,6 +292,20 @@ def apply(prefs: dict[str, str], *, change_scheme: bool = False,
     if command:
         result = execute([command, "org.kde.KWin", "/KWin", "reconfigure"], optional=True)
         notified = result is not None and result.returncode == 0
+        # Update existing Aether controls without rebuilding panels or touching
+        # a personal layout. Serialized booleans/integers are data, never code.
+        values = json.dumps({"magnification": state["dockMagnification"],
+                             "interactionDuration": state["interactionDuration"],
+                             "stageEnabled": state["stageEnabled"], "layout": state["layout"]})
+        script = """var values = %s; panels().forEach(function(panel) {
+            panel.widgets().forEach(function(widget) {
+                if (["org.aetheros.dock", "org.aetheros.launchpad", "org.aetheros.quickcenter"].indexOf(widget.type) < 0) return;
+                widget.currentConfigGroup = ["General"];
+                Object.keys(values).forEach(function(key) { widget.writeConfig(key, values[key]); });
+            });
+        });""" % values
+        execute([command, "org.kde.plasmashell", "/PlasmaShell",
+                 "org.kde.PlasmaShell.evaluateScript", script], optional=True)
     # This is a D-Bus signal, not a method on a KGlobalSettings service.
     # ChangeType::SettingsChanged=3, SettingsCategory::SETTINGS_QT=4.
     execute(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
@@ -279,9 +319,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("action", nargs="?", choices=[c for c in COMMANDS if not c.startswith("--")], default="apply")
     parser.add_argument("--status", action="store_true", help="Mostra preferenze e limiti energetici in JSON")
     parser.add_argument("--wallpaper", metavar="PERCORSO", help="Imposta un'immagine locale come sfondo")
+    parser.add_argument("--json", action="store_true", help="Alias di --status")
+    parser.add_argument("--layout", choices=LAYOUTS, help="Disposizione dei soli pannelli Aether, con backup")
+    parser.add_argument("--dock-magnification", choices=("on", "off"), help="Ingrandimento delle icone al passaggio e al focus")
+    parser.add_argument("--stage", choices=("on", "off", "toggle"), help="Gruppi di finestre con Aether Stage")
     args = parser.parse_args(argv)
     prefs = read_preferences()
-    if args.status:
+    if args.status or args.json:
         print(json.dumps(effective_settings(prefs, read_profile(), read_renderer_cache()), ensure_ascii=False))
         return 0
     wallpaper = None
@@ -304,9 +348,24 @@ def main(argv: list[str] | None = None) -> int:
         prefs["effects"] = args.action.removeprefix("effects-")
     elif args.action.startswith("accent-"):
         prefs["accent"] = args.action.removeprefix("accent-")
+    if args.layout is not None:
+        prefs["layout"] = args.layout
+    if args.dock_magnification is not None:
+        prefs["dockMagnification"] = args.dock_magnification == "on"
+    if args.stage is not None:
+        prefs["stageEnabled"] = not prefs["stageEnabled"] if args.stage == "toggle" else args.stage == "on"
     try:
+        if args.layout is not None or args.stage is not None:
+            arguments = ["aether-desktop-migrate"]
+            if args.layout is not None:
+                arguments.extend(("--layout", args.layout))
+            if args.stage is not None:
+                if not STAGE_SCRIPT.is_file():
+                    raise RuntimeError("Aether Stage non è installato. Completa l'aggiornamento del desktop.")
+                arguments.extend(("--stage", "on" if prefs["stageEnabled"] else "off"))
+            execute(arguments)
         state = apply(prefs, change_scheme=args.action in SCHEMES, wallpaper=wallpaper)
-        if args.action != "apply" or wallpaper is not None:
+        if args.action != "apply" or wallpaper is not None or args.layout is not None or args.dock_magnification is not None or args.stage is not None:
             save_preferences(prefs)
     except (OSError, RuntimeError) as error:
         print(str(error), file=sys.stderr)

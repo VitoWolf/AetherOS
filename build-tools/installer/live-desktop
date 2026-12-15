@@ -1,0 +1,25 @@
+#!/usr/bin/python3 -I
+"""Show the installer on the actual localized XDG desktop of the Live user."""
+# SPDX-License-Identifier: GPL-3.0-or-later
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+medium = Path("/run/live/medium")
+source = Path("/usr/share/applications/org.aetheros.Installer.desktop")
+if os.getuid() >= 1000 and medium.is_mount() and source.is_file():
+    home = Path.home().resolve()
+    # First-login autostart order is not guaranteed. Establish the localized
+    # XDG folders before resolving Desktop instead of guessing Desktop/Scrivania.
+    subprocess.run(["/usr/bin/xdg-user-dirs-update"], stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL, check=False, timeout=10)
+    result = subprocess.run(["/usr/bin/xdg-user-dir", "DESKTOP"], text=True, capture_output=True,
+                            check=False, timeout=10)
+    destination = Path(result.stdout.strip()) if result.returncode == 0 else home / "Desktop"
+    if destination.is_absolute() and destination != home and destination.resolve().is_relative_to(home):
+        destination.mkdir(parents=True, exist_ok=True)
+        shortcut = destination / "org.aetheros.Installer.desktop"
+        if not shortcut.is_symlink():
+            shutil.copyfile(source, shortcut)
+            shortcut.chmod(0o755)

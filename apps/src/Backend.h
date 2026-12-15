@@ -29,6 +29,8 @@ class Backend final : public QObject {
     Q_PROPERTY(QVariantMap storage READ storage NOTIFY storageChanged)
     Q_PROPERTY(QVariantMap updates READ updates NOTIFY updatesChanged)
     Q_PROPERTY(QVariantMap security READ security NOTIFY securityChanged)
+    Q_PROPERTY(QVariantMap access READ access NOTIFY securityChanged)
+    Q_PROPERTY(QVariantMap desktopOptions READ desktopOptions NOTIFY desktopOptionsChanged)
     Q_PROPERTY(QVariantMap maintenance READ maintenance NOTIFY maintenanceChanged)
     Q_PROPERTY(QVariantMap hardware READ hardware NOTIFY hardwareChanged)
     Q_PROPERTY(QVariantMap compatibility READ compatibility NOTIFY compatibilityChanged)
@@ -60,6 +62,8 @@ public:
     QVariantMap storage() const { return m_storage; }
     QVariantMap updates() const { return m_updates; }
     QVariantMap security() const { return m_security; }
+    QVariantMap access() const { return m_access; }
+    QVariantMap desktopOptions() const { return m_desktopOptions; }
     QVariantMap maintenance() const { return m_maintenance; }
     QVariantMap hardware() const { return m_hardware; }
     QVariantMap compatibility() const { return m_compatibility; }
@@ -85,6 +89,11 @@ public:
     Q_INVOKABLE void setEffects(const QString &effects);
     Q_INVOKABLE void setAccent(const QString &accent);
     Q_INVOKABLE void setWallpaper(const QUrl &wallpaper);
+    Q_INVOKABLE void setDesktopLayout(const QString &layout);
+    Q_INVOKABLE void setDockMagnification(bool enabled);
+    Q_INVOKABLE void setStageEnabled(bool enabled);
+    Q_INVOKABLE void setAccessMode(const QString &mode);
+    Q_INVOKABLE void setAccountPassword(const QString &password);
     Q_INVOKABLE void setWifi(bool enabled);
     Q_INVOKABLE void setBluetooth(bool enabled);
     Q_INVOKABLE void setVolume(int percent);
@@ -109,6 +118,7 @@ signals:
     void storageChanged();
     void updatesChanged();
     void securityChanged();
+    void desktopOptionsChanged();
     void maintenanceChanged();
     void compatibilityChanged();
     void hardwareChanged();
@@ -125,7 +135,7 @@ private:
     friend class BackendPolicyTestAccess;
     using Completion = std::function<void(bool, const QByteArray &, const QString &)>;
     QProcess *runRead(const QString &key, const QString &program, const QStringList &args, Completion done);
-    void runOperation(const QString &title, const QString &program, const QStringList &args, bool cancellable = false);
+    void runOperation(const QString &title, const QString &program, const QStringList &args, bool cancellable = false, const QByteArray &stdinData = {});
     void notify(const QString &text, bool error = false);
     void updateTimers();
     void readPower();
@@ -162,6 +172,7 @@ private:
     QPointer<QProcess> m_appearanceReadProcess;
     QString m_bluetoothAdapter;
     QVariantMap m_system, m_power, m_monitor, m_controls, m_storage, m_updates, m_security, m_actions;
+    QVariantMap m_access, m_desktopOptions;
     QVariantMap m_maintenance, m_compatibility, m_hardware;
     QTimer m_monitorTimer, m_powerTimer;
     QFileSystemWatcher m_settingsWatch;

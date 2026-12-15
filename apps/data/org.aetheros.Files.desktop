@@ -2,12 +2,12 @@
 Type=Application
 Name=Aether File
 GenericName=Gestore file
-Comment=Cartelle, preferiti e anteprime nel tuo spazio Aether
-Exec=/usr/bin/aether-control --app files %u
+Comment=File, cartelle, dischi e server nel tuo spazio Aether
+Exec=/usr/bin/aether-control --app files %U
 Icon=aether-files
 Terminal=false
 Categories=System;FileTools;FileManager;
-MimeType=inode/directory;
+MimeType=inode/directory;x-scheme-handler/smb;x-scheme-handler/sftp;
 StartupNotify=true
 StartupWMClass=aether-files
 Keywords=File;Cartelle;Finder;Documenti;Dischi;

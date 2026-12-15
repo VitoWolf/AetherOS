@@ -1,6 +1,6 @@
 # Aether Power and maintenance
 
-Native Linux power integration for Aether OS `1.0.0-rc.4`, targeting Debian 13
+Native Linux power integration for Aether OS `1.0.0-rc.5`, targeting Debian 13
 with TLP 1.8. The implementation uses standard-library Python for short-lived
 control operations and telemetry. It does not run a resident Python service.
 The desktop itself is Qt/Plasma; these utilities are a command backend.

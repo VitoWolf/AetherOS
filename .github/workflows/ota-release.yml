@@ -48,7 +48,7 @@ jobs:
       - name: Install build and test dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 python3-pyqt6 python3-pil dpkg-dev systemd gnupg gpgv gzip qt6-base-dev qt6-declarative-dev libkf6windowsystem-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript libqt6svg6 qt6-svg-plugins nodejs
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 python3-pyqt6 python3-pil python3-cryptography dpkg-dev systemd gnupg gpgv gzip qt6-base-dev qt6-declarative-dev libkf6windowsystem-dev libkf6kio-dev libkf6solid-dev kio6 kio-extras dbus-daemon libkf6svg-dev libkf6config-dev qml6-module-qtquick-effects qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript libqt6svg6 qt6-svg-plugins nodejs
       - name: Build native application
         run: |
           cmake -S apps -B .build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON
@@ -70,7 +70,7 @@ jobs:
           bash -n updates/enable-ota.sh updates/test-ota.sh
           python3 -m py_compile updates/ota-stage.py updates/ota-online-check.py
           bash updates/test-ota.sh dist/upgrade
-      - name: Promote exact VM-qualified RC4 packages when explicitly recorded
+      - name: Promote exact VM-qualified RC5 packages when explicitly recorded
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -187,7 +187,7 @@ jobs:
           EXPECTED_RELEASE_HASH: ${{ needs.sign.outputs.release_hash }}
           EXPECTED_VERSION: ${{ needs.sign.outputs.version }}
         run: python3 -I updates/ota-online-check.py
-      - name: Check for an explicitly qualified RC4 image
+      - name: Check for an explicitly qualified RC5 image
         id: qualified-image
         run: python3 -I .github/scripts/publish_image.py gate >> "$GITHUB_OUTPUT"
 
@@ -200,7 +200,7 @@ jobs:
       actions: read
       contents: write
     concurrency:
-      group: aether-qualified-image-v1.0.0-rc.4
+      group: aether-qualified-image-v1.0.0-rc.5
       cancel-in-progress: false
     # This job has no signing environment and receives no signing secrets.
     steps:

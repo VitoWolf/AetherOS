@@ -1,0 +1,13 @@
+# Aether RC5 user presentation
+[Desktop Entry]
+Type=Application
+Name=Dolphin
+GenericName=File Manager
+Comment=KDE Dolphin remains available for compatibility
+Exec=dolphin %u
+TryExec=dolphin
+Icon=system-file-manager
+Terminal=false
+NoDisplay=true
+MimeType=inode/directory;
+Categories=Qt;KDE;System;FileManager;

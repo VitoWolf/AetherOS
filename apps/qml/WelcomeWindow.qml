@@ -49,8 +49,18 @@ ApplicationWindow {
                     Text {text:"Il tuo computer, con una nuova prospettiva.";color:window.c.light?"#506280":"#c4cce1";font.pixelSize:14}
                 }
             }
+            GlassCard {Layout.fillWidth:true;implicitHeight:installationIntro.implicitHeight+32;visible:!!backend.systemInfo.live
+                RowLayout {id:installationIntro;x:16;y:16;width:parent.width-32;spacing:18
+                    IconBadge {name:"download";accent:window.c.accent;Layout.preferredWidth:42;Layout.preferredHeight:42}
+                    ColumnLayout {Layout.fillWidth:true;spacing:6
+                        Text {text:"Ti piace qui? Fallo diventare il tuo computer.";color:window.c.text;font.pixelSize:15;font.weight:Font.DemiBold;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        Text {text:"La Live si usa senza password. Nell'installer scegli il tuo account, con password da 4 caratteri oppure accesso automatico senza password.";color:window.c.secondary;font.pixelSize:12;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                    }
+                    AButton {text:"Installa Aether OS";primary:true;iconName:"download";enabled:!!backend.actions.installer;onClicked:backend.openAction("installer")}
+                }
+            }
             RowLayout {Layout.fillWidth:true;spacing:17
-                Repeater {model:[{name:"Prism",detail:"Materiali delicati, spazi chiari.\nUn desktop che si sente tuo.",icon:"preferences-desktop-theme",accent:window.c.violet},{name:"File",detail:"Preferiti, anteprime e strumenti.\nIl necessario, vicino a te.",icon:"system-file-manager",accent:window.c.accent},{name:"Tranquillità",detail:"Aggiornamenti Aether verificati.\nIl controllo rimane nelle tue mani.",icon:"security-high",accent:window.c.green}]
+                Repeater {model:[{name:"Prism",detail:"Materiali delicati, spazi chiari.\nUn desktop che si sente tuo.",icon:"preferences-desktop-theme",accent:window.c.violet},{name:"File",detail:"Cartelle, dischi e server.\nTutti i tuoi file, insieme.",icon:"system-file-manager",accent:window.c.accent},{name:"Tranquillità",detail:"Aggiornamenti Aether verificati.\nIl controllo rimane nelle tue mani.",icon:"security-high",accent:window.c.green}]
                     delegate:ColumnLayout {required property var modelData;Layout.fillWidth:true;Layout.preferredWidth:1;spacing:11
                         IconBadge {name:modelData.icon;accent:modelData.accent;width:38;height:38}
                         Text {text:modelData.name;color:window.c.text;font.pixelSize:17;font.weight:Font.DemiBold}

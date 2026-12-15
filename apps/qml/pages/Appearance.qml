@@ -7,8 +7,65 @@ import ".."
 Column {
     id: page
     property var c: backend.colors
+    property var desktop: backend.desktopOptions
     spacing: 22
     PageHeading { width: parent.width; title: "A modo tuo."; subtitle: "Materiali delicati, colori personali e movimento sotto controllo."; Layout.fillWidth: true }
+
+    GlassCard {
+        width:parent.width;implicitHeight:layoutOptions.implicitHeight+44
+        ColumnLayout {
+            id:layoutOptions;x:22;y:22;width:parent.width-44;spacing:19
+            RowLayout {Layout.fillWidth:true
+                ColumnLayout {Layout.fillWidth:true;spacing:6
+                    Text {text:"La tua scrivania";color:page.c.text;font.pixelSize:22;font.weight:Font.DemiBold;font.letterSpacing:-.6}
+                    Text {text:"Due disposizioni familiari. Lo stesso spazio Aether.";color:page.c.secondary;font.pixelSize:13;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                }
+                IconBadge {name:"user-desktop";accent:page.c.accent;Layout.preferredWidth:42;Layout.preferredHeight:42}
+            }
+            RowLayout {Layout.fillWidth:true;spacing:12
+                Repeater {model:[{key:"mac",label:"Aether Mac",detail:"Menu in alto e Dock centrale."},{key:"windows",label:"Aether Windows",detail:"Barra delle applicazioni in basso."},{key:"custom",label:"Personalizzata",detail:"Mantieni la tua disposizione."}]
+                    delegate:Button {id:layoutChoice;required property var modelData;Layout.fillWidth:true;Layout.preferredWidth:1;implicitHeight:175;padding:13;hoverEnabled:true;enabled:!!page.desktop.available&&!backend.busy
+                        Accessible.name:modelData.label
+                        background:GlassCard {highlighted:page.desktop.layout===layoutChoice.modelData.key||layoutChoice.activeFocus}
+                        contentItem:ColumnLayout {spacing:11
+                            Rectangle {Layout.fillWidth:true;Layout.fillHeight:true;radius:10;color:page.c.light?"#dce7fa":"#30394d";clip:true
+                                PrismArt {anchors.fill:parent;opacity:page.c.light?.9:.5}
+                                Rectangle {x:0;y:0;width:parent.width;height:12;color:page.c.light?"#e6f0ff":"#414c60";visible:layoutChoice.modelData.key!=="windows"
+                                    Row {x:6;anchors.verticalCenter:parent.verticalCenter;spacing:3;Repeater {model:3;Rectangle {width:6;height:2;radius:1;color:page.c.secondary}}}
+                                }
+                                Rectangle {anchors.horizontalCenter:parent.horizontalCenter;y:parent.height*.26;width:parent.width*.59;height:parent.height*.46;radius:5;color:page.c.light?"#f8faff":"#182235";border.width:1;border.color:page.c.border
+                                    Row {x:5;y:5;spacing:3;Repeater {model:["#f97070","#efbd59","#5dcd93"];Rectangle {required property string modelData;width:3;height:3;radius:2;color:modelData}}}
+                                    Rectangle {x:6;y:14;width:parent.width*.22;height:parent.height-19;radius:2;color:page.c.light?"#e1e9f4":"#303c51"}
+                                }
+                                Rectangle {anchors.horizontalCenter:parent.horizontalCenter;anchors.bottom:parent.bottom;anchors.bottomMargin:layoutChoice.modelData.key==="windows"?0:5;width:layoutChoice.modelData.key==="windows"?parent.width:parent.width*.58;height:layoutChoice.modelData.key==="windows"?15:16;radius:layoutChoice.modelData.key==="windows"?0:6;color:page.c.light?"#eaf3ff":"#435067"
+                                    Row {anchors.centerIn:parent;spacing:4;Repeater {model:["#74bce3","#bc8ad7","#e6a76c","#83bfae"];Rectangle {required property string modelData;width:8;height:8;radius:2;color:modelData}}}
+                                }
+                            }
+                            RowLayout {Text {text:layoutChoice.modelData.label;color:page.c.text;font.pixelSize:14;font.weight:Font.DemiBold;Layout.fillWidth:true}Icon {name:"check";tint:page.c.accent;Layout.preferredWidth:15;Layout.preferredHeight:15;visible:page.desktop.layout===layoutChoice.modelData.key}}
+                            Text {text:layoutChoice.modelData.detail;color:page.c.secondary;font.pixelSize:11;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                        }
+                        onClicked:if(page.desktop.layout!==modelData.key)backend.setDesktopLayout(modelData.key)
+                    }
+                }
+            }
+            Divider {Layout.fillWidth:true}
+            RowLayout {Layout.fillWidth:true
+                ColumnLayout {Layout.fillWidth:true;spacing:6
+                    Text {text:"Ingrandimento del Dock";color:page.c.text;font.pixelSize:14;font.weight:Font.Medium}
+                    Text {text:"Le icone seguono il puntatore. Il movimento si ferma quando non interagisci. Ultra ed effetti disattivati sospendono l’ingrandimento senza cancellare la preferenza.";color:page.c.secondary;font.pixelSize:12;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                }
+                Toggle {checked:!!page.desktop.dockMagnification;enabled:!!page.desktop.available&&!backend.busy;Accessible.name:"Ingrandimento del Dock";onClicked:backend.setDockMagnification(checked)}
+            }
+            Divider {Layout.fillWidth:true}
+            RowLayout {Layout.fillWidth:true
+                ColumnLayout {Layout.fillWidth:true;spacing:6
+                    Text {text:"Aether Stage";color:page.c.text;font.pixelSize:14;font.weight:Font.Medium}
+                    Text {text:page.desktop.stageAvailable?"Una colonna laterale raccoglie i gruppi di finestre. Meta + Ctrl + G mantiene un'app con gli altri gruppi; Meta + Ctrl + Tab torna al gruppo precedente.":"Disponibile nella sessione Aether con il compositore KWin.";color:page.c.secondary;font.pixelSize:12;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                }
+                Toggle {checked:!!page.desktop.stageEnabled;enabled:!!page.desktop.stageAvailable&&!backend.busy;Accessible.name:"Aether Stage";onClicked:backend.setStageEnabled(checked)}
+            }
+        }
+    }
 
     RowLayout { width: parent.width;
         Layout.fillWidth: true
@@ -132,10 +189,10 @@ Column {
         ColumnLayout {
             id: desktopUpdate
             x: 22; y: 22; width: parent.width - 44; spacing: 15
-            Text { text: "Il desktop Aether Prism"; color: page.c.text; font.pixelSize: 17; font.weight: Font.DemiBold }
-            Text { text: "Aggiorna i pannelli Aether alla nuova scrivania Prism, con Dock, Launchpad e centro rapido. Prima viene salvata una copia della configurazione; le scelte personali di sfondo e tema rimangono disponibili."; color: page.c.secondary; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.3 }
+            Text { text: "Il desktop Aether"; color: page.c.text; font.pixelSize: 17; font.weight: Font.DemiBold }
+            Text { text: "Aggiorna i pannelli Aether alla nuova scrivania, con Dock, Launchpad e centro rapido. Prima viene salvata una copia della configurazione; le scelte personali di sfondo e tema rimangono disponibili."; color: page.c.secondary; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.3 }
             InfoRow { Layout.fillWidth: true; label: "Materiale del centro di controllo"; value: backend.glassEnabled ? "Vetro del compositore" : "Superficie opaca · risparmio o compositore non disponibile" }
-            AButton { text: "Aggiorna il desktop Prism…"; iconName: "view-grid"; enabled: !!backend.actions["desktop-migrate"] && !backend.busy; onClicked: desktopConfirm.open() }
+            AButton { text: "Ripristina i componenti del desktop…"; iconName: "view-grid"; enabled: !!backend.actions["desktop-migrate"] && !backend.busy; onClicked: desktopConfirm.open() }
         }
     }
     ConfirmDialog { id: desktopConfirm; heading: "Aggiornare i pannelli Aether?"; description: "Il desktop salva una copia della configurazione, aggiorna i pannelli Aether riconosciuti e mantiene le tue preferenze. I pannelli personalizzati estranei ad Aether vengono preservati. La sessione non verrà riavviata."; confirmText: "Aggiorna desktop"; onConfirmed: backend.migrateDesktop() }

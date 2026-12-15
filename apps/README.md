@@ -1,6 +1,6 @@
 # Aether native applications
 
-A compiled Qt 6 / C++ / QML desktop application for Aether OS `1.0.0-rc.4`.
+A compiled Qt 6 / C++ / QML desktop application for Aether OS `1.0.0-rc.5`.
 It is a real native client, not a WebView, browser mockup or resident service.
 The interface is in Italian. The release is explicitly a candidate pending
 hardware validation; neither a battery-life figure nor stable certification
@@ -62,41 +62,68 @@ claim physical glass refraction.
   installation use the fixed Aether Update admin helper and explicit confirmation.
   Package presence is read from dpkg; it does not certify game compatibility.
   No arbitrary command or package input is accepted by the native UI.
-- Native application catalog: Dolphin, Gwenview, Konsole, Discover, Firefox
-  ESR, Kate, Elisa and other installed packages retain their upstream names.
+- Aether File is the directory/SMB handler and implements the freedesktop
+  FileManager1 service. The catalog opens Aether Terminal through its themed
+  Konsole profile. Other integrated applications retain upstream attribution.
+- Mac / Windows / Custom layouts, event-driven Dock magnification and optional
+  Aether Stage call the actual desktop policy. Unavailable Stage is disabled.
 - Light/dark/OLED, adaptive effects, wallpaper and wallpaper accent settings
   through the single `aether-appearance` policy owner. An explicit desktop upgrade
   action uses the per-user migration helper, which backs up recognized Aether
   panels before updating them. It does not reboot or end the session.
-- Security section with actual account information, saved screen-lock
-  settings and working native account/lock/update/backup actions. It does not
-  fabricate firewall or disk-encryption status.
+- Security shows actual account and lock state. Standard / Personal access
+  choices call the scoped privileged backend, with an explicit confirmation for
+  persistent personal authorization and an explanation of its scope. A password
+  can be set or changed (4–128 characters) through JSON on stdin, never argv.
+  Password operations suppress command-output logs. The no-password local-login
+  state is displayed separately from a remotely locked password hash. Standard
+  access is unavailable until a password is set for a passwordless account.
+  Firewall and disk-encryption status are not fabricated.
 - Local, user-requested diagnostic JSON exports. No automatic telemetry.
 
 ## Native Aether File
 
-`aether-control --app files [directory]` opens a real local file browser, with
-asynchronous directory listing, grid/list views, search within the current
-folder, hidden files, sort options, navigation history, mounted locations,
-persistent bookmarks and an optional information panel. The window minimum is
-880 × 620; the information panel hides below 1090 pixels. Names are rendered as
-plain text. Images and bounded text can be viewed using Space / quick preview.
+`aether-control --app files [directory-or-uri…]` opens the native browser.
+Multiple locations are retained in tabs. Local listings run on one worker;
+remote SMB, SFTP, FTP, MTP and Trash locations use KDE KIO 6.13. Network credentials
+are requested by KIO; passwords embedded in URLs are rejected and never saved in
+bookmarks. No Dolphin launcher or fallback is used by these applications.
+
+Grid/list views, multi-selection (Ctrl/Shift and Ctrl+A), tabs (Ctrl+T/Ctrl+W),
+history, favorites, hidden files, natural sorting, sidebar volumes and an
+information panel are included. Ctrl+L accepts a local path or server URL.
+Search can include subdirectories, bounded to 50,000 visited local entries or
+remote results; local recursion does not follow symlink loops. It is an explicit
+search, not an indexer. A remote server can reject listing or require credentials;
+errors remain visible and are never replaced with invented directory content.
 
 Implemented file operations run as the signed-in user:
 
-- Create a folder with a validated single-component name.
-- Rename and same-volume move using Linux `renameat2(RENAME_NOREPLACE)`;
-  existing destinations and dangling links are never overwritten.
-- Copy one regular file into a private temporary file, fsync, then commit with
-  an atomic no-replace rename. Progress is based on copied bytes. Cancellation
-  removes the temporary file while preserving the original and existing files.
-- Move an element to the platform Trash after confirmation. Failure never
-  falls back to permanent deletion. The Trash and SMB/NAS browser are opened in
-  Dolphin, where the normal restore/network functionality remains available.
-- Copying entire folder trees, cross-volume moves, symbolic-link transfers,
-  execution of binaries/scripts and advanced operations open/use Dolphin or
-  Terminal explicitly. The UI explains these boundaries instead of pretending
-  to have completed an unsupported operation.
+- Create folders and rename with validated names. Local rename uses
+  `renameat2(RENAME_NOREPLACE)`, including the dangling-link collision case.
+- Copy, move and duplicate files, symlinks and complete folder trees through KIO.
+  Cross-volume moves use its copy/delete transaction. Progress and cancellation
+  are real job state. Destination conflicts require KIO's interactive decision;
+  the app never passes an unconditional overwrite flag. An interrupted multi-file
+  transfer can retain already completed files, and the UI explicitly says so.
+- The system URL clipboard interoperates with other applications, including the
+  KDE cut-selection flag. Native URL drag/drop supports copies and explicit moves.
+  A destination inside its source directory is rejected before transfer.
+- Move to Trash after confirmation; unsupported Trash never silently becomes a
+  permanent deletion. Browse and restore Trash within the same Aether window.
+- Permanent deletion is a separate action with an explicit irreversible-delete
+  confirmation. It is never a fallback for another operation.
+- Mount/eject available storage through Solid, with real permission/error
+  handling. KIO supplies network authentication and remote document opening.
+- File properties and permission dialogs use native KIO widgets. Executable
+  opening uses KIO's explicit open/execute confirmation; remote code execution is
+  not enabled. There is no shell interpolation for paths or filenames.
+
+The native instance implements `org.freedesktop.FileManager1` at
+`/org/freedesktop/FileManager1` for ShowFolders, ShowItems and ShowItemProperties.
+The on-demand DBus service starts the same File application. Desktop migration
+installs a per-user service override when Aether is the default manager to avoid
+competing service providers; an already running alternate manager is not killed.
 
 Previews open only verified regular descriptors with `O_NOFOLLOW|O_NONBLOCK` and
 `fstat`, so a FIFO or a file replaced by a FIFO cannot freeze the UI. Raster
@@ -110,7 +137,8 @@ dirty flag while hidden; it does not run periodic scans.
 ## Native Welcome
 
 `aether-control --app welcome` opens a three-step introduction with real
-appearance/profile controls and links to File, applications and optional update
+appearance/profile controls, a prominent Live installation action with explicit
+password guidance, and links to File, applications and optional update
 settings. Power changes use the existing authorization path. Nothing is enabled
 silently. A new process is not kept resident after closing the welcome window.
 
@@ -144,7 +172,11 @@ copy is explicitly reported as partial.
 
 ## Build
 
-Build packages: `cmake ninja-build g++ qt6-base-dev qt6-declarative-dev`.
+Build packages: `cmake ninja-build g++ qt6-base-dev qt6-declarative-dev
+libkf6kio-dev libkf6solid-dev`. Tests need `dbus-run-session` and KIO workers.
+File runtime includes `kio kio-extras kio-fuse`, Qt Widgets and KF6 KIO/Solid.
+SMB availability depends on the installed KIO SMB worker and reachable server;
+SFTP uses the system SSH stack. No network test substitutes a real NAS login.
 Optional compositor blur integration: `libkf6windowsystem-dev`.
 
 Runtime QML modules: `qml6-module-qtquick`, `qml6-module-qtquick-controls`,
@@ -182,8 +214,10 @@ timer, that the Recovery/Gaming pages do not start monitor sampling, that opaque
 fallback works, and that unknown privileged actions, invalid snapshot IDs and
 remote backup sources are rejected.
 
-Additional native tests cover no-replace renames/copies, broken links, navigation,
-filtering, canceled-copy cleanup, inactive directory-watcher behavior and
+Additional native tests cover no-replace renames/copies, recursive folder and
+symlink-loop copies, multi-selection and system clipboard, cross-volume moves
+when a second filesystem exists, search, tabs, URI credential rejection, permanent
+delete boundaries, canceled-copy cleanup, inactive directory-watcher behavior and
 nonblocking preview rejection of FIFOs (including a replacement race), symlinks,
 large files and non-raster formats. `apps/tests/render_native.py` loads all three
 applications and Control pages in light/dark/OLED with isolated preferences,
@@ -195,7 +229,9 @@ not substitute invented telemetry; RAM visible there belongs to the build host.
 - KDE [KWindowEffects](https://api.kde.org/kwindoweffects.html).
 - NetworkManager [D-Bus API](https://networkmanager.dev/docs/api/latest/spec.html).
 - Linux [procfs documentation](https://docs.kernel.org/filesystems/proc.html).
-- Qt [QFile Trash behavior](https://doc.qt.io/qt-6/qfile.html#moveToTrash).
+- KDE [KIO 6.13 job interfaces](https://github.com/KDE/kio/tree/v6.13.0/src/core).
+- KDE [KIO native dialogs](https://github.com/KDE/kio/tree/v6.13.0/src/widgets).
+- KDE [Solid StorageAccess](https://api.kde.org/solid-storageaccess.html).
 - Qt [model thread-safety](https://doc.qt.io/qt-6/qabstractitemmodel.html#thread-safety).
 - Qt [bounded image reader](https://doc.qt.io/qt-6/qimagereader.html#setAllocationLimit).
 - Qt [Qt Quick documentation](https://doc.qt.io/qt-6/qtquick-index.html).

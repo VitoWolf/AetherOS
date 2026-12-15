@@ -4,5 +4,19 @@ DefaultProfile=Aether.profile
 [KonsoleWindow]
 ShowMenuBarByDefault=false
 
+[MainWindow]
+MenuBar=Disabled
+ToolBarsMovable=Disabled
+
+[MainWindow][Toolbar mainToolBar]
+Hidden=true
+
+[MainWindow][Toolbar sessionToolbar]
+Hidden=true
+
 [TabBar]
 TabBarVisibility=ShowTabBarWhenNeeded
+ExpandTabWidth=false
+NewTabButton=true
+CloseTabOnMiddleMouseButton=true
+TabBarPosition=Top

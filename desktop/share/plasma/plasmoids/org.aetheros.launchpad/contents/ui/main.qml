@@ -20,22 +20,42 @@ PlasmoidItem {
     switchWidth: Kirigami.Units.gridUnit * 36
     switchHeight: Kirigami.Units.gridUnit * 34
 
-    compactRepresentation: PlasmaComponents.ToolButton {
+    compactRepresentation: PlasmaComponents.AbstractButton {
+        id: launcherButton
         property bool wasExpanded: false
-        readonly property bool inDock: Plasmoid.location === PlasmaCore.Types.BottomEdge
-        implicitWidth: inDock ? 54 : 32
-        implicitHeight: inDock ? 54 : 32
+        readonly property bool inDock: Plasmoid.location === PlasmaCore.Types.BottomEdge && Plasmoid.configuration.layout !== "windows"
+        readonly property int duration: Math.max(0, Math.min(250, Plasmoid.configuration.interactionDuration))
+        readonly property bool enlarged: inDock && Plasmoid.configuration.magnification && duration > 0 && (hovered || activeFocus)
+        implicitWidth: inDock ? 62 : 34
+        implicitHeight: inDock ? 66 : 30
         Layout.minimumWidth: implicitWidth
         Layout.maximumWidth: implicitWidth
-        flat: true
-        icon.name: inDock ? "aether-launchpad" : "aether"
-        icon.width: inDock ? 46 : 24
-        icon.height: inDock ? 46 : 24
+        hoverEnabled: true
         checkable: true
         checked: root.expanded
         Accessible.name: root.toolTipMainText
         onPressed: wasExpanded = root.expanded
         onClicked: root.expanded = !wasExpanded
+        background: Rectangle {
+            color: "transparent"
+            radius: 10
+            border.width: launcherButton.activeFocus ? 2 : 0
+            border.color: Kirigami.Theme.highlightColor
+        }
+        contentItem: Item {
+            Kirigami.Icon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: launcherButton.inDock ? parent.bottom : undefined
+                anchors.verticalCenter: launcherButton.inDock ? undefined : parent.verticalCenter
+                anchors.bottomMargin: 9 + (launcherButton.enlarged ? 4 : 0)
+                width: launcherButton.inDock ? (launcherButton.enlarged ? 61 : 46) : 20
+                height: width
+                source: launcherButton.inDock ? "aether-launchpad" : "aether"
+                smooth: true
+                Behavior on width { NumberAnimation { duration: launcherButton.duration; easing.type: Easing.OutCubic } }
+                Behavior on anchors.bottomMargin { NumberAnimation { duration: launcherButton.duration; easing.type: Easing.OutCubic } }
+            }
+        }
     }
 
     fullRepresentation: Item {

@@ -9,6 +9,15 @@ if ! [ -d /run/live/medium ]; then
   echo 'Aether installer requires the Live USB session.' >&2
   exit 1
 fi
+if [ "$#" -eq 0 ]; then
+  installer_account_mode=$(/usr/bin/python3 -I /usr/share/calamares/aether/account-choice.py) || exit 0
+elif [ "$#" -eq 2 ] && [ "$1" = --account-mode ]; then
+  installer_account_mode=$2
+else
+  echo 'Usage: aether-installer [--account-mode password|passwordless]' >&2
+  exit 2
+fi
+case "$installer_account_mode" in password|passwordless) ;; *) exit 2 ;; esac
 installer_xaccess=false
 if [ -n "${DISPLAY:-}" ] && command -v xhost >/dev/null 2>&1; then
   if xhost +si:localuser:root >/dev/null 2>&1; then
@@ -30,4 +39,4 @@ trap installer_cleanup EXIT HUP INT TERM
   --mode=block \
   --who='Aether Installer' \
   --why='Installazione di Aether OS in corso' \
-  /usr/bin/pkexec /usr/bin/calamares
+  /usr/bin/pkexec /usr/libexec/aether/installer-launch "$installer_account_mode"

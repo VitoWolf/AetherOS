@@ -146,7 +146,7 @@ STYLE = """<defs>
 
 
 def frame(prefix: str = "", opacity: float = .78, mask: bool = False,
-          offset: int = 0, radius: int = 20) -> str:
+          offset: int = 0, radius: int = 20, margin: int = 6) -> str:
     # All geometry is local to the same 64px frame. KSVG extracts named pieces.
     p = prefix + "-" if prefix else ""
     background = 'fill="#000000"' if mask else 'class="ColorScheme-Background" fill="currentColor"'
@@ -188,7 +188,6 @@ def frame(prefix: str = "", opacity: float = .78, mask: bool = False,
                    f'<g {background} opacity="{1 if mask else opacity}">{shape}</g>{border}</g>')
     for direction in ("top", "bottom", "left", "right"):
         # A compact padding leaves 40px panels usable without reducing radius.
-        margin = 6
         out.append(f'<rect id="{p}hint-{direction}-margin" x="{offset}" y="80" '
                    f'width="{margin}" height="{margin}" fill="#ff00ff"/>')
     return "\n".join(out)
@@ -240,12 +239,26 @@ enabled=true
                + frame(opacity=1 if opaque else .78) + "\n"
                + frame("mask", mask=True, offset=100) + "\n"
                + frame("floating", opacity=1 if opaque else .78, offset=200) + "\n"
+               + frame("mask-floating", mask=True, offset=300) + "\n"
                + shadows() + '\n<rect id="hint-stretch-borders" x="500" y="0" width="1" height="1"/>\n</svg>')
         prefixes = ("opaque/", "solid/") if opaque else ("",)
         for prefix in prefixes:
             for path in ("widgets/panel-background.svg", "widgets/background.svg",
                          "dialogs/background.svg", "widgets/tooltip.svg"):
-                write(f"{root}/{prefix}{path}", svg)
+                if path == "widgets/panel-background.svg":
+                    # Attached menu bars have a compact flat edge. Floating
+                    # docks retain one larger rounded material, not per-icon
+                    # highlights layered over a second blurred frame.
+                    panel_svg = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+                        '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="150" viewBox="0 0 520 150">\n'
+                        + STYLE + "\n" + frame(opacity=1 if opaque else .64, radius=6, margin=2) + "\n"
+                        + frame("mask", mask=True, offset=100, radius=6, margin=2) + "\n"
+                        + frame("floating", opacity=1 if opaque else .72, offset=200, radius=24) + "\n"
+                        + frame("mask-floating", mask=True, offset=300, radius=24) + "\n"
+                        + shadows() + '\n<rect id="hint-stretch-borders" x="500" y="0" width="1" height="1"/>\n</svg>')
+                    write(f"{root}/{prefix}{path}", panel_svg)
+                else:
+                    write(f"{root}/{prefix}{path}", svg)
     solid = "plasma/desktoptheme/aether-solid"
     metadata(f"{solid}/metadata.json", "aether-solid", "Aether · Crystal Solid",
              "Opaque VITO DESIGN SYSTEM surfaces for reduced transparency and Ultra Endurance", "Plasma/Theme")

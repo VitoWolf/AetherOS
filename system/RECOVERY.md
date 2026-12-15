@@ -1,4 +1,4 @@
-# Recovery scope for Aether OS 1.0.0-rc.4
+# Recovery scope for Aether OS 1.0.0-rc.5
 
 RC4 provides protected **Aether component package** updates and retains the
 previous signed six-package set. It also creates read-only Btrfs root snapshots

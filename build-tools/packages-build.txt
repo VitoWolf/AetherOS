@@ -11,3 +11,8 @@ squashfs-tools
 xorriso
 nodejs
 python3-pil
+libkf6kio-dev
+libkf6solid-dev
+libkf6svg-dev
+libkf6config-dev
+python3-cryptography

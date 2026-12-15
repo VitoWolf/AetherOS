@@ -28,6 +28,7 @@
 #include <QUuid>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <sys/utsname.h>
 #include <unistd.h>
 #include <pwd.h>
@@ -38,7 +39,7 @@ Q_DECLARE_METATYPE(BluezInterfaces)
 Q_DECLARE_METATYPE(BluezObjects)
 
 #ifndef AETHER_CONTROL_VERSION
-#define AETHER_CONTROL_VERSION "1.0.0-rc.4"
+#define AETHER_CONTROL_VERSION "1.0.0-rc.5"
 #endif
 
 namespace {
@@ -80,13 +81,13 @@ const QMap<QString, Action> &launchers() {
         {"sleep-settings", {"/usr/bin/systemsettings", {"kcm_powerdevilprofilesconfig"}}},
         {"lock-settings", {"/usr/bin/systemsettings", {"kcm_screenlocker"}}},
         {"users", {"/usr/bin/systemsettings", {"kcm_users"}}},
-        {"licenses", {"/usr/bin/dolphin", {"/usr/share/doc"}}},
+        {"licenses", {QCoreApplication::applicationFilePath(), {"--app", "files", "--folder", "/usr/share/doc"}}},
         {"files", {QCoreApplication::applicationFilePath(), {"--app", "files"}}},
         {"welcome", {QCoreApplication::applicationFilePath(), {"--app", "welcome"}}},
-        {"nas", {"/usr/bin/dolphin", {"smb://"}}},
-        {"trash", {"/usr/bin/dolphin", {"trash:/"}}},
+        {"nas", {QCoreApplication::applicationFilePath(), {"--app", "files", "--folder", "smb:/"}}},
+        {"trash", {QCoreApplication::applicationFilePath(), {"--app", "files", "--folder", "trash:/"}}},
         {"gallery", {"/usr/bin/gwenview", {}}},
-        {"terminal", {"/usr/bin/konsole", {}}},
+        {"terminal", {"/usr/bin/aether-terminal", {}}},
         {"store", {"/usr/bin/plasma-discover", {}}},
         {"aether-update", {"/usr/bin/aether-update", {"--advanced"}}},
         {"discover-updates", {"/usr/bin/plasma-discover", {"--mode", "Update"}}},
@@ -766,6 +767,12 @@ void Backend::readAppearancePolicy() {
                 return; // A cache/configuration change made this result stale.
             }
             const auto policy=jsonObject(data);
+            const auto layout=policy.value("layout").toString();
+            m_desktopOptions={{"available",ok&&QStringList{"mac","windows","custom"}.contains(layout)},
+                {"layout",layout},{"dockMagnification",policy.value("dockMagnification",false)},
+                {"stageEnabled",policy.value("stageEnabled",false)},{"stageAvailable",policy.value("stageAvailable",false)},
+                {"interactionDuration",std::clamp(policy.value("interactionDuration",0).toInt(),0,250)}};
+            emit desktopOptionsChanged();
             const auto blur=policy.value("blurEnabled"),fallback=policy.value("rendererFallback");
             const auto renderer=policy.value("renderer");
             const bool knownRenderer=renderer.metaType().id()==QMetaType::QString&&!renderer.toString().trimmed().isEmpty()&&renderer.toString()!="unknown";
@@ -784,6 +791,12 @@ void Backend::readSecurity() {
         {"lockTimeoutMinutes", lock.contains("Daemon/Timeout") ? QVariant(lock.value("Daemon/Timeout").toInt()) : QVariant()},
         {"firewallVerified", false}, {"encryptionVerified", false}};
     emit securityChanged();
+    runRead("access-policy",systemCommand,{"access","--json"},[this](bool ok,const QByteArray &data,const QString &error){
+        const auto result=jsonObject(data);
+        if(ok&&result.value("ok").toBool()&&result.value("uid").toULongLong()==geteuid())m_access=result;
+        else m_access={{"available",false},{"mode","unknown"},{"password_state","unknown"},{"message",error.isEmpty()?QString("Stato delle autorizzazioni non disponibile."):error}};
+        emit securityChanged();
+    });
     runRead("security", systemCommand, {"status", "--json"}, [this](bool ok, const QByteArray &data, const QString &) {
         if (ok) {
             const auto details = jsonObject(data).value("security").toMap();
@@ -792,6 +805,33 @@ void Backend::readSecurity() {
             emit securityChanged();
         }
     });
+}
+
+void Backend::setAccessMode(const QString &mode) {
+    if(!QStringList{"standard","personal"}.contains(mode)||!m_access.value("available").toBool())return;
+    runOperation("Preferenze delle autorizzazioni","/usr/bin/pkexec",{systemCommand,"set-access",mode});
+}
+void Backend::setAccountPassword(const QString &password) {
+    if(!m_access.value("available").toBool())return;
+    const auto length=password.toUcs4().size();
+    bool valid=length>=4&&length<=128;
+    for(const auto ch:password)if(ch.unicode()<32||ch.unicode()==127)valid=false;
+    if(!valid){notify("Scegli una password da 4 a 128 caratteri, senza caratteri di controllo.",true);return;}
+    auto payload=QJsonDocument(QJsonObject{{"password",password}}).toJson(QJsonDocument::Compact);payload.append('\n');
+    runOperation("Aggiornamento della password","/usr/bin/pkexec",{systemCommand,"set-password"},false,payload);
+    payload.fill('\0');
+}
+void Backend::setDesktopLayout(const QString &layout) {
+    if(!QStringList{"mac","windows","custom"}.contains(layout)||!m_actions.value("appearance").toBool())return;
+    runOperation("Disposizione della scrivania",appearanceCommand,{"--layout",layout});
+}
+void Backend::setDockMagnification(bool enabled) {
+    if(!m_actions.value("appearance").toBool())return;
+    runOperation("Movimento del Dock",appearanceCommand,{"--dock-magnification",enabled?"on":"off"});
+}
+void Backend::setStageEnabled(bool enabled) {
+    if(!m_desktopOptions.value("stageAvailable").toBool())return;
+    runOperation("Aether Stage",appearanceCommand,{"--stage",enabled?"on":"off"});
 }
 
 void Backend::setTheme(const QString &scheme) {
@@ -906,25 +946,31 @@ void Backend::migrateDesktop() {
     runOperation("Aggiornamento del desktop Aether", "/usr/bin/aether-desktop-migrate", {"--apply"});
 }
 
-void Backend::runOperation(const QString &title, const QString &program, const QStringList &args, bool cancellable) {
+void Backend::runOperation(const QString &title, const QString &program, const QStringList &args, bool cancellable, const QByteArray &stdinData) {
     if (busy()) { notify("Attendi il completamento dell'operazione in corso.", true); return; }
     m_operation = new QProcess(this);
     auto process = m_operation;
     process->setProcessEnvironment(processEnvironment());
     process->setProcessChannelMode(QProcess::MergedChannels);
+    const bool sensitive=!stdinData.isEmpty();
+    auto input=std::make_shared<QByteArray>(stdinData);
+    if(sensitive)connect(process,&QProcess::started,this,[process,input]{process->write(*input);process->closeWriteChannel();input->fill('\0');input->clear();});
     m_operationTitle = title;
     m_operationLog.clear();
     m_cancellable = cancellable;
     emit operationChanged();
-    connect(process, &QProcess::readyReadStandardOutput, this, [this, process] {
+    connect(process, &QProcess::readyReadStandardOutput, this, [this, process, sensitive] {
+        if(sensitive){process->readAllStandardOutput();return;}
         m_operationLog.append(QString::fromLocal8Bit(process->readAllStandardOutput()).replace('\r', '\n'));
         if (m_operationLog.size() > 32000) m_operationLog = m_operationLog.right(32000);
         emit operationChanged();
     });
-    const auto finish = [this, process, program](int code, const QString &message) {
+    const auto finish = [this, process, program, sensitive, input](int code, const QString &message) {
         if (process->property("finished-handled").toBool()) return;
         process->setProperty("finished-handled", true);
-        m_operationLog.append(QString::fromLocal8Bit(process->readAllStandardOutput()));
+        const auto finalOutput=process->readAllStandardOutput();
+        if(!sensitive)m_operationLog.append(QString::fromLocal8Bit(finalOutput));
+        else {input->fill('\0');input->clear();m_operationLog=code==0?QString("Password aggiornata. Il valore non viene registrato."):QString("Password non modificata. Controlla l’autorizzazione e riprova.");}
         if (!message.isEmpty()) m_operationLog.append('\n' + message);
         const bool cancelled = process->property("user-cancelled").toBool();
         m_operation = nullptr;
@@ -941,6 +987,8 @@ void Backend::runOperation(const QString &title, const QString &program, const Q
         else if (code == 126 || code == 127) notify("Operazione annullata o autorizzazione non concessa.", true);
         else notify("L'operazione non è stata completata. Consulta i dettagli.", true);
         readPower();
+        if(program==appearanceCommand)readAppearance();
+        if(m_page=="security")readSecurity();
         if (m_page == "storage") readStorage();
         if (m_page == "updates") readUpdates();
         if (m_page == "updates" || m_page == "recovery" || m_page == "overview") readMaintenance();

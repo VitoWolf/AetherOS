@@ -231,8 +231,8 @@ Detailed APT logs are root-only and bounded in `/var/log/aether/maintenance.log`
 
 Live upgrades are disabled because their overlay is temporary. Snapshot controls
 must be disabled when `snapshots.supported` is false. A Btrfs snapshot excludes
-other subvolumes and separate EFI/boot partitions. No rollback operation is
-exposed because an automatic bootable rollback has not been validated.
+other subvolumes and separate EFI/boot partitions. A full-filesystem rollback
+is not exposed; the separately scoped Aether package recovery is described below.
 
 ## Diagnostics export
 
@@ -288,3 +288,44 @@ It returns `vendor`, `model`, `virtualization`, relevant PCI `devices`
 `driver_binding_verified` and `physical_compatibility_verified:false`.
 No device serials, MAC addresses, SSIDs, GPU temperature or disk probes are
 performed. `aether-power doctor` includes this hardware object.
+
+## RC5 personal access and account password
+
+`aether-system access --json` is read-only and returns the invoking account's
+settings. `available` requires a local active administrator session. It does
+not itself authorize anything; each mutation still goes through polkit and
+the backend validates the initiating `PKEXEC_UID`.
+
+| Field | Meaning |
+| --- | --- |
+| `ok` | Successful query |
+| `mode`, `personal` | `standard` / `personal`, and effective persistent opt-in |
+| `uid`, `user` | Exact initiating personal account |
+| `available` | Administrator in an active local user session |
+| `scope` | Italian list of the classes of operations covered |
+| `password_state` | `set`, `unset`, `locked`, `unknown`; no password hash returned |
+| `passwordless_local` | Installer-created local passwordless login; hash remains locked |
+| `autologin` | Effective SDDM autologin configuration for the current account |
+| `message` | Human-readable Italian explanation |
+
+`pkexec /usr/bin/aether-system set-access personal|standard` changes only that
+account. An active local administrator authenticates the initial opt-in.
+Personal mode uses literal action IDs and checks the name, UID, `sudo`
+membership, local seat and active session for every grant. It never grants
+generic `org.freedesktop.policykit.exec`. Existing installations remain
+Standard until the user chooses Personal. Revoking Personal requires an
+account password to be set first, preventing lockout of passwordless accounts.
+
+`pkexec /usr/bin/aether-system set-password` takes one JSON object with the
+single field `password` on **stdin**, closed at the end of the input. The GUI
+must never place it in arguments, environment variables, telemetry or output.
+Input is bounded to 4096 characters and accepts passwords from 4 to 128
+characters without control characters. The helper uses YESCRYPT and suppresses
+the password utility's output. Only the caller's account can be changed.
+
+Setters return the same access object with a completion `message` on success
+(exit 0), or `{ "ok": false, "error": "Italian explanation" }` (exit 1).
+Pkexec cancellation/denial may terminate before the helper (exit 126/127).
+After setting a password, the per-user SDDM/KDE passwordless exceptions are
+removed. Personal authorization and autologin remain the user's existing
+choices. No periodic service or polling loop is introduced.

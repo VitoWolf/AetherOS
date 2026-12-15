@@ -5,7 +5,10 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="favorites" type="StringList">
-      <default>org.aetheros.Files.desktop,firefox-esr.desktop,org.aetheros.Control.desktop,org.kde.konsole.desktop,org.kde.gwenview.desktop,org.kde.kate.desktop,org.kde.discover.desktop,org.aetheros.Welcome.desktop</default>
+      <default>org.aetheros.Files.desktop,firefox-esr.desktop,org.aetheros.Control.desktop,org.aetheros.Terminal.desktop,org.kde.gwenview.desktop,org.kde.kate.desktop,org.kde.discover.desktop,org.aetheros.Welcome.desktop</default>
     </entry>
+    <entry name="magnification" type="Bool"><default>true</default></entry>
+    <entry name="interactionDuration" type="Int"><default>150</default><min>0</min><max>250</max></entry>
+    <entry name="layout" type="String"><default>mac</default></entry>
   </group>
 </kcfg>

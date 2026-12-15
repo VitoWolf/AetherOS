@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Aether Stage
+Comment=Attiva o disattiva i gruppi di finestre
+Exec=aether-appearance --stage toggle
+TryExec=aether-appearance
+Icon=view-grid
+Categories=Settings;DesktopSettings;
+Terminal=false
+NoDisplay=true
+StartupNotify=false

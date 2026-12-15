@@ -75,7 +75,7 @@ class PackagePromotion(unittest.TestCase):
         self.archive = self.base / "artifact.zip"
         self.write_archive()
         self.run = {"id": 42, "run_attempt": 1, "status": "completed", "conclusion": "success", "head_sha": self.source,
-                    "path": promoter.WORKFLOW, "event": "push", "head_branch": "development/rc4-premium",
+                    "path": promoter.WORKFLOW, "event": "push", "head_branch": "development/rc5-experience",
                     "repository": {"id": 19, "full_name": promoter.REPOSITORY}, "head_repository": {"id": 19, "full_name": promoter.REPOSITORY}}
         self.artifact = {"id": 73, "name": promoter.ARTIFACT, "expired": False, "size_in_bytes": self.manifest["artifact_size"],
                          "digest": self.manifest["artifact_digest"],
@@ -307,7 +307,7 @@ class PackagePromotion(unittest.TestCase):
         self.assertEqual(result["pages_commit"], commit)
         self.assertEqual({name: (self.output / name).read_bytes() for name in promoter.FILES}, self.payloads)
 
-    def test_partial_or_mismatched_published_rc4_fails_without_ci_fallback(self):
+    def test_partial_or_mismatched_published_rc5_fails_without_ci_fallback(self):
         name = next(iter(promoter.PACKAGES))
         data = self.payloads[name]
         for mismatch in (False, True):
@@ -317,7 +317,7 @@ class PackagePromotion(unittest.TestCase):
                 else:
                     self.published_ref(missing=name)
                 before = {name: (self.output / name).read_bytes() for name in promoter.FILES}
-                factory = mock.Mock(side_effect=AssertionError("No fallback for inconsistent published RC4"))
+                factory = mock.Mock(side_effect=AssertionError("No fallback for inconsistent published RC5"))
                 with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": promoter.REPOSITORY}), self.assertRaises(promoter.Rejected):
                     promoter.promote(self.checkout, self.release, factory)
                 factory.assert_not_called()

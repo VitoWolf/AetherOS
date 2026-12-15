@@ -1,6 +1,6 @@
 # Costruire Aether OS da sorgente
 
-Questa procedura genera una ISO Live `amd64` di Aether OS `1.0.0-rc.4` su base
+Questa procedura genera una ISO Live `amd64` di Aether OS `1.0.0-rc.5` su base
 Debian 13, con desktop Plasma, Aether Control compilato, gestione energetica TLP
 e installazione Calamares che può usare il repository firmato presente nella
 ISO. L'output è una release candidate. Il successo della compilazione non
@@ -65,17 +65,17 @@ serve per l'installazione offline del bootloader; non è un server OTA Aether.
 La nuova immagine include inoltre l'enrollment del repository pubblico Preview
 `https://vitowolf.github.io/AetherOS`, fissato alla fingerprint
 `1206944B41278832B3DF6568BA712D1AD1ABBC23`. I metadati pubblici possono ancora
-descrivere RC3 mentre si costruisce RC4: APT conserva i componenti RC4 installati
+descrivere RC4 mentre si costruisce RC5: APT conserva i componenti RC5 installati
 e troverà le successive versioni quando saranno pubblicate nel repository. La
 build non pubblica né firma un aggiornamento OTA e non accetta un indice scaduto.
 
 L'installer chiede la destinazione e la conferma finale prima di modificare i
 dischi. Il builder non avvia automaticamente un'installazione.
 
-## Build ISO RC4 su GitHub Actions
+## Build ISO RC5 su GitHub Actions
 
 Il workflow `.github/workflows/image-build.yml` costruisce l'immagine completa
-da sorgente su `development/rc4-premium`. Parte con un push che modifica sorgenti
+da sorgente su `development/rc5-experience`. Parte con un push che modifica sorgenti
 o configurazione di build, oppure con **Run workflow** scegliendo quel branch.
 Non viene eseguito automaticamente su `main`, Stable o pull request. Non usa
 l'ambiente di firma e ha solo permessi di lettura sui contenuti del repository.
@@ -94,13 +94,13 @@ pubblico. La build esegue CTest e le suite Python di sistema, desktop, updater,
 installer e builder; include Node.js e Pillow solo fra le dipendenze di
 compilazione, rimosse dalla finalizzazione. Non vengono avviate VM annidate.
 
-In **Actions → Aether RC4 ISO from source → esecuzione completata → Artifacts**,
-l'artefatto `Aether-OS-1.0.0-rc.4-amd64` contiene:
+In **Actions → Aether RC5 ISO from source → esecuzione completata → Artifacts**,
+l'artefatto `Aether-OS-1.0.0-rc.5-amd64` contiene:
 
-- `Aether-OS-1.0.0-rc.4-amd64.iso`;
-- `Aether-OS-1.0.0-rc.4-amd64.iso.sha256`;
-- `Aether-OS-1.0.0-rc.4-amd64-packages.tsv`;
-- `Aether-OS-1.0.0-rc.4-amd64-provenance.json`.
+- `Aether-OS-1.0.0-rc.5-amd64.iso`;
+- `Aether-OS-1.0.0-rc.5-amd64.iso.sha256`;
+- `Aether-OS-1.0.0-rc.5-amd64-packages.tsv`;
+- `Aether-OS-1.0.0-rc.5-amd64-provenance.json`.
 
 Un secondo artefatto contiene i log e le evidenze pubbliche anche se la build
 fallisce. Rootfs e chiave privata temporanea del repository offline sono esclusi.
@@ -183,9 +183,9 @@ Il rapporto si trova in `/usr/share/aether/build/trim/` dentro l'immagine. Non
 Con il valore attuale di `VERSION`, l'output standard è:
 
 ```text
-artifacts/Aether-OS-1.0.0-rc.4-amd64.iso
-artifacts/Aether-OS-1.0.0-rc.4-amd64.iso.sha256
-artifacts/Aether-OS-1.0.0-rc.4-amd64-packages.tsv
+artifacts/Aether-OS-1.0.0-rc.5-amd64.iso
+artifacts/Aether-OS-1.0.0-rc.5-amd64.iso.sha256
+artifacts/Aether-OS-1.0.0-rc.5-amd64-packages.tsv
 ```
 
 I pacchetti custom restano in `.build/rebuild/components/`. Il rootfs si trova

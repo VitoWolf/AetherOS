@@ -8,11 +8,11 @@ Column {
     property var c: backend.colors
     property var catalog: [
         {name:"Benvenuto", app:"Aether · Nativa", description:"Personalizza e scopri il tuo nuovo spazio.", icon:"help-about", action:"welcome"},
-        {name:"Aether File", app:"Aether · Nativa", description:"Le tue cartelle, con anteprima e preferiti.", icon:"system-file-manager", action:"files"},
+        {name:"Aether File", app:"Aether · Nativa", description:"Cartelle, dischi e server in un unico spazio.", icon:"system-file-manager", action:"files"},
         {name:"Browser", app:"Firefox ESR", description:"Il web, con un browser completo.", icon:"firefox-esr", action:"browser"},
         {name:"Applicazioni", app:"Discover", description:"Scopri e installa software.", icon:"system-software-install", action:"store"},
         {name:"Foto", app:"Gwenview", description:"Visualizza le tue immagini.", icon:"gwenview", action:"gallery"},
-        {name:"Terminale", app:"Konsole", description:"Shell, SSH e strumenti di sviluppo.", icon:"utilities-terminal", action:"terminal"},
+        {name:"Aether Terminale", app:"Motore Konsole", description:"Shell, SSH e strumenti di sviluppo.", icon:"utilities-terminal", action:"terminal"},
         {name:"Editor", app:"Kate", description:"Testo e codice, con strumenti nativi.", icon:"kate", action:"editor"},
         {name:"Musica", app:"Elisa", description:"La tua raccolta musicale locale.", icon:"elisa", action:"music"},
         {name:"Video", app:"Haruna", description:"Riproduci i tuoi video locali.", icon:"haruna", action:"video"},

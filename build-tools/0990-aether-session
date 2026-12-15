@@ -12,4 +12,5 @@ esac
 if [ -f /etc/sddm.conf ] && grep -q '^User=' /etc/sddm.conf; then
   sed -i "s/^Session=.*/Session=$aether_live_session/" /etc/sddm.conf
 fi
+/usr/bin/python3 -I /usr/share/calamares/aether/live-setup.py "${LIVE_USERNAME:-aether}"
 touch /var/lib/live/config/aether-session

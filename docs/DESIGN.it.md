@@ -1,6 +1,6 @@
 # Aether OS · Prism e VITO DESIGN SYSTEM
 
-La RC4 usa una direzione grafica originale ispirata alle interfacce macOS e iOS:
+La RC5 usa una direzione grafica originale ispirata alle interfacce macOS e iOS:
 superfici chiare, spaziatura leggibile, icone illustrate e materiali coerenti.
 Il desktop è Plasma 6 con KWin; le applicazioni originali sono native Qt/C++/QML.
 Non viene eseguito un browser per disegnare la scrivania.
@@ -63,28 +63,31 @@ L'applicazione dell'aspetto esegue una sola richiesta limitata nel tempo a
 sessione e al boot. Non c'è polling del renderer. La scelta personale degli
 effetti viene conservata separatamente dallo stato effettivo.
 
-Il fattore globale KDE delle animazioni rimane zero, mantenendo la mitigazione
-adottata dopo il crash osservato con Breeze 6.3.5. Le finestre conservano il
-vetro quando compatibile; l'assenza di animazioni permanenti è intenzionale.
+Il fattore globale KDE resta prudente per la mitigazione di Breeze 6.3.5.
+Il Dock RC5 usa animazioni finite proprie, avviate da puntatore o tastiera,
+indipendenti dalle decorazioni. Ultra, effetti disattivati e riduzione del
+movimento ne limitano l’attivazione senza cancellare la preferenza salvata.
 Un'unità utente `.path` reagisce al cambiamento del profilo energetico e termina
 dopo aver applicato la configurazione.
 
 ## Migrazione e recupero
 
-La migrazione RC4 opera nel contesto dell'utente, riconosce i pannelli Aether e
+La migrazione RC5 opera nel contesto dell'utente, riconosce i pannelli Aether e
 conserva dock personalizzati, collegamenti, sfondo e preferenze. Prima di
 modificare la configurazione crea un backup privato. Non sovrascrive la home
 dal processo amministrativo dei pacchetti.
 
-Se una transazione protetta ripristina i pacchetti RC3, il helper conservato e
-verificato con hash converte solo i widget RC4 di proprietà Aether che altrimenti
-non sarebbero disponibili. La configurazione originale del greeter viene
+Se una transazione protetta ripristina i pacchetti RC4 o RC3, l’helper conservato
+e verificato con hash converte solamente i widget Aether non più disponibili:
+riconverte il Dock preservandone i collegamenti, disattiva Stage e rimuove i
+relativi elementi senza toccare pannelli di terze parti. La configurazione originale del greeter viene
 ripristinata solo se coincide esattamente con quella generata. Non viene
 riavviato il display manager mentre l'utente sta lavorando.
 
 ## Qualifica e limiti
 
-Il [rapporto desktop RC4](../desktop/VALIDATION-RC4.it.md) distingue test di
+Il [rapporto RC5](releases/RC5-QUALIFICATION.it.md) registra il collaudo corrente.
+Il [rapporto desktop RC4](../desktop/VALIDATION-RC4.it.md) conserva i test storici di
 migrazione, render KSVG, catalogo/avvio Launchpad, API del centro rapido,
 greeter SDDM e decorazione effettivamente disegnata da KWin. Le prove del
 sistema completo e dell'OTA sono separate dai probe dei singoli componenti.

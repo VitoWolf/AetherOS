@@ -22,8 +22,8 @@ PlasmoidItem {
 
     compactRepresentation: PlasmaComponents.ToolButton {
         property bool wasExpanded: false
-        implicitWidth: Kirigami.Units.gridUnit * 2
-        implicitHeight: Kirigami.Units.gridUnit * 2
+        implicitWidth: 34
+        implicitHeight: 30
         Layout.minimumWidth: implicitWidth
         Layout.maximumWidth: implicitWidth
         flat: true
@@ -39,8 +39,8 @@ PlasmoidItem {
     }
 
     fullRepresentation: Item {
-        implicitWidth: 440
-        implicitHeight: 620
+        implicitWidth: 410
+        implicitHeight: 720
         Layout.minimumWidth: 380
         Layout.minimumHeight: 500
         Loader {
@@ -48,7 +48,11 @@ PlasmoidItem {
             anchors.fill: parent
             active: root.expanded
             source: "QuickCenter.qml"
-            onLoaded: item.forceActiveFocus(Qt.PopupFocusReason)
+            onLoaded: {
+                item.stageEnabled = Qt.binding(() => Plasmoid.configuration.stageEnabled);
+                item.desktopLayout = Qt.binding(() => Plasmoid.configuration.layout);
+                item.forceActiveFocus(Qt.PopupFocusReason);
+            }
         }
         Connections {
             target: popupLoader.item

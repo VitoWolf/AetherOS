@@ -1,6 +1,6 @@
 # Aether OS · Prism
 
-**1.0.0-rc.4 — VITO DESIGN SYSTEM, applicazioni native, aggiornamenti protetti.**
+**1.0.0-rc.5 — Dock animato, Aether File completo, scelta Mac/Windows e accesso personale.**
 
 Aether OS è una distribuzione Live e installabile per PC **x86-64**, basata su
 Debian 13, Plasma 6 e applicazioni native. Il progetto comprende un desktop
@@ -14,21 +14,27 @@ rapporto di collaudo allegato alla ISO per gli esiti effettivamente ottenuti.
 ## Il desktop Prism
 
 Una scrivania originale Aether, ispirata alla chiarezza di macOS e iOS:
-palette VDS condivisa, materiali traslucidi, icone illustrate, dock flottante,
-Launchpad ricercabile, centro rapido e schermata di accesso coordinati.
+palette VDS condivisa, materiali traslucidi, icone illustrate e un Dock nativo
+con ingrandimento al passaggio, indicatore delle app aperte e menu contestuale.
+La disposizione Mac affianca barra menu e Dock; quella Windows riunisce i
+comandi nella barra inferiore. Stage organizza le finestre per applicazione
+e ripristina lo stato quando viene disattivato. Launchpad, centro rapido e
+schermata di accesso condividono la stessa grafica.
 Le modalità Chiaro, Scuro e OLED conservano la stessa gerarchia e gli stessi
 controlli. Il profilo Ultra sostituisce le superfici traslucide del desktop
 con materiali opachi e disattiva la sfocatura.
 
 **Control**, **File** e **Benvenuto** sono interfacce native Qt/C++/QML. File
-gestisce navigazione locale, anteprime raster, ordinamento, cartelle, rinomina,
-copia di file, spostamento e cestino; Dolphin resta disponibile per NAS e
-operazioni avanzate. Il nuovo Control riunisce dodici sezioni reali, compresi
+gestisce schede, selezione multipla, anteprime locali, ricerca su richiesta,
+cartelle di rete, volumi, copie ricorsive, conflitti, progressi, annullamento
+e cestino. L’interfaccia Aether usa i motori KIO/Solid di KDE per queste
+operazioni ed è il gestore predefinito delle cartelle. Aether Terminale
+coordina il motore Konsole con profili e comandi di avvio Aether. Il nuovo Control riunisce dodici sezioni reali, compresi
 aggiornamenti, energia, diagnosi hardware e ripristino.
 
 ## Aggiornamenti senza reinstallare
 
-Su un'installazione Aether RC3 già iscritta al canale firmato, aprire **Aether
+Su un'installazione Aether RC3/RC4 già iscritta al canale firmato, aprire **Aether
 Control → Aggiornamenti → Controlla online**. Una versione diventa disponibile
 quando la pubblicazione OTA è completata e verificata. Le release modificano
 sei pacchetti coordinati; impostazioni personali e documenti vengono mantenuti.
@@ -45,10 +51,25 @@ non acquisisce retroattivamente le garanzie introdotte dal nuovo client. Il
 recupero protegge i sei componenti Aether; kernel, pacchetti Debian e dati
 personali richiedono le rispettive procedure di backup e ripristino.
 
-- [Novità, aggiornamento e limiti RC4](docs/RC4-UPGRADE.it.md)
+- [Novità, aggiornamento e limiti RC5](docs/RC5-UPGRADE.it.md)
+- [Rapporto di qualifica RC5](docs/releases/RC5-QUALIFICATION.it.md)
+- [Qualifica storica RC4](docs/releases/RC4-QUALIFICATION.it.md)
 - [Automazione e recupero dei pacchetti](system/AUTOMATION.it.md)
 - [Rapporto storico di collaudo RC3](docs/RC3-COLLAUDO.it.md)
 - [API energia e manutenzione](system/API.md)
+
+## Accesso e installazione
+
+La Live mostra **Installa Aether OS** sulla scrivania e in Benvenuto.
+L’accesso Live è automatico e non richiede una password da conoscere.
+Prima dell’installazione si sceglie una password da 4 a 128 caratteri oppure
+un account personale senza password, con accesso automatico locale.
+
+Sui sistemi già installati **Privacy e sicurezza → Computer personale**
+autorizza in modo persistente le operazioni indicate di Aether, PackageKit,
+rete e volumi per il proprio amministratore locale attivo. L’attivazione
+iniziale richiede l’autenticazione. Standard ripristina le richieste normali.
+Questa scelta non modifica password di rete/NAS, sudo o accessi remoti.
 
 ## Documentazione
 
@@ -73,7 +94,9 @@ personali richiedono le rispettive procedure di backup e ripristino.
 | `docs/` | Guide, specifiche e limiti del rilascio |
 
 Il sistema include programmi mantenuti dai rispettivi progetti: Firefox ESR,
-Dolphin, Konsole, Kate, Gwenview, Okular, Ark, Elisa, Discover e KDE Connect.
+Konsole, Kate, Gwenview, Okular, Ark, Elisa, Discover e KDE Connect.
+Dolphin può rimanere installato come dipendenza: il catalogo e i collegamenti
+Aether espongono un solo gestore file, Aether File.
 Le parti originali non sostituiscono il kernel Linux, il compositor KWin o
 l'implementazione di sicurezza e aggiornamento di Debian.
 

@@ -57,7 +57,7 @@ def run(case):
         return {'case':label,'exit':result.returncode,'passed':ok,'qml_errors':qml_errors,'scope':'Real native software rendering, isolated appearance and disposable files; telemetry from current host'}
 cases=[(mode,theme,False,'') for mode in ['control','files','welcome'] for theme in ['light','dark','oled']]
 if not a.smoke_only:
-    cases +=[(mode,theme,True,page) for mode,theme,page in [('control','light','overview'),('control','dark','overview'),('control','light','updates'),('control','light','appearance'),('control','light','power'),('files','light',''),('files','dark',''),('welcome','light',''),('welcome','dark','')]]
+    cases +=[(mode,theme,True,page) for mode,theme,page in [('control','light','overview'),('control','dark','overview'),('control','light','updates'),('control','light','appearance'),('control','light','security'),('control','dark','security'),('control','light','power'),('files','light',''),('files','dark',''),('welcome','light',''),('welcome','dark','')]]
 with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
     results=list(pool.map(run,cases))
 (a.output/'native-render-result.json').write_text(json.dumps({'tests':results,'passed':all(r['passed'] for r in results)},indent=2))

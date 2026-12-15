@@ -102,11 +102,27 @@ class RecoverySessionTests(unittest.TestCase):
         self.assertEqual(result['panels'], [2])
 
     def test_unsupported_target_leaves_its_shell_unchanged(self):
+        self.receipt['from_version'] = '1.0.0~rc6'
+        self.receipt['to_version'] = '1.0.0~rc7'
+        status, commands, _ = self.invoke(installed='1.0.0~rc6')
+        self.assertEqual(status, 0)
+        self.assertEqual(len(commands), 1)
+
+    def test_rc5_to_rc4_replaces_missing_widgets_and_resets_rc5_marker(self):
         self.receipt['from_version'] = '1.0.0~rc4'
         self.receipt['to_version'] = '1.0.0~rc5'
         status, commands, _ = self.invoke(installed='1.0.0~rc4')
         self.assertEqual(status, 0)
-        self.assertEqual(len(commands), 1)
+        self.assertEqual(len(commands), 5)
+        self.assertEqual(commands[1][-4:], ['active', '--type', 'bool', 'false'])
+        self.assertEqual(json.loads((self.root / 'state/desktop-v5.json').read_text())['version'], '1.0.0~rc4')
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is required for the isolated Plasma script model')
+    def test_rc5_inverse_keeps_launchers_and_personal_panels(self):
+        script = self.root / 'inverse-rc5.js'
+        script.write_text(recovery.INVERSE_LAYOUT_RC5)
+        subprocess.run(['node', str(BASE / 'tests/layout-migration-rc5-test.js'),
+                        str(BASE / 'share/aether/desktop/rc5-layout.js'), str(script)], check=True, stdout=subprocess.DEVNULL)
 
     def test_root_cannot_write_into_user_configuration(self):
         with mock.patch.object(recovery.os, 'geteuid', return_value=0), \

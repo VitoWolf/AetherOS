@@ -14,6 +14,8 @@ def main():
     p.add_argument('--login',action='store_true')
     p.add_argument('--username',default='aether')
     p.add_argument('--password',default='live')
+    p.add_argument('--passwordless',action='store_true',
+                   help='Live RC5 console login: do not wait for a password prompt')
     args=p.parse_args()
     log=args.output/'serial.log'
     queue=args.output/'serial-commands'
@@ -33,8 +35,9 @@ def main():
     if args.login:
         wait('login: ')
         offset=len(read()); send(args.username+'\n')
-        wait('Password:',offset)
-        offset=len(read()); send(args.password+'\n')
+        if not args.passwordless:
+            wait('Password:',offset)
+            offset=len(read()); send(args.password+'\n')
         wait(args.username+'@',offset)
     script='export SYSTEMD_PAGER=cat PAGER=cat\n'+args.command_file.read_text()
     encoded=base64.b64encode(script.encode()).decode()

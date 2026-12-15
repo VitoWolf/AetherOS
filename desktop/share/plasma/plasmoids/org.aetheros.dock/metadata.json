@@ -1,0 +1,23 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "org.aetheros.dock",
+    "Name": "Aether Dock",
+    "Description": "An event-driven native dock with magnification and real windows",
+    "Category": "Windows and Tasks",
+    "Icon": "aether",
+    "Authors": [
+      {
+        "Name": "Aether OS contributors"
+      }
+    ],
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0.0-rc.5"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "X-Plasma-FormFactors": [
+    "horizontal",
+    "vertical",
+    "planar"
+  ]
+}

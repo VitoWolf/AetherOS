@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish only a separately qualified, immutable RC4 image artifact.
+"""Publish only a separately qualified, immutable RC5 image artifact.
 
 `verify` is an offline, read-only dry run. `publish` is restricted to the owner's
 release/preview workflow. Neither mode builds an ISO or supplies QA approval.
@@ -25,12 +25,12 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import zipfile
 
 REPOSITORY = "VitoWolf/AetherOS"
-VERSION = "1.0.0-rc.4"
+VERSION = "1.0.0-rc.5"
 TAG = "v" + VERSION
 STEM = "Aether-OS-" + VERSION + "-amd64"
 ISO = STEM + ".iso"
-MANIFEST = "docs/releases/rc4-image.json"
-QA_REPORT = "docs/releases/RC4-QUALIFICATION.it.md"
+MANIFEST = "docs/releases/rc5-image.json"
+QA_REPORT = "docs/releases/RC5-QUALIFICATION.it.md"
 WORKFLOW = ".github/workflows/image-build.yml"
 PRODUCT_PATHS = ("apps", "desktop", "system", "updates", "build-tools", "design", "VERSION", "LICENSE")
 API_VERSION = "2026-03-10"
@@ -96,7 +96,7 @@ def load_manifest(path):
     require(type(value["schema_version"]) is int and value["schema_version"] == 1 and
             value["repository"] == REPOSITORY and value["version"] == VERSION and
             value["architecture"] == "amd64" and value["tag"] == TAG and value["artifact_name"] == STEM,
-            "Manifest is not the fixed Aether RC4 Preview release")
+            "Manifest is not the fixed Aether RC5 Preview release")
     require(isinstance(value["source_commit"], str) and COMMIT.fullmatch(value["source_commit"]), "A complete source commit is required")
     require(all(positive_integer(value[key]) for key in ("run_id", "run_attempt", "artifact_id")), "Exact numeric run, attempt and artifact identities are required")
     require(isinstance(value["iso"], dict) and set(value["iso"]) == {"name", "size", "sha256"} and value["iso"]["name"] == ISO,
@@ -155,7 +155,7 @@ def validate_run(manifest, run, artifact):
             run.get("status") == "completed" and run.get("conclusion") == "success" and run.get("head_sha") == manifest["source_commit"],
             "The exact ISO run attempt must have succeeded at the manifest source commit")
     require(run.get("path", "").split("@", 1)[0] == WORKFLOW and run.get("event") in ("push", "workflow_dispatch") and
-            run.get("head_branch") == "development/rc4-premium", "Unexpected ISO workflow, event or branch")
+            run.get("head_branch") == "development/rc5-experience", "Unexpected ISO workflow, event or branch")
     repo, head = run.get("repository", {}), run.get("head_repository", {})
     require(repo.get("full_name") == REPOSITORY and head.get("full_name") == REPOSITORY and
             positive_integer(repo.get("id")) and head.get("id") == repo["id"], "The ISO must originate in the owner's exact repository")
@@ -230,7 +230,7 @@ def inspect_bundle(path, manifest, artifact):
                 found[name] = fields[1]
     except UnicodeError as error:
         raise Rejected("Invalid image package manifest encoding") from error
-    require(found == dict.fromkeys(COMPONENTS, VERSION.replace("-rc.", "~rc")), "Image package manifest does not contain all six exact RC4 components")
+    require(found == dict.fromkeys(COMPONENTS, VERSION.replace("-rc.", "~rc")), "Image package manifest does not contain all six exact RC5 components")
     return {"artifact_sha256": digest, "assets": expected, "source_commit": manifest["source_commit"]}
 
 
@@ -441,13 +441,14 @@ def publish_qualified(api, archive_path, manifest, manifest_hash, release_commit
     if release is None:
         body = (release_marker(manifest_hash) + "\n\n## Aether OS Prism · " + VERSION + " Preview\n\n"
                 "Una nuova scrivania basata su Debian 13, con il VITO DESIGN SYSTEM.\n\n"
-                "- Desktop Prism, dock, Launchpad e centro rapido.\n"
-                "- Applicazioni native Aether Control, File e Benvenuto.\n"
+                "- Dock animato, barra Mac o Windows e organizzazione Stage delle finestre.\n"
+                "- Aether File con rete, volumi, operazioni ricorsive e schede; terminale coordinato.\n"
+                "- Modalità Personale opzionale; Live intuitiva e password facoltativa nell’installer.\n"
                 "- Aggiornamenti automatici opzionali e recupero dei sei componenti Aether.\n\n"
-                f"![Aether OS Prism, schermata reale](https://raw.githubusercontent.com/{REPOSITORY}/{release_commit}/docs/releases/rc4-desktop.png)\n\n"
+                f"![Aether OS Prism, schermata reale](https://raw.githubusercontent.com/{REPOSITORY}/{release_commit}/docs/releases/rc5-desktop.png)\n\n"
                 "Schermata della sessione di collaudo: il rendering software usa superfici opache.\n\n"
-                f"**Da RC3:** aprire Aether Control → Aggiornamenti → Controlla online. "
-                f"[Guida all'aggiornamento](https://github.com/{REPOSITORY}/blob/{release_commit}/docs/RC4-UPGRADE.it.md).\n\n"
+                f"**Da RC3/RC4:** aprire Aether Control → Aggiornamenti → Controlla online. "
+                f"[Guida all'aggiornamento](https://github.com/{REPOSITORY}/blob/{release_commit}/docs/RC5-UPGRADE.it.md).\n\n"
                 "### ISO e collaudo\n\n"
                 "ISO amd64 qualificata con avvio e installazione in macchina virtuale. "
                 "La compatibilità e l'autonomia su hardware fisico richiedono prove sul dispositivo.\n\n"

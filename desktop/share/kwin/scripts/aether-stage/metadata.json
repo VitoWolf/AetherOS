@@ -1,0 +1,15 @@
+{
+  "KPackageStructure": "KWin/Script",
+  "KPlugin": {
+    "Id": "aether-stage",
+    "Name": "Aether Stage",
+    "Description": "Event-driven application groups with reversible window placement",
+    "Icon": "view-grid",
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0.0-rc.5",
+    "Authors": [{"Name": "Aether OS contributors"}],
+    "EnabledByDefault": false
+  },
+  "X-Plasma-API": "javascript",
+  "X-Plasma-MainScript": "code/main.js"
+}

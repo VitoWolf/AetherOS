@@ -113,11 +113,11 @@ class PublicationGuards(unittest.TestCase):
         self.payloads = {
             publisher.ISO: self.iso,
             publisher.ISO + ".sha256": (sha(self.iso) + "  " + publisher.ISO + "\n").encode(),
-            publisher.STEM + "-packages.tsv": "".join(f"{name}\t1.0.0~rc4\t{name}\t1.0.0~rc4\n" for name in publisher.COMPONENTS).encode(),
+            publisher.STEM + "-packages.tsv": "".join(f"{name}\t1.0.0~rc5\t{name}\t1.0.0~rc5\n" for name in publisher.COMPONENTS).encode(),
             publisher.STEM + "-provenance.json": json.dumps(self.provenance).encode()}
         self.run = {"id": 42, "run_attempt": 1, "status": "completed", "conclusion": "success",
                     "head_sha": self.source, "path": publisher.WORKFLOW, "event": "push",
-                    "head_branch": "development/rc4-premium", "repository": {"id": 19, "full_name": publisher.REPOSITORY},
+                    "head_branch": "development/rc5-experience", "repository": {"id": 19, "full_name": publisher.REPOSITORY},
                     "head_repository": {"id": 19, "full_name": publisher.REPOSITORY}}
         self.artifact = {"id": 73, "name": publisher.STEM, "expired": False,
                          "workflow_run": {"id": 42, "head_sha": self.source, "repository_id": 19, "head_repository_id": 19}}
@@ -229,8 +229,8 @@ class PublicationGuards(unittest.TestCase):
         with mock.patch.object(publisher.sys, "stdout", new=io.StringIO()) as output:
             self.assertEqual(publisher.main(["gate", "--checkout", str(self.checkout)]), 0)
             self.assertEqual(output.getvalue(), "present=false\n")
-        self.manifest_path.write_text("malformed stale RC4 document")
-        (self.checkout / "VERSION").write_text("1.0.0-rc.5\n")
+        self.manifest_path.write_text("malformed stale RC5 document")
+        (self.checkout / "VERSION").write_text("1.0.0-rc.6\n")
         with mock.patch.object(publisher.sys, "stdout", new=io.StringIO()) as output:
             self.assertEqual(publisher.main(["gate", "--checkout", str(self.checkout)]), 0)
             self.assertEqual(output.getvalue(), "present=false\n")
@@ -297,7 +297,7 @@ class PublicationGuards(unittest.TestCase):
             publisher.inspect_bundle(self.archive, self.manifest, self.artifact)
         self.provenance["source"]["git_commit"] = self.source
         self.payloads[publisher.STEM + "-provenance.json"] = json.dumps(self.provenance).encode()
-        self.payloads[publisher.STEM + "-packages.tsv"] = self.payloads[publisher.STEM + "-packages.tsv"].replace(b"1.0.0~rc4", b"1.0.0~rc3", 1)
+        self.payloads[publisher.STEM + "-packages.tsv"] = self.payloads[publisher.STEM + "-packages.tsv"].replace(b"1.0.0~rc5", b"1.0.0~rc3", 1)
         self.write_archive()
         with self.assertRaisesRegex(publisher.Rejected, "six exact"):
             publisher.inspect_bundle(self.archive, self.manifest, self.artifact)

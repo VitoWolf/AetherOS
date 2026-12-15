@@ -67,6 +67,45 @@ panels().forEach(function(panel) {
 print(JSON.stringify({remaining: remaining}));
 '''
 
+# Retained with the signed transaction, so this still exists after RC5's widget
+# packages have been downgraded. Only widgets introduced by RC5 are replaced.
+INVERSE_LAYOUT_RC5 = r'''
+var changed = [];
+panels().forEach(function(panel) {
+    var items = panel.widgetIds.map(function(id) { return panel.widgetById(id); });
+    items.forEach(function(old) {
+        if (old.type === "org.aetheros.dock") {
+            old.currentConfigGroup = ["General"];
+            var launchers = old.readConfig("launchers", []);
+            var box = old.geometry;
+            var fallback = panel.addWidget("org.kde.plasma.icontasks", Math.max(0,box.x), Math.max(0,box.y), Math.max(1,box.width), Math.max(1,box.height));
+            if (!fallback) throw new Error("Il dock di ripristino non è disponibile");
+            fallback.currentConfigGroup = ["General"];
+            fallback.writeConfig("launchers", launchers);
+            fallback.writeConfig("showOnlyCurrentScreen", old.readConfig("showOnlyCurrentScreen",true));
+            fallback.writeConfig("showOnlyCurrentDesktop", old.readConfig("showOnlyCurrentDesktop",false));
+            old.remove(); changed.push(panel.id);
+        } else if (old.type === "org.aetheros.activeapp" || old.type === "org.aetheros.stage") {
+            old.remove(); changed.push(panel.id);
+        }
+    });
+    panel.currentConfigGroup = ["Aether"];
+    var role = String(panel.readConfig("role", ""));
+    if (role === "stage" && items.every(function(item) { return item.type === "org.aetheros.stage"; })) panel.remove();
+    if ((role === "menu" || role === "dock") && Number(panel.readConfig("layoutVersion", 0)) === 5) panel.writeConfig("layoutVersion", 4);
+});
+print(JSON.stringify({changed:changed}));
+'''
+VERIFY_LAYOUT_RC5 = r'''
+var remaining = 0;
+panels().forEach(function(panel) {
+    panel.widgetIds.forEach(function(id) {
+        if (["org.aetheros.dock","org.aetheros.activeapp","org.aetheros.stage"].indexOf(panel.widgetById(id).type) >= 0) remaining++;
+    });
+});
+print(JSON.stringify({remaining:remaining}));
+'''
+
 
 def trusted_bytes(path: Path, limit: int = LIMIT) -> bytes:
     # All ancestors of the retained code and receipt must remain root-owned
@@ -122,21 +161,48 @@ def atomic_json(path: Path, data: dict) -> None:
 
 
 def complete(receipt: dict, tool: str) -> dict:
-    if receipt.get("from_version") != "1.0.0~rc3":
-        return {"ok": True, "changed": False, "reason": "No RC3 shell handoff required"}
-    result = json.loads(command([tool, "org.kde.plasmashell", "/PlasmaShell",
-                                 "org.kde.PlasmaShell.evaluateScript", INVERSE_LAYOUT]))
-    # Plasma defers Widget.remove() until evaluateScript returns. Verify the
-    # resulting shell in a separate call rather than reading the stale list.
-    verified = json.loads(command([tool, "org.kde.plasmashell", "/PlasmaShell",
-                                   "org.kde.PlasmaShell.evaluateScript", VERIFY_LAYOUT]))
-    if not isinstance(result, dict) or not isinstance(verified, dict) or verified.get("remaining") != 0:
-        raise RuntimeError("Il launcher non risulta ripristinato")
-    config = configparser.ConfigParser(interpolation=None, strict=False)
-    config.read(config_directory() / "plasmarc", encoding="utf-8")
-    if config.get("Theme", "name", fallback="") == "aether-solid":
-        command(["/usr/bin/plasma-apply-desktoptheme", "aether-glass"])
-    return {"ok": True, "changed": bool(result.get("changed")), "panels": result.get("changed", []),
+    target = receipt.get("from_version")
+    if target not in ("1.0.0~rc3", "1.0.0~rc4"):
+        return {"ok": True, "changed": False, "reason": "No legacy shell handoff required"}
+    panels = []
+    if receipt.get("to_version") != "1.0.0~rc4":
+        # Disable the mode before replacing its presentation. The already
+        # loaded KWin script restores Stage-owned minimize/geometry changes.
+        command(["/usr/bin/kwriteconfig6", "--file", "kwinrc", "--group", "Script-aether-stage", "--key", "active", "--type", "bool", "false"])
+        command([tool, "org.kde.KWin", "/KWin", "reconfigure"])
+        result = json.loads(command([tool, "org.kde.plasmashell", "/PlasmaShell",
+                                    "org.kde.PlasmaShell.evaluateScript", INVERSE_LAYOUT_RC5]))
+        verified = json.loads(command([tool, "org.kde.plasmashell", "/PlasmaShell",
+                                      "org.kde.PlasmaShell.evaluateScript", VERIFY_LAYOUT_RC5]))
+        if not isinstance(result, dict) or verified.get("remaining") != 0:
+            raise RuntimeError("I componenti RC5 non risultano ripristinati")
+        panels.extend(result.get("changed", []))
+        # The older File app does not own FileManager1. Remove only our generated
+        # priority service; KDE's installed service can then activate normally.
+        directory = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))
+        if not directory.is_absolute():
+            directory = Path.home() / ".local/share"
+        override = directory / "dbus-1/services/org.freedesktop.FileManager1.service"
+        try:
+            if not override.is_symlink() and override.stat().st_size < 16384 and override.read_text(encoding="utf-8").startswith("# Aether RC5 user presentation\n"):
+                override.unlink()
+        except FileNotFoundError:
+            pass
+    if target == "1.0.0~rc3":
+        result = json.loads(command([tool, "org.kde.plasmashell", "/PlasmaShell",
+                                    "org.kde.PlasmaShell.evaluateScript", INVERSE_LAYOUT]))
+        # Plasma defers Widget.remove() until evaluateScript returns.
+        verified = json.loads(command([tool, "org.kde.plasmashell", "/PlasmaShell",
+                                      "org.kde.PlasmaShell.evaluateScript", VERIFY_LAYOUT]))
+        if not isinstance(result, dict) or not isinstance(verified, dict) or verified.get("remaining") != 0:
+            raise RuntimeError("Il launcher non risulta ripristinato")
+        panels.extend(result.get("changed", []))
+        config = configparser.ConfigParser(interpolation=None, strict=False)
+        config.read(config_directory() / "plasmarc", encoding="utf-8")
+        if config.get("Theme", "name", fallback="") == "aether-solid":
+            command(["/usr/bin/plasma-apply-desktoptheme", "aether-glass"])
+    panels = list(dict.fromkeys(panels))
+    return {"ok": True, "changed": bool(panels), "panels": panels,
             "reason": "Layout compatibile con la versione ripristinata"}
 
 
@@ -178,6 +244,9 @@ def main() -> int:
                     # a later upgrade after a valid compensating downgrade.
                     atomic_json(state_directory() / "desktop-v4.json",
                                 {"version": "1.0.0-rc.3", "restoredTransaction": ident})
+                if receipt.get("from_version") in ("1.0.0~rc3", "1.0.0~rc4"):
+                    atomic_json(state_directory() / "desktop-v5.json",
+                                {"version": receipt["from_version"], "restoredTransaction": ident})
                 atomic_json(marker, {"transaction": ident, "version": installed, **result})
                 print(json.dumps(result, ensure_ascii=False))
                 return 0

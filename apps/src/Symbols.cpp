@@ -83,6 +83,12 @@ QImage SymbolProvider::requestImage(const QString &id, QSize *size, const QSize 
         p.drawRoundedRect(QRectF(3, 4, 18, 16), 3, 3); line(15, 4, 15, 20);
     } else if (name == "view-more") {
         dot(5, 12, 1.3); dot(12, 12, 1.3); dot(19, 12, 1.3);
+    } else if (name == "media-eject") {
+        path({{4,15},{12,5},{20,15},{4,15}});line(4,20,20,20);
+    } else if (name == "edit-undo") {
+        path({{9,3},{3,9},{9,15}});QPainterPath q;q.moveTo(3,9);q.lineTo(13,9);q.cubicTo(23,9,23,21,13,21);p.drawPath(q);
+    } else if (name == "list-add") {
+        line(12,4,12,20);line(4,12,20,12);
     } else if (name == "edit-copy") {
         p.drawRoundedRect(QRectF(8, 8, 13, 13), 2, 2); path({{16, 5}, {16, 3}, {3, 3}, {3, 16}, {5, 16}});
     } else if (name == "edit-cut") {

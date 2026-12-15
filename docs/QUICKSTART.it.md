@@ -1,13 +1,13 @@
-# Aether OS 1.0.0-rc.4
+# Aether OS 1.0.0-rc.5
 
 Immagine di prova per PC Intel/AMD a 64 bit, derivata da Debian 13.
 Non è una versione certificata Stable. Leggere il rapporto di collaudo
-[RC4](releases/RC4-QUALIFICATION.it.md) per distinguere i test eseguiti da quelli mancanti.
+[RC5](releases/RC5-QUALIFICATION.it.md) per distinguere i test eseguiti da quelli mancanti.
 
 ## Avvio dalla chiavetta
 
 1. Verificare SHA-256 usando il file di checksum allegato. Su Windows:
-   `Get-FileHash .\Aether-OS-1.0.0-rc.4-amd64.iso -Algorithm SHA256`
+   `Get-FileHash .\Aether-OS-1.0.0-rc.5-amd64.iso -Algorithm SHA256`
 2. Scrivere la ISO su una chiavetta vuota da almeno 8 GB con Rufus
    (https://rufus.ie/). Se viene richiesta la modalità, usare DD.
    La scrittura cancella la chiavetta selezionata: controllare il dispositivo.
@@ -16,8 +16,8 @@ Non è una versione certificata Stable. Leggere il rapporto di collaudo
    automaticamente nulla sul disco del computer.
 5. Se l'immagine non parte con Secure Boot, disattivarlo temporaneamente.
    Questa build non dichiara una catena Secure Boot certificata.
-6. La sessione live accede automaticamente come `aether`; se viene richiesta
-   la password del solo ambiente live, è `live`.
+6. La sessione Live accede automaticamente come `aether`, senza password
+   da ricordare. Sulla scrivania compare **Installa Aether OS**.
 
 Per un primo test sono consigliati 4 GB di RAM e una GPU con driver Mesa.
 Il supporto hardware effettivo dipende dai driver Linux e dal firmware del PC.
@@ -26,12 +26,14 @@ non è certificato da questa build. Non usare l'immagine x86_64 su Apple Silicon
 
 ## Desktop
 
-- Dock flottante e barra superiore Aether; menu delle applicazioni disponibile.
+- Dock nativo flottante con ingrandimento al passaggio; barra menu Mac oppure barra inferiore Windows dalla pagina Aspetto.
+- Stage: gruppi di finestre per app, attivazione dal centro rapido o da Aspetto; Meta+Ctrl+G mantiene un’app tra i gruppi, Meta+Ctrl+Tab torna al gruppo precedente.
 - Ricerca: Alt+Spazio. Panoramica di finestre e desktop: Meta+W.
 - Centro di controllo: icona Aether nel dock o `aether-control`; ricerca interna con Ctrl+K.
 - Launchpad: icona Aether nella barra superiore o nel dock. Centro rapido: icona dei controlli nella barra superiore.
 - Impostazioni complete: Impostazioni di sistema KDE.
-- File locali: Aether File dal dock. Per NAS e operazioni avanzate aprire Dolphin; digitare `smb://indirizzo-del-nas` nella barra del percorso.
+- File, volumi e NAS: Aether File dal Dock. Digitare `smb://indirizzo-del-nas` oppure `sftp://server` nella barra del percorso; le credenziali della rete restano quelle del server.
+- Terminale: Aether Terminale dal catalogo o da File, con il motore Konsole e profili coordinati.
 - Musica locale: Elisa. Auralith non viene dichiarato portato su Linux.
 - Applicazioni: Discover. Aggiornamenti del sistema: Aether Update o la pagina Aggiornamenti.
 - Per cambiare l'aspetto usare la pagina Aspetto del centro di controllo.
@@ -58,14 +60,19 @@ di swap/resume e non viene forzata universalmente.
 
 ## Installazione e dati
 
-L'installer grafico Calamares chiede disco, partizioni, utente e conferma finale.
+Aprire **Installa Aether OS** dalla scrivania o da Benvenuto. Il primo passo
+chiede **Con password** (4–128 caratteri) oppure **Senza password · PC personale**.
+Poi Calamares chiede disco, partizioni, nome utente e conferma finale.
+Senza password vengono abilitati accesso automatico e autorizzazioni personali
+locali; chi usa fisicamente il PC può accedere ai file e alle operazioni indicate.
+Una password può essere impostata successivamente in Privacy e sicurezza.
 Fare un backup prima di installare; il partizionamento può cancellare dati.
 Per la prima prova usare la sessione live oppure una macchina virtuale.
 I backup dei file si creano dalla pagina Archiviazione. Gli snapshot, quando
 disponibili su Btrfs, non sostituiscono un backup su un altro disco.
 Gli aggiornamenti del codice Aether usano il repository Preview firmato già
-configurato dalle ISO RC3 e RC4. La disponibilità di una nuova versione richiede la
-sua pubblicazione firmata. Seguire [la guida RC4](RC4-UPGRADE.it.md) per
+configurato dalle ISO RC3, RC4 e RC5. La disponibilità di una nuova versione richiede la
+sua pubblicazione firmata. Seguire [la guida RC5](RC5-UPGRADE.it.md) per
 aggiornamenti, automazione opzionale e recupero dei sei componenti Aether.
 Gli snapshot Btrfs e il ripristino completo del disco restano procedure distinte.
 

@@ -20,6 +20,7 @@ BorderActivate=7
 blurEnabled=true
 contrastEnabled=false
 overviewEnabled=true
+aether-stageEnabled=true
 magiclampEnabled=false
 wobblywindowsEnabled=false
 fallapartEnabled=false
@@ -39,3 +40,6 @@ ButtonsOnRight=
 
 [org.kde.kdecoration2][Windeco Exception 0]
 Enabled=false
+
+[Script-aether-stage]
+active=false

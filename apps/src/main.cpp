@@ -8,7 +8,7 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDir>
-#include <QGuiApplication>
+#include <QApplication>
 #include <QIcon>
 #include <QImage>
 #include <QPainterPath>
@@ -78,6 +78,10 @@ public:
     QQuickWindow *window = nullptr;
     FileManager *files = nullptr;
 public slots:
+    void OpenLocations(const QStringList &uris) {
+        if(files) files->openLocations(uris);
+        if(window) { window->showNormal(); window->raise(); window->requestActivate(); }
+    }
     void Show(const QString &page) {
         if (files && !page.isEmpty()) files->navigate(page);
         else if (backend) backend->setPage(page);
@@ -85,10 +89,37 @@ public slots:
     }
 };
 
+// Freedesktop integration used by browsers and download notifications. The
+// same Aether instance handles folders, selections and properties without
+// falling back to another file manager.
+class FileManagerService final : public QObject {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.FileManager1")
+public:
+    Instance *instance=nullptr;
+public slots:
+    void ShowFolders(const QStringList &uris,const QString &startupId) {
+        Q_UNUSED(startupId)
+        if(instance)instance->OpenLocations(uris);
+    }
+    void ShowItems(const QStringList &uris,const QString &startupId) {
+        Q_UNUSED(startupId)
+        if(!instance||!instance->files||uris.isEmpty())return;
+        instance->files->revealItems(uris);
+        instance->Show(QString());
+    }
+    void ShowItemProperties(const QStringList &uris,const QString &startupId) {
+        Q_UNUSED(startupId)
+        if(!instance||!instance->files||uris.isEmpty())return;
+        instance->files->showPropertiesFor(uris);
+        instance->Show(QString());
+    }
+};
+
 int main(int argc, char **argv) {
     QQuickWindow::setDefaultAlphaBuffer(true);
     QImageReader::setAllocationLimit(72);
-    QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);
     QCoreApplication::setApplicationName("aether-control");
     QCoreApplication::setApplicationVersion(AETHER_CONTROL_VERSION);
     QCoreApplication::setOrganizationName("AetherOS");
@@ -112,12 +143,11 @@ int main(int argc, char **argv) {
     arguments.addOption({"window-size", "Dimensioni iniziali (es. 1200x800)", "dimensions"});
     arguments.addOption({"smoke-test", "Carica tutte le sezioni, poi esci"});
     arguments.addOption({"screenshot", "Salva una schermata del rendering corrente, poi esci", "path"});
-    arguments.addPositionalArgument("directory", "Cartella da aprire in Aether File", "[directory]");
+    arguments.addPositionalArgument("directory", "Cartelle o URI da aprire in Aether File", "[directory…]");
     arguments.process(app);
 
     const auto applicationMode=arguments.value("app");
-    if(arguments.positionalArguments().size()>1)return 4;
-    const auto requestedFolder=arguments.positionalArguments().isEmpty()?arguments.value("folder"):arguments.positionalArguments().first();
+    const auto requestedFolders=arguments.positionalArguments().isEmpty()?QStringList{arguments.value("folder")}:arguments.positionalArguments().mid(0,32);
     const bool explicitFolder=arguments.isSet("folder")||!arguments.positionalArguments().isEmpty();
     if(!QStringList{"control","files","welcome"}.contains(applicationMode))return 4;
     const QString desktopId=applicationMode=="files"?"org.aetheros.Files":applicationMode=="welcome"?"org.aetheros.Welcome":"org.aetheros.Control";
@@ -127,17 +157,21 @@ int main(int argc, char **argv) {
     const bool testing=arguments.isSet("smoke-test")||arguments.isSet("screenshot");
     auto bus=QDBusConnection::sessionBus();
     if(!testing&&bus.isConnected()&&!bus.registerService(desktopId)) {
-        auto message=QDBusMessage::createMethodCall(desktopId,"/Control","org.aetheros.Control","Show");
-        message << (applicationMode=="files"?(explicitFolder?requestedFolder:QString()):arguments.value("page"));
+        auto message=QDBusMessage::createMethodCall(desktopId,"/Control","org.aetheros.Control",applicationMode=="files"?"OpenLocations":"Show");
+        if(applicationMode=="files")message<<QVariant::fromValue(explicitFolder?requestedFolders:QStringList());
+        else message<<arguments.value("page");
         const auto reply=bus.call(message,QDBus::Block,3000);
         if(reply.type()!=QDBusMessage::ErrorMessage)return 0;
+        qWarning("The existing Aether instance could not accept this request.");
+        return 5;
     }
     Backend backend(nullptr,applicationMode);
     backend.setPage(arguments.value("page"));
     std::unique_ptr<FileManager> files;
     if(applicationMode=="files") {
         files=std::make_unique<FileManager>();
-        if(!files->navigate(requestedFolder)) files->navigate(QDir::homePath());
+        files->openLocations(requestedFolders);
+        if(files->folder().isEmpty())files->navigate(QDir::homePath());
     }
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("backend", &backend);
@@ -173,7 +207,12 @@ int main(int argc, char **argv) {
     instance.backend = &backend;
     instance.window = window;
     instance.files=files.get();
-    if (!testing) bus.registerObject("/Control", &instance, QDBusConnection::ExportAllSlots);
+    FileManagerService fileService;fileService.instance=&instance;
+    if (!testing) {
+        bus.registerObject("/Control", &instance, QDBusConnection::ExportAllSlots);
+        if(files&&bus.registerService("org.freedesktop.FileManager1"))
+            bus.registerObject("/org/freedesktop/FileManager1",&fileService,QDBusConnection::ExportAllSlots);
+    }
 
 #ifdef AETHER_HAVE_WINDOWEFFECTS
     auto updateBlur = [&backend, window] {

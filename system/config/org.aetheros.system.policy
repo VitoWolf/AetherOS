@@ -6,6 +6,7 @@
     <description>Refresh the available software updates</description>
     <description xml:lang="it">Controlla gli aggiornamenti software disponibili</description>
     <message>Administrator authentication is required to refresh APT repository indexes.</message>
+    <message xml:lang="it">Autorizza il controllo degli aggiornamenti disponibili.</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">refresh</annotate>
@@ -14,6 +15,7 @@
     <description>Install system software updates</description>
     <description xml:lang="it">Installa gli aggiornamenti di sistema</description>
     <message>Administrator authentication is required to install software updates.</message>
+    <message xml:lang="it">Autorizza l'installazione degli aggiornamenti di sistema.</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">upgrade</annotate>
@@ -22,6 +24,7 @@
     <description>Create a read-only system snapshot</description>
     <description xml:lang="it">Crea uno snapshot del sistema in sola lettura</description>
     <message>Administrator authentication is required to create a Btrfs root snapshot.</message>
+    <message xml:lang="it">Autorizza la creazione di un punto di ripristino del sistema.</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">snapshot</annotate>
@@ -30,6 +33,7 @@
     <description>Clean downloaded package archives</description>
     <description xml:lang="it">Libera la cache dei pacchetti scaricati</description>
     <message>Administrator authentication is required to clean the APT package cache.</message>
+    <message xml:lang="it">Autorizza la pulizia dei pacchetti già scaricati.</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">clean-cache</annotate>
@@ -38,6 +42,7 @@
     <description>Remove a selected Aether system snapshot</description>
     <description xml:lang="it">Rimuovi lo snapshot Aether selezionato</description>
     <message>Administrator authentication is required to remove this read-only Aether snapshot.</message>
+    <message xml:lang="it">Autorizza la rimozione del punto di ripristino selezionato.</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">remove-snapshot</annotate>
@@ -46,6 +51,7 @@
     <description>Choose optional automatic Aether updates</description>
     <description xml:lang="it">Configura gli aggiornamenti automatici facoltativi di Aether</description>
     <message>Administrator authentication is required to change automatic updates.</message>
+    <message xml:lang="it">Autorizza la modifica degli aggiornamenti automatici.</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">set-automation</annotate>
@@ -54,6 +60,7 @@
     <description>Install a signed Aether release with previous packages retained</description>
     <description xml:lang="it">Installa Aether conservando i pacchetti per il ripristino</description>
     <message>Administrator authentication is required to install a protected Aether update.</message>
+    <message xml:lang="it">Autorizza l'aggiornamento di Aether con ripristino disponibile.</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">upgrade-aether</annotate>
@@ -62,8 +69,27 @@
     <description>Restore the verified previous Aether component packages</description>
     <description xml:lang="it">Ripristina i precedenti pacchetti Aether verificati</description>
     <message>Administrator authentication is required to restore the previous Aether release. Personal files are retained.</message>
+    <message xml:lang="it">Autorizza il ripristino della versione precedente di Aether. I file personali vengono conservati.</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">rollback-aether</annotate>
+  </action>
+  <action id="org.aetheros.system.set-access">
+    <description>Change this account's personal-computer permissions</description>
+    <description xml:lang="it">Scegli le autorizzazioni per il tuo PC personale</description>
+    <message>Authorize changing persistent permissions for your local administrator account.</message>
+    <message xml:lang="it">Autorizza la modifica delle richieste di password per il tuo account locale.</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">set-access</annotate>
+  </action>
+  <action id="org.aetheros.system.set-password">
+    <description>Set a password for your own Aether account</description>
+    <description xml:lang="it">Imposta la password del tuo account Aether</description>
+    <message>Authorize changing your own account password.</message>
+    <message xml:lang="it">Autorizza la modifica della password del tuo account.</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">set-password</annotate>
   </action>
 </policyconfig>

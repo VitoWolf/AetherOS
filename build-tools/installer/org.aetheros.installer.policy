@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Aether OS</vendor>
+  <action id="org.aetheros.installer.launch">
+    <description>Install Aether OS from its Live session</description>
+    <description xml:lang="it">Installa Aether OS dalla sessione Live</description>
+    <message>Authorize launching the Aether OS installer.</message>
+    <message xml:lang="it">Autorizza l'avvio del programma di installazione di Aether OS.</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/aether/installer-launch</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

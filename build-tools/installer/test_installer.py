@@ -324,9 +324,9 @@ class ConfigurationTests(unittest.TestCase):
         self.assertNotIn("sources-media-unmount", sequence)
         self.assertNotIn("packages", sequence)
 
-    def test_passwords_min8_and_no_default_autologin(self):
+    def test_passwords_min4_and_no_default_autologin(self):
         conf = self.conf("modules/users.conf")
-        self.assertEqual(conf["passwordRequirements"]["minLength"], 8)
+        self.assertEqual(conf["passwordRequirements"]["minLength"], 4)
         self.assertFalse(conf["allowWeakPasswords"])
         self.assertFalse(conf["doAutologin"])
         self.assertFalse(conf["setRootPassword"])
@@ -433,16 +433,17 @@ if name == 'systemd-inhibit':
     sys.exit(code)
 if name == 'pkexec':
     sys.exit(subprocess.run(sys.argv[1:]).returncode)
-if name == 'calamares':
+if name == 'installer-launch':
     sys.exit(int(os.environ['AETHER_TEST_CALAMARES_EXIT']))
 """
-            for command in ("systemd-inhibit", "pkexec", "calamares", "xhost"):
+            for command in ("systemd-inhibit", "pkexec", "installer-launch", "xhost"):
                 path = directory / command
                 path.write_text(fixture)
                 path.chmod(0o755)
             rewritten = original.replace("/run/live/medium", shlex.quote(str(live)))
-            for command in ("systemd-inhibit", "pkexec", "calamares"):
+            for command in ("systemd-inhibit", "pkexec"):
                 rewritten = rewritten.replace("/usr/bin/" + command, shlex.quote(str(directory / command)))
+            rewritten = rewritten.replace("/usr/libexec/aether/installer-launch", shlex.quote(str(directory / "installer-launch")))
             launcher = directory / "launcher"
             launcher.write_text(rewritten)
             for child_exit, lock_exit in ((0, 0), (42, 0), (0, 77)):
@@ -451,7 +452,7 @@ if name == 'calamares':
                     environment = dict(os.environ, PATH=str(directory) + ":/usr/bin:/bin", DISPLAY=":fixture",
                                        AETHER_TEST_EVENTS=str(events), AETHER_TEST_CALAMARES_EXIT=str(child_exit),
                                        AETHER_TEST_INHIBIT_EXIT=str(lock_exit))
-                    result = subprocess.run(["/bin/sh", str(launcher)], env=environment,
+                    result = subprocess.run(["/bin/sh", str(launcher), "--account-mode", "password"], env=environment,
                                             capture_output=True, text=True, timeout=10)
                     self.assertEqual(result.returncode, lock_exit or child_exit, result.stderr)
                     calls = [json.loads(line) for line in events.read_text().splitlines()]
@@ -460,12 +461,12 @@ if name == 'calamares':
                     self.assertEqual(calls[1], ["systemd-inhibit", [
                         "--what=idle:sleep:shutdown", "--mode=block", "--who=Aether Installer",
                         "--why=Installazione di Aether OS in corso",
-                        str(directory / "pkexec"), str(directory / "calamares")]])
+                        str(directory / "pkexec"), str(directory / "installer-launch"), "password"]])
                     if lock_exit:
                         self.assertEqual(len(calls), 3, "Calamares must not run without the inhibitor")
                     else:
                         self.assertEqual([call[0] for call in calls],
-                                         ["xhost", "systemd-inhibit", "pkexec", "calamares",
+                                         ["xhost", "systemd-inhibit", "pkexec", "installer-launch",
                                           "inhibitor-released", "xhost"])
 
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+ <kcfgfile name=""/><group name="General">
+  <entry name="launchers" type="StringList"><default>applications:org.aetheros.Files.desktop,applications:firefox-esr.desktop,applications:org.aetheros.Terminal.desktop,applications:org.kde.gwenview.desktop,applications:org.kde.discover.desktop,applications:org.aetheros.Control.desktop</default></entry>
+  <entry name="magnification" type="Bool"><default>true</default></entry>
+  <entry name="interactionDuration" type="Int"><default>150</default><min>0</min><max>250</max></entry>
+  <entry name="layout" type="String"><default>mac</default></entry>
+  <entry name="showOnlyCurrentScreen" type="Bool"><default>true</default></entry>
+  <entry name="showOnlyCurrentDesktop" type="Bool"><default>false</default></entry>
+ </group>
+</kcfg>

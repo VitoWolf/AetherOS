@@ -1,0 +1,4 @@
+# Aether RC5 user presentation
+[D-BUS Service]
+Name=org.freedesktop.FileManager1
+Exec=/usr/bin/aether-control --app files

@@ -138,10 +138,11 @@ def configure(root):
     config(root, "modules/users.conf", {
         "defaultGroups": ["sudo", "audio", "video", "plugdev", "netdev", "lpadmin", "scanner", "bluetooth"],
         "setRootPassword": False, "doAutologin": False,
-        "passwordRequirements": {"minLength": 8, "maxLength": 128},
+        "passwordRequirements": {"minLength": 4, "maxLength": 128},
         "allowWeakPasswords": False, "allowWeakPasswordsDefault": False,
         "user": {"shell": "/bin/bash", "home_permissions": "0700"},
     })
+    config(root, "aether-account-mode.json", {"schema": 1, "mode": "password"})
     config(root, "modules/displaymanager.conf", {
         "displaymanagers": ["sddm"], "basicSetup": False,
         "defaultDesktopEnvironment": {"executable": "startplasma-wayland", "desktopFile": "plasma"},
@@ -182,6 +183,11 @@ def configure(root):
             "def pretty_name():\n    return " + repr(title) + "\n"
             "def run():\n    return _impl.run_phase(" + repr(phase) + ")\n")
     put(root, "usr/share/calamares/aether/installer.py", (source / "aether_installer.py").read_text())
+    for filename in ("account-choice.py", "live-setup.py"):
+        put(root, "usr/share/calamares/aether/" + filename, (source / filename).read_text())
+    for filename in ("installer-launch", "live-desktop"):
+        put(root, "usr/libexec/aether/" + filename, (source / filename).read_text(), 0o755)
+    put(root, "usr/share/polkit-1/actions/org.aetheros.installer.policy", (source / "org.aetheros.installer.policy").read_text())
     branding = {
         "componentName": "aether", "welcomeStyleCalamares": False, "welcomeExpandingLogo": True,
         "windowExpanding": "normal", "windowSize": "1080px,720px", "windowPlacement": "center",
@@ -214,6 +220,10 @@ def configure(root):
         "[Desktop Entry]\nType=Application\nName=System installer\nHidden=true\n")
     autostart = root / "etc/xdg/autostart/calamares-desktop-icon.desktop"
     autostart.unlink(missing_ok=True)
+    put(root, "etc/xdg/autostart/aether-live-desktop.desktop",
+        "[Desktop Entry]\nType=Application\nName=Aether Live installer shortcut\n"
+        "Exec=/usr/libexec/aether/live-desktop\nTryExec=/usr/libexec/aether/live-desktop\n"
+        "OnlyShowIn=KDE;\nNoDisplay=true\nX-KDE-autostart-phase=2\n")
     print("Aether Calamares configuration installed. Media signature and offline dependency preflight enabled.")
 
 

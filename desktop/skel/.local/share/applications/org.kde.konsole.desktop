@@ -1,0 +1,12 @@
+# Aether RC5 user presentation
+[Desktop Entry]
+Type=Application
+Name=Konsole
+GenericName=Terminal
+Comment=KDE Konsole is the native engine of Aether Terminal
+Exec=konsole
+TryExec=konsole
+Icon=utilities-terminal
+Terminal=false
+NoDisplay=true
+Categories=Qt;KDE;System;TerminalEmulator;

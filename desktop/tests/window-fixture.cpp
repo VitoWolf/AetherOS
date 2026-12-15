@@ -10,8 +10,15 @@
 int main(int argc, char **argv)
 {
     QApplication application(argc, argv);
+    const QStringList args = application.arguments();
+    const int appIndex = args.indexOf(QStringLiteral("--app-id"));
+    if (appIndex >= 0 && appIndex + 1 < args.size()) {
+        application.setApplicationName(args.at(appIndex + 1));
+        application.setDesktopFileName(args.at(appIndex + 1));
+    }
     QWidget window;
-    window.setWindowTitle(QStringLiteral("Finestra nativa · collaudo Aether"));
+    const int titleIndex = args.indexOf(QStringLiteral("--title"));
+    window.setWindowTitle(titleIndex >= 0 && titleIndex + 1 < args.size() ? args.at(titleIndex + 1) : QStringLiteral("Finestra nativa · collaudo Aether"));
     window.resize(600, 350);
     window.move(420, 260);
     QVBoxLayout layout(&window);
@@ -27,6 +34,8 @@ int main(int argc, char **argv)
     QObject::connect(close, &QPushButton::clicked, &window, &QWidget::close);
     layout.addWidget(close);
     window.show();
-    QTimer::singleShot(45000, &application, &QApplication::quit);
+    const int durationIndex = args.indexOf(QStringLiteral("--duration"));
+    const int duration = durationIndex >= 0 && durationIndex + 1 < args.size() ? args.at(durationIndex + 1).toInt() : 45000;
+    QTimer::singleShot(qBound(1000, duration, 300000), &application, &QApplication::quit);
     return application.exec();
 }

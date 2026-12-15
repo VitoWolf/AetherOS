@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Promote the exact six CI packages already qualified in a real VM.
 
-No package is rebuilt or signed here. The optional committed RC4 manifest is
+No package is rebuilt or signed here. The optional committed RC5 manifest is
 the approval record; absent manifests and future versions retain normal CI.
 SPDX-License-Identifier: GPL-3.0-or-later
 """
@@ -25,7 +25,7 @@ SPEC.loader.exec_module(guards)
 Rejected, require = guards.Rejected, guards.require
 REPOSITORY, VERSION = guards.REPOSITORY, guards.VERSION
 DEB_VERSION = VERSION.replace("-rc.", "~rc")
-MANIFEST = "docs/releases/rc4-packages.json"
+MANIFEST = "docs/releases/rc5-packages.json"
 WORKFLOW = ".github/workflows/update-ci.yml"
 ARTIFACT = "aether-upgrade-packages"
 PACKAGES = {f"{name}_{DEB_VERSION}_{'amd64' if name == 'aether-control' else 'all'}.deb": name
@@ -45,13 +45,13 @@ def load_manifest(path):
     require(isinstance(value, dict) and set(value) == fields, "Invalid package promotion manifest fields")
     require(type(value["schema_version"]) is int and value["schema_version"] == 1 and
             value["repository"] == REPOSITORY and value["version"] == VERSION and value["architecture"] == "amd64" and
-            value["artifact_name"] == ARTIFACT, "Manifest is not the fixed Aether RC4 package release")
+            value["artifact_name"] == ARTIFACT, "Manifest is not the fixed Aether RC5 package release")
     require(isinstance(value["source_commit"], str) and guards.COMMIT.fullmatch(value["source_commit"]), "Exact source commit is required")
     require(all(guards.positive_integer(value[key]) for key in ("run_id", "run_attempt", "artifact_id", "artifact_size")) and
             value["artifact_size"] <= MAX_ZIP, "Invalid package artifact identifiers or ZIP size")
     digest = value["artifact_digest"]
     require(isinstance(digest, str) and digest.startswith("sha256:") and guards.SHA.fullmatch(digest[7:]), "A pinned artifact ZIP SHA256 is required")
-    require(isinstance(value["packages"], dict) and set(value["packages"]) == set(PACKAGES), "Exactly six canonical RC4 DEB identities are required")
+    require(isinstance(value["packages"], dict) and set(value["packages"]) == set(PACKAGES), "Exactly six canonical RC5 DEB identities are required")
     require(isinstance(value["sidecars"], dict) and set(value["sidecars"]) == SIDECARS, "Exactly two package sidecars are required")
     for item in value["packages"].values():
         guards.identity(item, MAX_PACKAGE)
@@ -92,7 +92,7 @@ def validate_run(manifest, run, artifact):
             run.get("status") == "completed" and run.get("conclusion") == "success" and run.get("head_sha") == manifest["source_commit"],
             "The exact package run attempt must have succeeded at the qualified source commit")
     require(run.get("path", "").split("@", 1)[0] == WORKFLOW and run.get("event") in ("push", "workflow_dispatch") and
-            run.get("head_branch") == "development/rc4-premium", "Unexpected package workflow, event or source branch")
+            run.get("head_branch") == "development/rc5-experience", "Unexpected package workflow, event or source branch")
     repo, head = run.get("repository", {}), run.get("head_repository", {})
     require(repo.get("full_name") == REPOSITORY and head.get("full_name") == REPOSITORY and
             guards.positive_integer(repo.get("id")) and head.get("id") == repo["id"], "Package run did not originate in the owner's exact repository")
@@ -156,7 +156,7 @@ def validate_packages(checkout, staged, manifest, *, regenerate_report=False):
 def stage_published_packages(checkout, staged, manifest):
     """Renew from immutable qualified bytes already in the fetched Pages ref.
 
-Full-history checkout fetches origin/gh-pages. A partial or different RC4 set
+Full-history checkout fetches origin/gh-pages. A partial or different RC5 set
 is an error, never a reason to silently replace published bytes from CI.
 """
     reference = guards.git(checkout, "rev-parse", "--verify", "refs/remotes/origin/gh-pages^{commit}", allowed=(0, 128))
@@ -173,20 +173,20 @@ is an error, never a reason to silently replace published bytes from CI.
         name = path.decode("utf-8").removeprefix("pool/preview/")
         if not (name.startswith("aether-") and f"_{DEB_VERSION}_" in name and name.endswith(".deb")):
             continue
-        require(name in PACKAGES and name not in found, "Published RC4 contains unexpected or nested component filenames")
+        require(name in PACKAGES and name not in found, "Published RC5 contains unexpected or nested component filenames")
         mode, kind, blob = header.decode("ascii").split()
-        require(mode == "100644" and kind == "blob" and guards.COMMIT.fullmatch(blob), "Published RC4 package is not a regular Git blob")
+        require(mode == "100644" and kind == "blob" and guards.COMMIT.fullmatch(blob), "Published RC5 package is not a regular Git blob")
         found[name] = blob
     if not found:
         return None
-    require(set(found) == set(PACKAGES), "Published RC4 package set is partial; refusing fallback or replacement")
+    require(set(found) == set(PACKAGES), "Published RC5 package set is partial; refusing fallback or replacement")
     for name, blob in found.items():
         expected = manifest["packages"][name]
         size = guards.git(checkout, "cat-file", "-s", blob).stdout.decode().strip()
-        require(size.isdecimal() and int(size) == expected["size"], "Published RC4 package size differs from qualification")
+        require(size.isdecimal() and int(size) == expected["size"], "Published RC5 package size differs from qualification")
         data = guards.git(checkout, "cat-file", "blob", blob).stdout
         require(len(data) == expected["size"] and hashlib.sha256(data).hexdigest() == expected["sha256"],
-                "Published RC4 package SHA256 differs from qualification")
+                "Published RC5 package SHA256 differs from qualification")
         (staged / name).write_bytes(data)
     (staged / "SHA256SUMS").write_text("".join(manifest["packages"][name]["sha256"] + "  ./" + name + "\n" for name in sorted(PACKAGES)))
     # The source validator is unchanged by the ancestry gate. Its generated
@@ -227,7 +227,7 @@ def promote(checkout, release_commit, api_factory=guards.GitHub):
     version = guards.regular_bytes(checkout / "VERSION", 128).decode("utf-8").strip()
     manifest_path = checkout / MANIFEST
     if version != VERSION or not (manifest_path.exists() or manifest_path.is_symlink()):
-        return {"promoted": False, "reason": "No applicable RC4 package qualification manifest; normal build preserved"}
+        return {"promoted": False, "reason": "No applicable RC5 package qualification manifest; normal build preserved"}
     manifest = load_manifest(manifest_path)
     validate_git(checkout, release_commit, manifest, manifest_path)
     require(os.environ.get("GITHUB_REPOSITORY") == REPOSITORY, "Package promotion requires the owner's repository workflow")

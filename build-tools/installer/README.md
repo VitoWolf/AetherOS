@@ -3,8 +3,46 @@
 Configuration targets Debian's Calamares **3.3.14-1**. It keeps the upstream
 partition, mount, user, encryption, initramfs and bootloader modules. Aether adds
 five small Python job modules for authenticated media validation and offline
-package handling. The UI is branded with native widgets, a dark stylesheet and
+package handling. The UI is branded with native widgets, a light stylesheet and
 a static QML installation screen.
+
+## RC5 account choice and Live discoverability
+
+The visible launcher first presents two native Qt choices: a password with a
+minimum of four characters, or explicit personal-PC access without a password.
+The latter keeps autologin enabled, disables the Calamares password fields and
+validates empty password/selected autologin before any partition operation.
+The selected mode is root-owned; the privileged launcher accepts only the two
+literal modes and holds a single-instance lock for the Calamares process.
+
+Calamares 3.3.14 does **not** implement an empty-or-minimum-length rule, and it
+ignores a `maxLength` of zero. RC5 does not depend on either unsupported behavior.
+The password path uses `minLength: 4`, `maxLength: 128`, no `libpwquality` length
+override. The passwordless path has no minimum, disabled fields, and a separate
+pre-partition check for the empty obscured value (no decoding or logging).
+Qt designable properties target the actual 3.3.14 widget object names.
+
+After users and displaymanager jobs have completed, the passwordless profile
+validates the new local administrator, configures exact UID/name PAM checks
+for only `sddm` and `kde`, locks the ordinary password, and saves the personal
+polkit opt-in. The shared PAM stack, SSH and sudo are unchanged. Aether Control's
+`set-password` command can later set a 4–128 character password and remove those
+two local exceptions. The complete contract is in `system/ACCESS.it.md`.
+
+The `0990-aether-session` boot hook enables the ephemeral Live account without
+a password to remember and adds an exact installer action for the active local
+Live administrator. A user autostart resolves the localized XDG Desktop folder
+and copies the executable **Installa Aether OS** shortcut there. It does not
+launch Calamares automatically. These Live overlay changes are not extracted
+by unpackfs into the installed target, and installer-only files are removed by
+the cleanup job.
+
+The new account tests include negative input, authentication scope, real Qt
+widget properties, preserved ordinary installation behavior and untouched
+remote/shared PAM files. `system/tests/test_access_rc5.py` executes the generated
+polkit JavaScript and includes a real PAM test using a private temporary confdir;
+the latter explicitly skips on kernels denying NETLINK_AUDIT, and must then be
+run in the VM. No test modifies host users or global PAM/polkit files.
 
 ## Build integration
 
