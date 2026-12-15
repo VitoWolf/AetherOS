@@ -43,6 +43,36 @@ class GraphicsPolicy(unittest.TestCase):
             (node / "driver").symlink_to(real)
             self.assertEqual(graphics.select_graphics_session("", drm), "plasma.desktop")
 
+    def test_actual_qemu_transport_driver_uses_compatibility(self):
+        with tempfile.TemporaryDirectory() as name:
+            drm = Path(name)
+            node = drm / "renderD128/device"
+            node.mkdir(parents=True)
+            link = node / "driver"
+            for driver in ("virtio-pci", "virtio_gpu", "virtio-gpu", "qxl", "bochs", "vmwgfx", "vboxvideo", "unknown", "simpledrm"):
+                with self.subTest(driver=driver):
+                    actual = drm / driver
+                    actual.mkdir()
+                    link.symlink_to(actual)
+                    self.assertEqual(graphics.select_graphics_session("", drm), "plasmax11.desktop")
+                    link.unlink()
+            link.symlink_to(drm / "i915")
+            self.assertEqual(graphics.select_graphics_session("", drm), "plasmax11.desktop")
+
+    def test_recognized_physical_driver_with_render_node_uses_wayland(self):
+        with tempfile.TemporaryDirectory() as name:
+            drm = Path(name)
+            node = drm / "renderD128/device"
+            node.mkdir(parents=True)
+            link = node / "driver"
+            for driver in ("i915", "xe", "amdgpu", "radeon", "nouveau", "nvidia", "nvidia-drm"):
+                with self.subTest(driver=driver):
+                    actual = drm / driver
+                    actual.mkdir()
+                    link.symlink_to(actual)
+                    self.assertEqual(graphics.select_graphics_session("", drm), "plasma.desktop")
+                    link.unlink()
+
     def test_compatibility_policy_keeps_opaque_material(self):
         commands = graphics.safe_graphics_commands(Path("/home/vito"))
         self.assertIn(["kwinrc", "Compositing", "Enabled", "false"], commands)

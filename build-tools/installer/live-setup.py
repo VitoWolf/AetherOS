@@ -20,11 +20,19 @@ def select_graphics_session(cmdline, drm=Path("/sys/class/drm")):
         return "plasmax11.desktop"
     if "aether.session=wayland" in options:
         return "plasma.desktop"
-    virtual = {"virtio_gpu", "qxl", "bochs", "vmwgfx", "vboxvideo"}
+    # A DRM render node is not proof of hardware acceleration. QEMU virtio
+    # exposes device/driver as virtio-pci on some kernels; unknown transport
+    # drivers must not be mistaken for a physical graphics driver.
+    physical = {"i915", "xe", "amdgpu", "radeon", "nouveau", "nvidia", "nvidia-drm"}
     for node in drm.glob("renderD*"):
         driver = node / "device/driver"
-        if driver.is_symlink() and driver.resolve().name not in virtual:
-            return "plasma.desktop"
+        if driver.is_symlink():
+            try:
+                name = driver.resolve(strict=True).name
+            except (OSError, RuntimeError):
+                continue
+            if name in physical:
+                return "plasma.desktop"
     return "plasmax11.desktop"
 
 
@@ -95,6 +103,7 @@ def main():
     if not session_path.is_file():
         raise RuntimeError("The selected Plasma session is missing: " + session)
     core.atomic_write(Path("/run/aether-graphics-session"), session + "\n")
+    print("AETHER_GRAPHICS_SELECTION " + session, flush=True)
     sddm_path = Path("/etc/sddm.conf")
     original = access.owned_text(core, sddm_path)
     config = configparser.ConfigParser(interpolation=None)
