@@ -272,7 +272,15 @@ class GitHub:
 
     @contextlib.contextmanager
     def binary(self, suffix):
-        headers = {"Authorization": "Bearer " + self.token, "Accept": "application/octet-stream",
+        # Actions artifacts return a redirect using the JSON REST media type;
+        # release assets use octet-stream to select their bytes over metadata.
+        if re.fullmatch(r"/actions/artifacts/[1-9][0-9]*/zip", suffix):
+            accept = "application/vnd.github+json"
+        elif re.fullmatch(r"/releases/assets/[1-9][0-9]*", suffix):
+            accept = "application/octet-stream"
+        else:
+            raise Rejected("Unexpected GitHub binary route")
+        headers = {"Authorization": "Bearer " + self.token, "Accept": accept,
                    "User-Agent": "Aether-qualified-image-publisher", "X-GitHub-Api-Version": API_VERSION}
         response = None
         try:

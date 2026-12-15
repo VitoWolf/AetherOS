@@ -2,7 +2,7 @@ name: Transfer the unchanged RC4 ISO for QA
 on:
   push:
     branches: ['development/rc4-premium']
-    paths: ['.github/workflows/image-qa-transfer.yml']
+    paths: ['.github/workflows/image-qa-transfer.yml', '.github/scripts/publish_image.py']
 permissions:
   actions: read
   contents: read

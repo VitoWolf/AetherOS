@@ -336,6 +336,7 @@ class PublicationGuards(unittest.TestCase):
             self.assertEqual(stream.read(), b"fixture")
         requests = [item.args[0] for item in opener.open.call_args_list]
         self.assertEqual(requests[0].get_header("Authorization"), "Bearer disposable-test-token")
+        self.assertEqual(requests[0].get_header("Accept"), "application/vnd.github+json")
         self.assertIsNone(requests[1].get_header("Authorization"))
         for location in ("http://disposable.blob.core.windows.net/file", "https://unsafe.invalid/file"):
             opener.open.reset_mock()
@@ -343,6 +344,28 @@ class PublicationGuards(unittest.TestCase):
             with self.assertRaises(publisher.Rejected), api.binary("/actions/artifacts/73/zip"):
                 pass
             self.assertEqual(opener.open.call_count, 1)
+
+    def test_artifact_and_release_downloads_negotiate_their_actual_rest_media_types(self):
+        api = publisher.GitHub("disposable-test-token")
+        media = {"/actions/artifacts/73/zip": "application/vnd.github+json",
+                 "/releases/assets/17": "application/octet-stream"}
+
+        def endpoint(request, timeout):
+            suffix = request.full_url.removeprefix("https://api.github.com" + api.prefix)
+            if request.get_header("Accept") != media[suffix]:
+                raise HTTPError(request.full_url, 415, "Unsupported Media Type", {}, None)
+            return io.BytesIO(b"actual artifact or asset bytes")
+
+        api.opener = mock.Mock()
+        api.opener.open.side_effect = endpoint
+        for route in media:
+            with api.binary(route) as stream:
+                self.assertEqual(stream.read(), b"actual artifact or asset bytes")
+        api.opener.open.reset_mock()
+        for route in ("/other", "/actions/artifacts/73/zip?redirect=unsafe", "/releases/assets/../17"):
+            with self.assertRaises(publisher.Rejected), api.binary(route):
+                pass
+        api.opener.open.assert_not_called()
 
 
 if __name__ == "__main__":
