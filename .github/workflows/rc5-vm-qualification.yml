@@ -1,0 +1,126 @@
+name: RC5 exact-artifact VM boot qualification
+on:
+  push:
+    branches: ['development/rc5-experience']
+    paths: ['.github/workflows/rc5-vm-qualification.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  boot:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc5-experience'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 020c56832cbd4c940c16b7de2b8e03ec893e1969
+          persist-credentials: false
+      - name: Install isolated VM prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf seabios
+          mkdir -p qa/iso qa/debs qa/evidence
+      - name: Retrieve the original immutable CI artifacts (no rebuild)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          gh api repos/VitoWolf/AetherOS/actions/artifacts/16911103716/zip > qa/iso.zip
+          gh api repos/VitoWolf/AetherOS/actions/artifacts/16910611793/zip > qa/debs.zip
+          printf '%s\n' 'dbda78cc00b75c7d5420390856872d51b71ddc3a826bae0ede873852e0922f1a  qa/iso.zip' '42c0fa732d14279573d9aba606f54c1e799bb5bec05cc82aa4d3b9cd886b14fc  qa/debs.zip' | sha256sum -c
+          python3 - <<'PY'
+          import hashlib, json, pathlib, stat, zipfile
+          root = pathlib.Path('qa')
+          stem = 'Aether-OS-1.0.0-rc.5-amd64'
+          names = {'aether-release','aether-runtime','aether-desktop','aether-control','aether-power','aether-update'}
+          debs = {f"{n}_1.0.0~rc5_{'amd64' if n == 'aether-control' else 'all'}.deb" for n in names}
+          def extract(kind, allowed):
+              with zipfile.ZipFile(root / (kind+'.zip')) as z:
+                  assert len(z.infolist()) == len(allowed) and set(z.namelist()) == allowed
+                  for i in z.infolist():
+                      assert not i.is_dir() and stat.S_IFMT(i.external_attr >> 16) in (0, stat.S_IFREG)
+                      z.extract(i, root / kind)
+          extract('iso', {stem+'.iso', stem+'.iso.sha256', stem+'-packages.tsv', stem+'-provenance.json'})
+          extract('debs', debs | {'SHA256SUMS','PACKAGE-VALIDATION.json'})
+          iso = root/'iso'/(stem+'.iso')
+          p = json.loads((root/'iso'/(stem+'-provenance.json')).read_text())
+          with iso.open('rb') as f: digest = hashlib.file_digest(f,'sha256').hexdigest()
+          assert p['source']['git_commit'] == '020c56832cbd4c940c16b7de2b8e03ec893e1969'
+          assert p['source']['git_worktree_dirty'] is False
+          assert p['iso_sha256'] == digest and p['iso_size'] == iso.stat().st_size
+          assert (root/'iso'/(stem+'.iso.sha256')).read_text() == f'{digest}  {iso.name}\n'
+          report = {}
+          for kind in ('iso','debs'):
+              report[kind] = {}
+              for path in sorted((root/kind).iterdir()):
+                  with path.open('rb') as f:
+                      report[kind][path.name] = {'sha256':hashlib.file_digest(f,'sha256').hexdigest(),'size':path.stat().st_size}
+          (root/'evidence'/'asset-identities.json').write_text(json.dumps(report,indent=2)+'\n')
+          PY
+          (cd qa/debs && sha256sum -c SHA256SUMS)
+      - name: Boot the exact ISO and require real guest diagnostics
+        env:
+          FIRMWARE: ${{ matrix.firmware }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, time
+          mode = os.environ['FIRMWARE']
+          out = pathlib.Path('qa/evidence') / mode
+          out.mkdir()
+          cmd = ['python3','build-tools/test-vm.py','--iso','qa/iso/Aether-OS-1.0.0-rc.5-amd64.iso','--mode',mode,'--output',str(out),'--seconds','1150','--cpus','2','--memory','4096']
+          proc = subprocess.Popen(cmd)
+          result = None
+          try:
+              deadline = time.monotonic() + 1100
+              while time.monotonic() < deadline:
+                  if proc.poll() is not None: raise RuntimeError(f'VM stopped before valid diagnostics: {proc.returncode}')
+                  serial = out/'serial.log'
+                  if serial.exists():
+                      for line in serial.read_bytes().splitlines():
+                          if b'AETHER_SMOKE ' not in line: continue
+                          try: candidate = json.loads(line.split(b'AETHER_SMOKE ',1)[1])
+                          except (ValueError, UnicodeError): continue
+                          if isinstance(candidate,dict) and 'desktop_process' in candidate: result = candidate
+                      if result is not None: break
+                  time.sleep(3)
+              if result is None: raise RuntimeError('No valid guest smoke report before deadline')
+              (out/'guest-smoke.json').write_text(json.dumps(result,indent=2)+'\n')
+              assert result['mode'] == mode.upper()
+              assert result['live'] is True and result['desktop_process'] is True
+              assert result['aether_files_launcher'] is True
+              for name in ('NetworkManager','sddm','dbus','aether-power'):
+                  assert result[name]['exit'] == 0 and result[name]['stdout'] == 'active', (name,result[name])
+              assert result['dpkg_audit']['exit'] == 0 and not result['dpkg_audit']['stdout']
+              for name in ('aether-control','aether-terminal','calamares','kwin_wayland','plasmashell'):
+                  assert result['binary_'+name] is True, name
+              for name in ('power','maintenance'):
+                  assert result[name]['exit'] == 0, (name,result[name])
+              print('PASS: exact RC5 live ISO guest diagnostics on '+mode,flush=True)
+          finally:
+              (out/'stop').touch()
+              try: rc = proc.wait(timeout=45)
+              except subprocess.TimeoutExpired:
+                  proc.terminate()
+                  proc.wait(timeout=15)
+                  raise
+              if rc: raise RuntimeError(f'VM harness exit {rc}')
+          exit_state = json.loads((out/'exit.json').read_text())
+          assert exit_state['qemu_exit_code'] == 0 and exit_state['error'] is None
+          assert exit_state['termination_reason'] == 'stop_requested'
+          with pathlib.Path(os.environ['GITHUB_STEP_SUMMARY']).open('a') as f:
+              f.write(f'Exact RC5 live boot: {mode} PASS. Installation, OTA and rollback are separate tests.\n')
+          PY
+      - name: Preserve evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc5-boot-${{ matrix.firmware }}
+          path: qa/evidence/
+          if-no-files-found: warn
+          retention-days: 14
