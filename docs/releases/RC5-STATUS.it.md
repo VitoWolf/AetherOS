@@ -17,9 +17,13 @@
 
 La ISO contiene aether-power.service e tlp.service, entrambi collegati in multi-user.target.wants, e /usr/sbin/tlp. La lettura dello smoke viene effettuata prima della sua attesa del processo Plasma. Questo non prova che il servizio si attivi dopo l'attesa.
 
-[Secondo collaudo](https://github.com/VitoWolf/AetherOS/actions/runs/49613221729): avviato con gli stessi identici artefatti. Raccoglie uno stato indipendente a boot avanzato, tramite il login Live e interrogazioni systemctl in sola lettura. Non esegue restart o enable dei servizi. Esito non ancora accertato alla redazione.
+[Secondo collaudo](https://github.com/VitoWolf/AetherOS/actions/runs/49613221729): avviato con gli stessi identici artefatti. Raccoglie uno stato indipendente a boot avanzato, tramite il login Live e interrogazioni systemctl in sola lettura. Non esegue restart o enable dei servizi. **PASS BIOS e UEFI**, entrambi i job conclusi con successo. Aether Power e TLP sono `active/exited`, con `Result=success` e `ExecMainStatus=0`; `graphical.target` è attivo. La seconda misurazione non ha riavviato i servizi. Non equivale ancora alla qualifica dell'installazione.
 
 Una VM locale separata UEFI da 3072 MiB è stata avviata dalla ISO originale con disco virtuale vuoto; il processo QEMU è stato terminato dal limite di memoria del contenitore. Nessuna installazione completata in quella VM.
+
+## Verifica OTA aggiuntiva
+
+[Collaudo protetto RC4 → RC5](https://github.com/VitoWolf/AetherOS/actions/runs/49618145443): avviato. Usa l'immagine RC4 pubblicata e i dodici DEB originali, un disco di prova costruito dal filesystem RC4 (non un'installazione Calamares), una firma effimera e QEMU con rete disattivata. Verifica upgrade, rollback manuale, recupero dopo unpack reale e conservazione dei file personali di prova. Nessun esito anticipato.
 
 ## Gate aperti
 
