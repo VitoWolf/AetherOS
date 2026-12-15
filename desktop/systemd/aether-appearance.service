@@ -6,7 +6,9 @@ After=graphical-session.target plasma-plasmashell.service plasma-kwin_wayland.se
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/aether-appearance apply
-TimeoutStartSec=30
+# Multiple bounded KConfig and D-Bus calls can take longer than 30 s on a
+# software-rendered desktop. Allow them to finish without a resident poller.
+TimeoutStartSec=150
 Nice=10
 NoNewPrivileges=true
 UMask=0077

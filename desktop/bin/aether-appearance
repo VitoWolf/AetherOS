@@ -313,6 +313,11 @@ def apply(prefs: dict[str, Any], *, change_scheme: bool = False,
           wallpaper: Path | None = None) -> dict[str, Any]:
     command = dbus_tool()
     state = effective_settings(prefs, read_profile(), detect_renderer(command))
+    # Remove an already-loaded unsafe effect before expensive theme/panel
+    # operations, not only after the final KWin reconfigure.
+    # Reconcile again at the end, because a reconfigure can reload effects.
+    if command and not state["blurEnabled"]:
+        reconcile_blur(command, False)
     if change_scheme:
         scheme = SCHEMES[prefs["scheme"]]
         execute(["plasma-apply-colorscheme", scheme])

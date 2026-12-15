@@ -22,6 +22,15 @@ loader.exec_module(migration)
 
 
 class MigrationTests(unittest.TestCase):
+    def test_appearance_has_its_own_bounded_execution_budget(self):
+        with mock.patch.object(migration.subprocess, 'run') as command:
+            command.return_value.returncode = 0
+            command.return_value.stdout = ''
+            migration.run(['aether-appearance', 'apply'])
+            self.assertEqual(command.call_args.kwargs['timeout'], 150)
+            migration.run(['qdbus6', 'org.kde.KWin'])
+            self.assertEqual(command.call_args.kwargs['timeout'], 20)
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)

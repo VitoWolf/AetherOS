@@ -41,9 +41,12 @@ def xdg_path(variable: str, fallback: str) -> Path:
 
 
 def run(arguments: list[str]) -> str:
+    # Appearance is a bounded multi-step operation, not a single D-Bus query.
+    # Its login service and this caller must allow the same execution budget.
+    timeout = 150 if arguments == ["aether-appearance", "apply"] else 20
     try:
         result = subprocess.run(arguments, text=True, capture_output=True, check=False,
-                                timeout=20, stdin=subprocess.DEVNULL)
+                                timeout=timeout, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise RuntimeError(f"Comando non disponibile: {arguments[0]} ({error})") from error
     if result.returncode:

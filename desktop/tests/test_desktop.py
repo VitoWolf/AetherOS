@@ -93,6 +93,28 @@ class EnergyPolicyTests(unittest.TestCase):
         self.assertIn('blurEnabled=false', (BASE / 'skel/.config/kwinrc').read_text())
         self.assertIn('name=aether-solid', (BASE / 'skel/.config/plasmarc').read_text())
 
+    def test_software_blur_removed_before_theme_operations(self):
+        order = []
+        with mock.patch.object(appearance, 'dbus_tool', return_value='/usr/bin/qdbus6'), \
+             mock.patch.object(appearance, 'read_profile', return_value='efficiency'), \
+             mock.patch.object(appearance, 'detect_renderer', return_value={'name':'llvmpipe','software':True}), \
+             mock.patch.object(appearance, 'reconcile_blur', side_effect=lambda *a: order.append('blur') or True), \
+             mock.patch.object(appearance, 'config', side_effect=lambda *a: order.append('config')), \
+             mock.patch.object(appearance, 'execute', return_value=subprocess.CompletedProcess([],0,'','')), \
+             mock.patch.object(appearance, 'read_desktop_setting', return_value=''):
+            state = appearance.apply({'scheme':'light','effects':'auto'})
+        self.assertEqual(order[0], 'blur')
+        self.assertEqual(order[-1], 'blur')
+        self.assertEqual(order.count('blur'), 2)
+        self.assertTrue(state['blurEffectVerified'])
+
+    def test_startup_has_bounded_budget_and_ordering(self):
+        unit = (BASE / 'systemd/aether-appearance.service').read_text()
+        migration = (BASE / 'systemd/aether-desktop-migration.service').read_text()
+        self.assertIn('TimeoutStartSec=150', unit)
+        self.assertIn('After=plasma-plasmashell.service aether-appearance.service', migration)
+        self.assertIn('TimeoutStartSec=300', migration)
+
     def test_explicit_reduced_motion_survives_performance_profile(self):
         state = appearance.effective_settings({'effects': 'off', 'scheme': 'light'}, 'performance')
         self.assertEqual(state['animationDurationFactor'], 0)
