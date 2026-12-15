@@ -38,13 +38,14 @@ Q_DECLARE_METATYPE(BluezInterfaces)
 Q_DECLARE_METATYPE(BluezObjects)
 
 #ifndef AETHER_CONTROL_VERSION
-#define AETHER_CONTROL_VERSION "1.0.0-rc.4"
+#define AETHER_CONTROL_VERSION "1.0.0-rc.4+aurora.1"
 #endif
 
 namespace {
 const QString powerCommand = QStringLiteral("/usr/bin/aether-power");
 const QString systemCommand = QStringLiteral("/usr/bin/aether-system");
 const QString appearanceCommand = QStringLiteral("/usr/bin/aether-appearance");
+const QString diagnosticsCommand = QStringLiteral("/usr/bin/aether-diagnostics");
 const QString networkService = QStringLiteral("org.freedesktop.NetworkManager");
 const QString networkPath = QStringLiteral("/org/freedesktop/NetworkManager");
 const QString networkInterface = QStringLiteral("org.freedesktop.NetworkManager");
@@ -83,6 +84,12 @@ const QMap<QString, Action> &launchers() {
         {"licenses", {"/usr/bin/dolphin", {"/usr/share/doc"}}},
         {"files", {QCoreApplication::applicationFilePath(), {"--app", "files"}}},
         {"welcome", {QCoreApplication::applicationFilePath(), {"--app", "welcome"}}},
+        {"notes", {QCoreApplication::applicationFilePath(), {"--app", "notes"}}},
+        {"archive", {"/usr/bin/ark", {}}},
+        {"connect", {"/usr/bin/kdeconnect-app", {}}},
+        {"passwords", {"/usr/bin/kwalletmanager6", {}}},
+        {"workspaces", {"/usr/bin/aether-workspaces", {}}},
+        {"spotlight", {"/usr/bin/aether-workspaces", {"spotlight"}}},
         {"nas", {"/usr/bin/dolphin", {"smb://"}}},
         {"trash", {"/usr/bin/dolphin", {"trash:/"}}},
         {"gallery", {"/usr/bin/gwenview", {}}},
@@ -112,7 +119,7 @@ QProcessEnvironment processEnvironment() {
 }
 
 Backend::Backend(QObject *parent, const QString &applicationMode) : QObject(parent), m_applicationMode(applicationMode) {
-    if(applicationMode == "files" || applicationMode == "welcome") m_page=applicationMode;
+    if(applicationMode == "files" || applicationMode == "welcome" || applicationMode == "notes") m_page=applicationMode;
     qDBusRegisterMetaType<BluezInterfaces>();
     qDBusRegisterMetaType<BluezObjects>();
     initializeSystem();
@@ -147,6 +154,16 @@ Backend::Backend(QObject *parent, const QString &applicationMode) : QObject(pare
 
 Backend::~Backend() {
     m_stopping=true;
+    if(m_assistantProcess) {
+        disconnect(m_assistantProcess,nullptr,this,nullptr);
+        m_assistantProcess->kill();
+        m_assistantProcess->waitForFinished(250);
+    }
+    if(m_benchmarkProcess) {
+        disconnect(m_benchmarkProcess,nullptr,this,nullptr);
+        m_benchmarkProcess->kill();
+        m_benchmarkProcess->waitForFinished(250);
+    }
     if(m_appearanceReadProcess) {
         disconnect(m_appearanceReadProcess,nullptr,this,nullptr);
         if(m_appearanceReadProcess->state()!=QProcess::NotRunning) {
@@ -185,6 +202,7 @@ void Backend::initializeSystem() {
     for (auto item = launchers().cbegin(); item != launchers().cend(); ++item) {
         bool available = executable(item.value().program);
         if (item.key() == "steam") available = executable("/usr/bin/steam") || executable("/usr/games/steam");
+        if (item.key() == "passwords") available = executable("/usr/bin/kwalletmanager6") || executable("/usr/bin/kwalletmanager5");
         if (item.key() == "installer") available = available && live && executable("/usr/bin/calamares");
         if (item.key() == "recovery-guide") available = available && QFileInfo("/usr/share/doc/aether-system/RECOVERY.md").isReadable();
         m_actions[item.key()] = available;
@@ -195,6 +213,8 @@ void Backend::initializeSystem() {
     m_actions["appearance"] = executable(appearanceCommand);
     m_actions["desktop-migrate"] = executable("/usr/bin/aether-desktop-migrate");
     m_actions["compatibility"] = executable("/usr/bin/aether-update-admin") && !live;
+    m_actions["diagnostics"] = executable(diagnosticsCommand);
+    m_actions["assistant"] = executable(m_assistantProgram);
     emit actionsChanged();
 }
 
@@ -253,7 +273,7 @@ QVariantMap Backend::colors() const {
 
 void Backend::setPage(const QString &page) {
     if(m_applicationMode!="control")return;
-    static const QSet<QString> pages = {"overview", "control", "power", "monitor", "storage", "updates", "apps", "appearance", "security", "about", "gaming", "recovery"};
+    static const QSet<QString> pages = {"overview", "control", "power", "monitor", "storage", "updates", "apps", "appearance", "security", "about", "gaming", "recovery", "health", "assistant"};
     if (!pages.contains(page) || m_page == page) return;
     m_page = page;
     emit pageChanged();
@@ -294,9 +314,11 @@ void Backend::refresh() {
     if (m_page == "security") readSecurity();
     if (m_page == "overview" || m_page == "updates" || m_page == "recovery" || m_page == "about") readMaintenance();
     if (m_page == "gaming") { readCompatibility(); readPower(); readHardware(); }
+    if (m_page == "health") readHealth();
+    if (m_page == "assistant") readAssistant();
 }
 
-QProcess *Backend::runRead(const QString &key, const QString &program, const QStringList &args, Completion done) {
+QProcess *Backend::runRead(const QString &key, const QString &program, const QStringList &args, Completion done, int timeoutMilliseconds) {
     if (m_reads.contains(key)) return nullptr;
     m_reads.insert(key);
     auto process = new QProcess(this);
@@ -309,7 +331,7 @@ QProcess *Backend::runRead(const QString &key, const QString &program, const QSt
         timeout->stop();
         const auto output = process->readAllStandardOutput().left(1024 * 1024);
         QString error = QString::fromLocal8Bit(process->readAllStandardError()).trimmed().left(2000);
-        if (process->property("timed-out").toBool()) error = "Il servizio non ha risposto entro 10 secondi.";
+        if (process->property("timed-out").toBool()) error = "Il componente non ha risposto entro il tempo previsto.";
         if (process->error() == QProcess::FailedToStart) error = "Il componente richiesto non è disponibile. Verifica l'installazione di Aether.";
         else if (exitCode != 0 && error.isEmpty()) error = process->errorString();
         m_reads.remove(key);
@@ -325,7 +347,7 @@ QProcess *Backend::runRead(const QString &key, const QString &program, const QSt
         process->setProperty("timed-out", true);
         process->kill();
     });
-    timeout->start(10000);
+    timeout->start(std::clamp(timeoutMilliseconds, 1000, 90000));
     process->start(program, args);
     return process;
 }
@@ -586,6 +608,105 @@ void Backend::readHardware() {
     });
 }
 
+void Backend::readHealth() {
+    if (m_reads.contains("health")) return;
+    m_health["loading"] = true;
+    emit healthChanged();
+    runRead("health", diagnosticsCommand, {}, [this](bool ok, const QByteArray &data, const QString &error) {
+        const auto report = jsonObject(data);
+        if (ok && report.value("schema_version").toInt() == 2 && report.value("kind").toString() == "aurora-local-diagnostics") {
+            m_health = report;
+            m_health["available"] = true;
+        } else {
+            m_health = {{"available", false}, {"error", error.isEmpty() ? "Il componente diagnostico non ha restituito un rapporto valido." : error}};
+        }
+        m_health["loading"] = false;
+        emit healthChanged();
+    });
+}
+
+void Backend::startBenchmark(int seconds) {
+    if (benchmarking()) return;
+    if (!QSet<int>{15, 30, 60}.contains(seconds) || !m_actions.value("power").toBool()) {
+        notify("Scegli una misura di 15, 30 o 60 secondi su un sistema con Aether Power.", true); return;
+    }
+    m_benchmarkCancelled = false;
+    m_benchmarkProcess = runRead("benchmark", powerCommand, {"benchmark", "--duration", QString::number(seconds)},
+        [this](bool ok, const QByteArray &data, const QString &error) {
+            m_benchmarkProcess = nullptr;
+            const auto result = jsonObject(data);
+            if (m_benchmarkCancelled) notify("Misurazione interrotta. Il sistema non è stato modificato.");
+            else if (ok && result.value("kind").toString() == "on-demand-power-benchmark" && result.value("sample_count").toInt() > 0) {
+                m_benchmark = result;
+                notify("Misurazione completata. Il risultato si può includere nel rapporto locale.");
+            } else notify(error.isEmpty() ? "Misurazione non disponibile. Nessun valore è stato inventato." : error, true);
+            emit healthChanged();
+        }, (seconds + 15) * 1000);
+    emit healthChanged();
+}
+
+void Backend::cancelBenchmark() {
+    if (!m_benchmarkProcess) return;
+    m_benchmarkCancelled = true;
+    m_benchmarkProcess->kill();
+}
+
+void Backend::readAssistant() {
+    if (assistantBusy() || m_reads.contains("assistant-status")) return;
+    m_assistant["loading"] = true;
+    emit assistantChanged();
+    runRead("assistant-status", m_assistantProgram, {"status"}, [this](bool ok, const QByteArray &data, const QString &error) {
+        const auto report = jsonObject(data);
+        if (report.value("schema_version").toInt() == 1) m_assistant = report;
+        else m_assistant = {{"available", false}, {"state", "unavailable"}, {"models", QVariantList{}},
+            {"error", QVariantMap{{"message", error.isEmpty() ? "Il componente Assistant non è disponibile." : error}}}};
+        if (!ok) m_assistant["available"] = false;
+        m_assistant["loading"] = false;
+        emit assistantChanged();
+    });
+}
+
+void Backend::askAssistant(const QString &model, const QString &prompt, bool consent) {
+    if (assistantBusy()) return;
+    const auto bytes = prompt.toUtf8();
+    if (!consent || prompt.trimmed().isEmpty() || bytes.size() > 8192 || prompt.contains(QChar(0))) {
+        notify("Scrivi una domanda entro 8 KiB e autorizza l'invio al modello locale.", true); return;
+    }
+    const auto models = m_assistant.value("models").toList();
+    const bool known = std::any_of(models.cbegin(), models.cend(), [&model](const QVariant &entry) { return entry.toMap().value("name").toString() == model; });
+    if (!known || !m_assistant.value("available").toBool()) {
+        notify("Scegli un modello locale disponibile. Aggiorna lo stato se hai appena configurato il motore.", true); return;
+    }
+    m_assistantCancelled = false;
+    m_assistantReply.clear();
+    m_assistant["error"] = QVariantMap{};
+    m_assistantProcess = runRead("assistant-chat", m_assistantProgram, {"chat", "--model", model, "--enable", "--stdin"},
+        [this](bool ok, const QByteArray &data, const QString &error) {
+            m_assistantProcess = nullptr;
+            const auto response = jsonObject(data);
+            if (m_assistantCancelled) {
+                m_assistant["error"] = QVariantMap{{"message", "Richiesta chiusa. Nessuna risposta è stata acquisita; il runtime locale gestisce l'arresto del modello."}};
+            } else if (ok && response.value("state").toString() == "success" && response.value("response").typeId() == QMetaType::QString) {
+                m_assistantReply = response.value("response").toString().left(65536);
+                m_assistant["error"] = QVariantMap{};
+            } else {
+                auto details = response.value("error").toMap();
+                if (details.value("message").toString().isEmpty()) details["message"] = error.isEmpty() ? "Il modello locale non ha restituito una risposta." : error;
+                m_assistant["error"] = details;
+            }
+            emit assistantChanged();
+        }, 75000);
+    // Prompt text never enters argv, shell commands, diagnostics or log files.
+    if (m_assistantProcess) { m_assistantProcess->write(bytes); m_assistantProcess->closeWriteChannel(); }
+    emit assistantChanged();
+}
+
+void Backend::cancelAssistant() {
+    if (!m_assistantProcess) return;
+    m_assistantCancelled = true;
+    m_assistantProcess->kill();
+}
+
 void Backend::readCompatibility() {
     if (m_reads.contains("compatibility")) return;
     QVariantList components;
@@ -837,11 +958,12 @@ void Backend::openAction(const QString &action) {
     }
     auto command = launchers().value(action);
     if (action == "steam") command.program = executable("/usr/games/steam") ? "/usr/games/steam" : "/usr/bin/steam";
+    if (action == "passwords") command.program = executable("/usr/bin/kwalletmanager6") ? "/usr/bin/kwalletmanager6" : "/usr/bin/kwalletmanager5";
     if (!QProcess::startDetached(command.program, command.args)) notify("Impossibile avviare l'applicazione.", true);
 }
 
 void Backend::openControl(const QString &page) {
-    static const QSet<QString> pages={"overview","control","power","monitor","storage","updates","apps","appearance","security","about","gaming","recovery"};
+    static const QSet<QString> pages={"overview","control","power","monitor","storage","updates","apps","appearance","security","about","gaming","recovery","health","assistant"};
     if(!pages.contains(page))return;
     if(m_applicationMode=="control"){setPage(page);return;}
     if(!QProcess::startDetached(QCoreApplication::applicationFilePath(),{"--page",page}))notify("Impossibile aprire Aether Control.",true);
@@ -981,26 +1103,24 @@ void Backend::cancelOperation() {
 }
 
 void Backend::exportDiagnostics() {
-    runRead("doctor", powerCommand, {"doctor", "--json"}, [this](bool ok, const QByteArray &data, const QString &error) {
-        auto systemReport = m_system;
-        systemReport.remove("homeUrl");
-        QJsonObject report{
-            {"created_at", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
-            {"application", QString("Aether Control ") + AETHER_CONTROL_VERSION},
-            {"system", QJsonObject::fromVariantMap(systemReport)},
-            {"power", QJsonObject::fromVariantMap(m_power)},
-            {"monitor", QJsonObject::fromVariantMap(m_monitor)},
-            {"doctor", ok ? QJsonObject::fromVariantMap(jsonObject(data)) : QJsonObject{{"error", error}}}
-        };
+    runRead("export-health", diagnosticsCommand, {}, [this](bool ok, const QByteArray &data, const QString &error) {
+        const auto document = QJsonDocument::fromJson(data);
+        if (!ok || !document.isObject() || document.object().value("kind").toString() != "aurora-local-diagnostics") {
+            notify(error.isEmpty() ? "Il rapporto diagnostico non è disponibile." : error, true); return;
+        }
+        auto report = document.object();
+        if (!m_benchmark.isEmpty()) report["benchmark"] = QJsonObject::fromVariantMap(m_benchmark);
         auto folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
         if (folder.isEmpty()) folder = QDir::homePath();
         if (!QDir().mkpath(folder)) { notify("Non posso creare la cartella dei documenti.", true); return; }
-        const auto path = folder + "/Aether-report-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".json";
-        QSaveFile file(path);
-        if (!file.open(QIODevice::WriteOnly) || file.write(QJsonDocument(report).toJson()) < 0 || !file.commit()) {
-            notify("Impossibile salvare il rapporto: " + file.errorString(), true); return;
+        const auto path = folder + "/Aether-report-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + "-" + QUuid::createUuid().toString(QUuid::WithoutBraces).left(8) + ".json";
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) { notify("Impossibile creare il rapporto: " + file.errorString(), true); return; }
+        const auto encoded = QJsonDocument(report).toJson();
+        if (!file.setPermissions(QFile::ReadOwner | QFile::WriteOwner) || file.write(encoded) != encoded.size() || !file.flush()) {
+            file.close(); file.remove(); notify("Impossibile salvare il rapporto completo.", true); return;
         }
-        notify("Rapporto salvato: " + path);
+        notify("Rapporto locale salvato: " + path + ". Controllalo prima di condividerlo.");
     });
 }
 

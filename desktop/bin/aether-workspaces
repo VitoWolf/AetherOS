@@ -1,0 +1,388 @@
+#!/usr/bin/python3
+"""Aether Spaces: explicit, unprivileged operations on the running Plasma session.
+
+No compositor, KWin script, configuration writer, or background process is
+installed by this helper. See docs/SPACES.it.md for the Plasma 6.3 API baseline.
+SPDX-License-Identifier: GPL-3.0-or-later
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import time
+import unicodedata
+
+KWIN = "org.kde.KWin"
+VD_PATH = "/VirtualDesktopManager"
+VD_IFACE = "org.kde.KWin.VirtualDesktopManager"
+ACCEL = "org.kde.kglobalaccel"
+ACCEL_PATH = "/component/kwin"
+ACCEL_IFACE = "org.kde.kglobalaccel.Component"
+RUNNER = "org.kde.krunner"
+MAX_CREATE_DESKTOPS = 16
+MAX_REPLY = 256 * 1024
+TIMEOUT = 4
+SCHEMA_VERSION = 1
+
+
+class SpacesError(RuntimeError):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+def run(arguments: list[str], env: dict[str, str]) -> str:
+    """Never interpret an argument as shell text; bound time and reply size."""
+    try:
+        result = subprocess.run(arguments, env=env, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                encoding="utf-8", errors="replace", timeout=TIMEOUT,
+                                check=False, shell=False)
+    except subprocess.TimeoutExpired as exc:
+        raise SpacesError("timeout", "La sessione non ha risposto entro 4 secondi.") from exc
+    except OSError as exc:
+        raise SpacesError("dependency_unavailable", "Impossibile eseguire il client D-Bus.") from exc
+    if result.returncode:
+        # Do not echo bus addresses, process environments or unrestricted stderr.
+        raise SpacesError("dbus_error", "La chiamata D-Bus è fallita: servizio non disponibile o operazione rifiutata.")
+    if len(result.stdout) > MAX_REPLY:
+        raise SpacesError("invalid_reply", "La risposta della sessione supera il limite previsto.")
+    return result.stdout.strip()
+
+
+def session_environment(source: dict[str, str] | None = None) -> dict[str, str]:
+    env = dict(os.environ if source is None else source)
+    address = env.get("DBUS_SESSION_BUS_ADDRESS", "")
+    if address and "autolaunch:" in address:
+        raise SpacesError("session_unavailable", "È necessario il bus di una sessione Plasma già aperta.")
+    if not address:
+        runtime = env.get("XDG_RUNTIME_DIR", "")
+        candidate = Path(runtime) / "bus"
+        try:
+            info = candidate.stat() if runtime and Path(runtime).is_absolute() else None
+        except OSError:
+            info = None
+        if info is None or not stat.S_ISSOCK(info.st_mode) or info.st_uid != os.getuid():
+            raise SpacesError("session_unavailable", "Nessuna sessione utente D-Bus disponibile. Eseguire dentro Plasma, senza sudo.")
+        env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=" + str(candidate)
+    env["LC_ALL"] = "C.UTF-8"
+    return env
+
+
+def find_qdbus(env: dict[str, str], runner=run) -> str | None:
+    candidates = [shutil.which(name) for name in ("qdbus6", "qdbus-qt6")]
+    candidates += ["/usr/lib/qt6/bin/qdbus", "/usr/lib64/qt6/bin/qdbus", shutil.which("qdbus")]
+    seen = set()
+    for candidate in candidates:
+        if not candidate or candidate in seen or not os.access(candidate, os.X_OK):
+            continue
+        seen.add(candidate)
+        try:
+            help_text = runner([candidate, "--help"], env)
+        except SpacesError:
+            continue  # In particular, an unconfigured qtchooser is not qdbus.
+        if "--literal" in help_text and "servicename" in help_text:
+            return candidate
+    return None
+
+
+def decode_reply(raw: str, signature: str, *, method: bool = False):
+    """busctl properties contain a value; method replies contain an argument list."""
+    try:
+        value = json.loads(raw)
+    except (ValueError, TypeError) as exc:
+        raise SpacesError("invalid_reply", "Risposta D-Bus JSON non valida.") from exc
+    if not isinstance(value, dict) or value.get("type") != signature or "data" not in value:
+        raise SpacesError("invalid_reply", "Il tipo della risposta D-Bus non corrisponde all’API prevista.")
+    data = value["data"]
+    if method:
+        if not isinstance(data, list) or len(data) != 1:
+            raise SpacesError("invalid_reply", "Numero di risultati D-Bus inatteso.")
+        data = data[0]
+    if signature == "b" and type(data) is not bool:
+        raise SpacesError("invalid_reply", "Risposta booleana D-Bus non valida.")
+    if signature == "s" and not isinstance(data, str):
+        raise SpacesError("invalid_reply", "Risposta testuale D-Bus non valida.")
+    if signature == "as" and (not isinstance(data, list) or any(not isinstance(item, str) for item in data)):
+        raise SpacesError("invalid_reply", "Elenco D-Bus non valido.")
+    return data
+
+
+class SessionBus:
+    def __init__(self, *, env=None, runner=run, busctl=None, qdbus=None):
+        self.env = session_environment(env)
+        self.runner = runner
+        self.busctl = busctl or shutil.which("busctl")
+        if not self.busctl:
+            raise SpacesError("dependency_unavailable", "Manca busctl (pacchetto systemd), necessario per leggere i desktop in modo sicuro.")
+        self.qdbus = qdbus if qdbus is not None else find_qdbus(self.env, runner)
+
+    def _busctl(self, arguments: list[str]) -> str:
+        return self.runner([self.busctl, "--user", "--no-pager", "--timeout=3",
+                            "--auto-start=no", "--json=short", *arguments], self.env)
+
+    def property(self, service: str, path: str, interface: str, name: str, signature: str):
+        raw = self._busctl(["get-property", service, path, interface, name])
+        return decode_reply(raw, signature)
+
+    def method(self, service: str, path: str, interface: str, member: str,
+               signature: str = "", arguments=(), *, result: str | None = None,
+               activate: bool = False):
+        arguments = [str(argument) for argument in arguments]
+        # JSON is required for structured replies. qdbus --literal does not
+        # escape arbitrary QString contents, so it is never parsed here.
+        if result is None and self.qdbus and not activate:
+            self.runner([self.qdbus, service, path, interface + "." + member, *arguments], self.env)
+            return None
+        argv = ["call", service, path, interface, member]
+        if signature:
+            argv += [signature, *arguments]
+        if activate:
+            # Only the explicitly requested KRunner action can activate a service.
+            raw = self.runner([self.busctl, "--user", "--no-pager", "--timeout=3",
+                               "--auto-start=yes", "--json=short", *argv], self.env)
+        else:
+            raw = self._busctl(argv)
+        return decode_reply(raw, result, method=True) if result else None
+
+    def set_current(self, identifier: str):
+        self._busctl(["set-property", KWIN, VD_PATH, VD_IFACE, "current", "s", identifier])
+
+    def names(self, activatable=False) -> list[str]:
+        return self.method("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                           "org.freedesktop.DBus", "ListActivatableNames" if activatable else "ListNames", result="as")
+
+
+def parse_desktops(data) -> list[dict]:
+    if not isinstance(data, list) or not 1 <= len(data) <= 64:
+        raise SpacesError("invalid_reply", "Elenco desktop assente o fuori dai limiti previsti.")
+    result, identifiers, positions = [], set(), set()
+    for item in data:
+        if not isinstance(item, list) or len(item) != 3:
+            raise SpacesError("invalid_reply", "Struttura desktop non valida.")
+        position, identifier, name = item
+        if (type(position) is not int or not 0 <= position < len(data)
+                or not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z0-9._{}:-]{1,128}", identifier)
+                or not isinstance(name, str) or len(name) > 4096
+                or identifier in identifiers or position in positions):
+            raise SpacesError("invalid_reply", "Identità, posizione o nome desktop non valido.")
+        identifiers.add(identifier)
+        positions.add(position)
+        result.append({"index": position + 1, "id": identifier, "name": name})
+    return sorted(result, key=lambda desktop: desktop["index"])
+
+
+def valid_name(value: str) -> str:
+    if any(unicodedata.category(char) in ("Cc", "Cs") for char in value):
+        raise SpacesError("invalid_argument", "Il nome deve contenere da 1 a 80 caratteri, senza caratteri di controllo.")
+    value = value.strip()
+    if not value or len(value) > 80:
+        raise SpacesError("invalid_argument", "Il nome deve contenere da 1 a 80 caratteri, senza caratteri di controllo.")
+    return value
+
+
+class Workspaces:
+    def __init__(self, bus, *, sleeper=time.sleep):
+        self.bus = bus
+        self.sleeper = sleeper
+
+    def require_kwin(self):
+        if KWIN not in self.bus.names():
+            raise SpacesError("kwin_unavailable", "KWin non è attivo sul bus utente. È necessaria una sessione Plasma.")
+
+    def snapshot(self):
+        for attempt in range(2):
+            desktops = parse_desktops(self.bus.property(KWIN, VD_PATH, VD_IFACE, "desktops", "a(iss)"))
+            current = self.bus.property(KWIN, VD_PATH, VD_IFACE, "current", "s")
+            if any(desktop["id"] == current for desktop in desktops):
+                for desktop in desktops:
+                    desktop["current"] = desktop["id"] == current
+                return desktops
+            if attempt == 0:
+                self.sleeper(0.05)  # A concurrent user edit may invalidate one read.
+        raise SpacesError("state_changed", "I desktop sono cambiati durante la lettura; riprovare.")
+
+    @staticmethod
+    def select(desktops, selector: str):
+        matches = [desktop for desktop in desktops if desktop["id"] == selector]
+        if not matches and len(selector) <= 3 and selector.isascii() and selector.isdecimal():
+            matches = [desktop for desktop in desktops if desktop["index"] == int(selector)]
+        if len(matches) != 1:
+            raise SpacesError("invalid_argument", "Desktop non trovato: usare l’indice da 1 o l’ID restituito da list.")
+        return matches[0]
+
+    def capabilities(self):
+        names = self.bus.names()
+        result = {name: {"available": False, "reason": "Non disponibile nella sessione corrente."}
+                  for name in ("overview", "grid", "spotlight")}
+        if KWIN in names and ACCEL in names:
+            try:
+                supported = self.bus.method(KWIN, "/Effects", "org.kde.kwin.Effects", "isEffectSupported", "s", ["overview"], result="b")
+                loaded = self.bus.method(KWIN, "/Effects", "org.kde.kwin.Effects", "isEffectLoaded", "s", ["overview"], result="b")
+                shortcuts = self.bus.method(ACCEL, ACCEL_PATH, ACCEL_IFACE, "shortcutNames", result="as")
+                for name, action in (("overview", "Overview"), ("grid", "Grid View")):
+                    available = supported and loaded and action in shortcuts
+                    reason = "" if available else ("L’effetto panoramica è disattivato o non supportato." if not supported or not loaded else "Azione non esposta da questa versione di KWin.")
+                    result[name] = {"available": available, "reason": reason}
+            except SpacesError as exc:
+                for name in ("overview", "grid"):
+                    result[name]["reason"] = str(exc)
+        try:
+            runner_available = RUNNER in names or RUNNER in self.bus.names(activatable=True)
+            result["spotlight"] = {"available": runner_available, "reason": "" if runner_available else "KRunner non è disponibile nella sessione."}
+        except SpacesError as exc:
+            result["spotlight"]["reason"] = str(exc)
+        return result
+
+    def overview(self, grid=False):
+        action = "grid" if grid else "overview"
+        capability = self.capabilities()[action]
+        if not capability["available"]:
+            raise SpacesError("unsupported", capability["reason"])
+        self.bus.method(ACCEL, ACCEL_PATH, ACCEL_IFACE, "invokeShortcut", "s", ["Grid View" if grid else "Overview"])
+        # KGlobalAccel acknowledges the request, not completion of rendering.
+        return {"requested": True, "renderVerified": False, "provider": "KWin"}
+
+    def spotlight(self, query=""):
+        if len(query) > 512 or any(unicodedata.category(char) in ("Cc", "Cs") for char in query):
+            raise SpacesError("invalid_argument", "La ricerca deve contenere al massimo 512 caratteri e nessun carattere di controllo.")
+        if not self.capabilities()["spotlight"]["available"]:
+            raise SpacesError("unsupported", "KRunner non è disponibile nella sessione.")
+        self.bus.method(RUNNER, "/App", "org.kde.krunner.App", "query" if query else "display",
+                        "s" if query else "", [query] if query else [], activate=True)
+        return {"requested": True, "renderVerified": False, "provider": "KRunner"}
+
+    def _verified(self, predicate):
+        for attempt in range(5):
+            desktops = self.snapshot()
+            match = predicate(desktops)
+            if match:
+                return match
+            if attempt < 4:
+                self.sleeper(0.08)
+        raise SpacesError("not_confirmed", "La sessione non ha confermato il cambiamento. Nessun secondo tentativo di modifica è stato eseguito.")
+
+    def switch(self, selector):
+        desktop = self.select(self.snapshot(), selector)
+        if desktop["current"]:
+            return {"changed": False, "desktop": desktop}
+        self.bus.set_current(desktop["id"])
+        after = self._verified(lambda rows: next((row for row in rows if row["id"] == desktop["id"] and row["current"]), None))
+        return {"changed": True, "desktop": after}
+
+    def rename(self, selector, name):
+        name = valid_name(name)
+        desktop = self.select(self.snapshot(), selector)
+        if desktop["name"] == name:
+            return {"changed": False, "desktop": desktop}
+        self.bus.method(KWIN, VD_PATH, VD_IFACE, "setDesktopName", "ss", [desktop["id"], name])
+        after = self._verified(lambda rows: next((row for row in rows if row["id"] == desktop["id"] and row["name"] == name), None))
+        return {"changed": True, "desktop": after}
+
+    def create(self, name, position=None):
+        name = valid_name(name)
+        before = self.snapshot()
+        if len(before) >= MAX_CREATE_DESKTOPS:
+            raise SpacesError("limit_reached", f"Creazione limitata a {MAX_CREATE_DESKTOPS} desktop. Nessun desktop esistente viene rimosso.")
+        position = len(before) + 1 if position is None else position
+        if type(position) is not int or not 1 <= position <= len(before) + 1:
+            raise SpacesError("invalid_argument", "La posizione deve essere compresa fra 1 e il numero di desktop più 1.")
+        ids = {desktop["id"] for desktop in before}
+        self.bus.method(KWIN, VD_PATH, VD_IFACE, "createDesktop", "us", [position - 1, name])
+        def find_created(rows):
+            if len(rows) != len(before) + 1 or not ids.issubset({row["id"] for row in rows}):
+                return None
+            new = [row for row in rows if row["id"] not in ids and row["name"] == name and row["index"] == position]
+            return new[0] if len(new) == 1 else None
+        return {"changed": True, "desktop": self._verified(find_created)}
+
+
+def parser():
+    result = argparse.ArgumentParser(description="Aether Spaces — desktop virtuali reali della sessione Plasma, senza sudo.")
+    result.add_argument("--json", action="store_true", help="Risposta JSON stabile per le applicazioni")
+    commands = result.add_subparsers(dest="command")
+    for command, help_text in (("overview", "Apri la panoramica KWin (predefinito)"), ("grid", "Apri la griglia, se disponibile"),
+                               ("status", "Verifica sessione e funzionalità"), ("list", "Elenca i desktop"),
+                               ("current", "Mostra il desktop corrente"), ("switch", "Passa a un desktop"),
+                               ("create", "Crea esplicitamente un desktop"), ("rename", "Rinomina un desktop"),
+                               ("spotlight", "Apri la ricerca KRunner")):
+        sub = commands.add_parser(command, help=help_text)
+        sub.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+        if command in ("switch", "rename"):
+            sub.add_argument("desktop", help="Indice da 1 oppure ID")
+        if command in ("create", "rename"):
+            sub.add_argument("name", help="Nome del desktop, da 1 a 80 caratteri")
+        if command == "create":
+            sub.add_argument("--position", type=int, help="Posizione da 1; predefinito: in fondo")
+        if command == "spotlight":
+            sub.add_argument("query", nargs="?", default="", help="Testo della ricerca, senza eseguirne i risultati")
+    return result
+
+
+def display_result(payload, json_output=False):
+    if json_output:
+        print(json.dumps(payload, ensure_ascii=False))
+    elif not payload["ok"]:
+        print("Aether Spaces: " + payload["error"]["message"], file=sys.stderr)
+    elif "desktops" in payload:
+        for desktop in payload["desktops"]:
+            name = json.dumps(desktop["name"], ensure_ascii=False)
+            print(f"{'*' if desktop['current'] else ' '} {desktop['index']:2}  {name}  [{desktop['id']}]")
+        if "capabilities" in payload:
+            for name, capability in payload["capabilities"].items():
+                print(f"{name}: {'disponibile' if capability['available'] else capability['reason']}")
+    elif "desktop" in payload:
+        desktop = payload["desktop"]
+        print(f"{desktop['index']}: {json.dumps(desktop['name'], ensure_ascii=False)} [{desktop['id']}]")
+    else:
+        print("Richiesta inviata a " + payload.get("provider", "Plasma") + ".")
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    command = args.command or "overview"
+    payload = {"schemaVersion": SCHEMA_VERSION, "command": command}
+    try:
+        if command not in ("status", "list", "current") and os.geteuid() == 0:
+            raise SpacesError("root_not_allowed", "Eseguire Spaces nella propria sessione Plasma, senza sudo.")
+        bus = SessionBus()
+        workspaces = Workspaces(bus)
+        workspaces.require_kwin()
+        if command in ("status", "list", "current"):
+            desktops = workspaces.snapshot()
+            result = {"desktop": next(row for row in desktops if row["current"])} if command == "current" else {"desktops": desktops}
+            if command == "status":
+                result.update(available=True, sessionType=os.environ.get("XDG_SESSION_TYPE", "unknown"),
+                              transport="qdbus+busctl" if bus.qdbus else "busctl", capabilities=workspaces.capabilities(),
+                              createLimit=MAX_CREATE_DESKTOPS)
+        elif command in ("overview", "grid"):
+            result = workspaces.overview(grid=command == "grid")
+        elif command == "spotlight":
+            result = workspaces.spotlight(args.query)
+        elif command == "switch":
+            result = workspaces.switch(args.desktop)
+        elif command == "rename":
+            result = workspaces.rename(args.desktop, args.name)
+        else:
+            result = workspaces.create(args.name, args.position)
+        payload.update(ok=True, **result)
+    except SpacesError as exc:
+        payload.update(ok=False, error={"code": exc.code, "message": str(exc)})
+        if command == "status":
+            payload["available"] = False
+        display_result(payload, args.json)
+        return 2 if exc.code == "invalid_argument" else 1
+    display_result(payload, args.json)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

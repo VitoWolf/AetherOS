@@ -1,6 +1,6 @@
 # Aether native applications
 
-A compiled Qt 6 / C++ / QML desktop application for Aether OS `1.0.0-rc.4`.
+A compiled Qt 6 / C++ / QML desktop application for Aether OS `1.0.0-rc.4+aurora.1` (Aurora development).
 It is a real native client, not a WebView, browser mockup or resident service.
 The interface is in Italian. The release is explicitly a candidate pending
 hardware validation; neither a battery-life figure nor stable certification
@@ -8,12 +8,12 @@ is invented.
 
 ## Prism / VITO DESIGN SYSTEM interface
 
-The twelve Control sections share semantic tokens embedded directly from
+The Control sections share semantic tokens embedded directly from
 `design/vds-aether.json`, with an original Prism illustration, frosted sidebar,
 colored navigation symbols, native typography and responsive grouped controls.
 Light is the default only when there is no explicit appearance preference. Dark
 and OLED preferences remain supported. There is also a native File window and
-a Welcome application; all three use the same compiled executable and each has
+a Welcome application and a local Notes application; all four use the same compiled executable and each has
 its own single-instance session D-Bus service. `Ctrl+K`
 opens a searchable command palette for sections and installed apps; `Ctrl+R`
 refreshes the current section. The minimum window is 820 × 640 pixels.
@@ -107,6 +107,45 @@ at most 32 KiB from files up to 1 MiB. There is no recursive index or daemon.
 A directory watcher coalesces updates while the window is active and records a
 dirty flag while hidden; it does not run periodic scans.
 
+## Native Aether Notes (Aurora development)
+
+`aether-control --app notes` opens a local notebook with title/body search,
+pinned notes, reversible archive, UTF-8 import and Markdown export. A 700 ms
+single-shot debounce commits a private JSON document using `QSaveFile` with no
+direct-write fallback. A process lock and saved-content hash reject concurrent
+writers and external modifications. A failed save keeps the text open; a corrupt
+archive is never silently replaced. Export uses a new file and never overwrites.
+The store is limited to 500 notes, 1 MiB per body and 16 MiB total. It is local
+plaintext with private permissions, not an encrypted vault or a cloud service.
+Imports reject symlinks, special files, oversized content and invalid UTF-8.
+
+## Local health and measurement
+
+The Health section (`--page health`) calls the read-only local diagnostics helper.
+Explainable rules show observations, evidence requiring attention and unknown
+conditions separately. The helper does not contact update servers or change any
+setting. Passive measurements run only after choosing 15, 30 or 60 seconds; they
+can be cancelled and do not stress the hardware or change power profiles.
+Diagnostic exports use an explicit nested field allowlist, private permissions
+and a new filename; usernames, paths, command logs and private repository URLs
+are excluded. Missing battery watts are reported as unavailable.
+
+See [the Aurora implementation matrix](../docs/AURORA-STATUS.it.md) for precise
+boundaries between new native code, integrated KDE engines and future work.
+
+## Optional local Assistant
+
+The Assistant section (`--page assistant`) lists already installed local Ollama
+models. A person must select a model, enter a question and consent before each
+submission. The bounded prompt travels on stdin, not command-line arguments;
+answers are plain text and are never interpreted as system commands. Aether does
+not install Ollama, download a model, scan files or persist chat history. The
+helper restricts transport to loopback and rejects cloud model metadata. Missing
+runtime/models are explicit states, not demonstration answers. A session can
+cancel its request; the local model runtime controls its own compute lifecycle.
+See the [Aurora matrix](../docs/AURORA-STATUS.it.md) and the dedicated assistant
+[assistant guide](../docs/ASSISTANT.it.md) for configuration and limits.
+
 ## Native Welcome
 
 `aether-control --app welcome` opens a three-step introduction with real
@@ -161,7 +200,7 @@ sh apps/install-apps.sh /absolute/path/to/rootfs apps/build
 
 Inside an already isolated build chroot, `ROOTFS=/` is supported intentionally.
 `install-apps.sh ROOTFS BUILD_DIR` installs the binary, desktop entry, icon and
-README, File and Welcome launchers, plus hidden Power/Recovery/Gaming/Appearance
+README, File, Welcome and Notes launchers, plus hidden Power/Recovery/Gaming/Appearance
 desktop entry points for the Plasma quick center. It does not change APT or host system configuration.
 
 ## Runtime verification
@@ -185,7 +224,7 @@ remote backup sources are rejected.
 Additional native tests cover no-replace renames/copies, broken links, navigation,
 filtering, canceled-copy cleanup, inactive directory-watcher behavior and
 nonblocking preview rejection of FIFOs (including a replacement race), symlinks,
-large files and non-raster formats. `apps/tests/render_native.py` loads all three
+large files and non-raster formats. `apps/tests/render_native.py` loads all four
 applications and Control pages in light/dark/OLED with isolated preferences,
 checks QML warnings, and produces real software-rendered screenshots. It does
 not substitute invented telemetry; RAM visible there belongs to the build host.

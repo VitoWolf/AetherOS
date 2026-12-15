@@ -29,10 +29,13 @@
     <file>qml/pages/About.qml</file>
     <file>qml/pages/Recovery.qml</file>
     <file>qml/pages/Gaming.qml</file>
+    <file>qml/pages/Health.qml</file>
+    <file>qml/pages/Assistant.qml</file>
     <file>data/prism.svg</file>
     <file>data/folder.svg</file>
     <file>qml/FilesWindow.qml</file>
     <file>qml/WelcomeWindow.qml</file>
+    <file>qml/NotesWindow.qml</file>
     <file>qml/WindowButtons.qml</file>
     <file>qml/WindowResize.qml</file>
     <file>qml/IconBadge.qml</file>

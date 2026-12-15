@@ -32,6 +32,12 @@ class Backend final : public QObject {
     Q_PROPERTY(QVariantMap maintenance READ maintenance NOTIFY maintenanceChanged)
     Q_PROPERTY(QVariantMap hardware READ hardware NOTIFY hardwareChanged)
     Q_PROPERTY(QVariantMap compatibility READ compatibility NOTIFY compatibilityChanged)
+    Q_PROPERTY(QVariantMap health READ health NOTIFY healthChanged)
+    Q_PROPERTY(QVariantMap benchmark READ benchmark NOTIFY healthChanged)
+    Q_PROPERTY(bool benchmarking READ benchmarking NOTIFY healthChanged)
+    Q_PROPERTY(QVariantMap assistant READ assistant NOTIFY assistantChanged)
+    Q_PROPERTY(QString assistantReply READ assistantReply NOTIFY assistantChanged)
+    Q_PROPERTY(bool assistantBusy READ assistantBusy NOTIFY assistantChanged)
     Q_PROPERTY(bool glassEnabled READ glassEnabled NOTIFY themeChanged)
     Q_PROPERTY(QVariantMap actions READ actions NOTIFY actionsChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY operationChanged)
@@ -63,6 +69,12 @@ public:
     QVariantMap maintenance() const { return m_maintenance; }
     QVariantMap hardware() const { return m_hardware; }
     QVariantMap compatibility() const { return m_compatibility; }
+    QVariantMap health() const { return m_health; }
+    QVariantMap benchmark() const { return m_benchmark; }
+    bool benchmarking() const { return m_benchmarkProcess != nullptr; }
+    QVariantMap assistant() const { return m_assistant; }
+    QString assistantReply() const { return m_assistantReply; }
+    bool assistantBusy() const { return m_assistantProcess != nullptr; }
     bool glassEnabled() const;
     void setCompositorBlurAvailable(bool available);
     QVariantMap actions() const { return m_actions; }
@@ -98,6 +110,10 @@ public:
     Q_INVOKABLE void startBackup(const QUrl &source, const QUrl &destination);
     Q_INVOKABLE void cancelOperation();
     Q_INVOKABLE void exportDiagnostics();
+    Q_INVOKABLE void startBenchmark(int seconds);
+    Q_INVOKABLE void cancelBenchmark();
+    Q_INVOKABLE void askAssistant(const QString &model, const QString &prompt, bool consent);
+    Q_INVOKABLE void cancelAssistant();
     Q_INVOKABLE void clearNotification();
 
 signals:
@@ -112,6 +128,8 @@ signals:
     void maintenanceChanged();
     void compatibilityChanged();
     void hardwareChanged();
+    void healthChanged();
+    void assistantChanged();
     void actionsChanged();
     void operationChanged();
     void notificationChanged();
@@ -124,7 +142,7 @@ private slots:
 private:
     friend class BackendPolicyTestAccess;
     using Completion = std::function<void(bool, const QByteArray &, const QString &)>;
-    QProcess *runRead(const QString &key, const QString &program, const QStringList &args, Completion done);
+    QProcess *runRead(const QString &key, const QString &program, const QStringList &args, Completion done, int timeoutMilliseconds = 10000);
     void runOperation(const QString &title, const QString &program, const QStringList &args, bool cancellable = false);
     void notify(const QString &text, bool error = false);
     void updateTimers();
@@ -136,6 +154,8 @@ private:
     void readMaintenance();
     void readCompatibility();
     void readHardware();
+    void readHealth();
+    void readAssistant();
     void readBluetooth();
     void readAppearance();
     void readAppearancePolicy();
@@ -158,11 +178,18 @@ private:
     bool m_appearanceReadPending = false;
     bool m_stopping = false;
     QString m_appearanceStatusProgram = QStringLiteral("/usr/bin/aether-appearance");
+    QString m_assistantProgram = QStringLiteral("/usr/bin/aether-assistant");
     QString m_rendererParentWatch;
     QPointer<QProcess> m_appearanceReadProcess;
     QString m_bluetoothAdapter;
     QVariantMap m_system, m_power, m_monitor, m_controls, m_storage, m_updates, m_security, m_actions;
-    QVariantMap m_maintenance, m_compatibility, m_hardware;
+    QVariantMap m_maintenance, m_compatibility, m_hardware, m_health, m_benchmark;
+    QVariantMap m_assistant;
+    QString m_assistantReply;
+    QPointer<QProcess> m_assistantProcess;
+    bool m_assistantCancelled = false;
+    QPointer<QProcess> m_benchmarkProcess;
+    bool m_benchmarkCancelled = false;
     QTimer m_monitorTimer, m_powerTimer;
     QFileSystemWatcher m_settingsWatch;
     QSet<QString> m_reads;

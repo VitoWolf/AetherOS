@@ -55,7 +55,7 @@ Column {
             Text { text: "Il ripristino di uno snapshot completo del sistema si esegue da un supporto Live. Il recupero automatico Aether descritto sopra protegge invece le transazioni dei componenti Aether."; color: page.c.amber; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.3 }
             RowLayout {
                 AButton { text: "Guida al recupero"; iconName: "help-contents"; enabled: !!backend.actions["recovery-guide"]; onClicked: backend.openAction("recovery-guide") }
-                AButton { text: "Esporta diagnosi"; iconName: "document-save"; enabled: !!backend.actions.power; onClicked: backend.exportDiagnostics() }
+                AButton { text: "Esporta diagnosi"; iconName: "document-save"; enabled: !!backend.actions.diagnostics; onClicked: backend.exportDiagnostics() }
                 Item { Layout.fillWidth: true }
             }
         }

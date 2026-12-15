@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Aether Note
+GenericName=Note locali
+Comment=Scrivi, cerca e conserva le tue idee su questo computer
+Exec=/usr/bin/aether-control --app notes
+Icon=accessories-text-editor
+Terminal=false
+Categories=Office;Utility;TextEditor;
+StartupNotify=true
+StartupWMClass=aether-notes
+Keywords=Note;Notes;Markdown;Appunti;Aurora;

@@ -28,7 +28,7 @@ from typing import Any
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
-VERSION = "1.0.0-rc.4"
+VERSION = "1.0.0-rc.4+aurora.1"
 SAFE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C",
             "DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_MODE": "l"}
 SNAPSHOT_DIR = Path("/.aether-snapshots")

@@ -18,7 +18,7 @@ target_include_directories(aether-metrics PUBLIC src)
 target_compile_options(aether-metrics PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(aether-control
-    src/main.cpp src/Backend.cpp src/Backend.h src/FileManager.cpp src/FileManager.h src/Previews.cpp src/Previews.h src/Symbols.cpp src/Symbols.h resources.qrc)
+    src/main.cpp src/Backend.cpp src/Backend.h src/FileManager.cpp src/FileManager.h src/Notes.cpp src/Notes.h src/Previews.cpp src/Previews.h src/Symbols.cpp src/Symbols.h resources.qrc)
 target_compile_definitions(aether-control PRIVATE AETHER_CONTROL_VERSION="${AETHER_VERSION}")
 target_link_libraries(aether-control PRIVATE aether-metrics
     Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::QuickControls2 Qt6::DBus)
@@ -35,7 +35,7 @@ install(TARGETS aether-control RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES data/org.aetheros.Control.desktop data/org.aetheros.Power.desktop
     data/org.aetheros.Recovery.desktop data/org.aetheros.Gaming.desktop
     data/org.aetheros.Appearance.desktop data/org.aetheros.Files.desktop
-    data/org.aetheros.Welcome.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    data/org.aetheros.Welcome.desktop data/org.aetheros.Notes.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES data/aether-control.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 
 if(BUILD_TESTING)
@@ -53,6 +53,12 @@ if(BUILD_TESTING)
     target_compile_options(test-files PRIVATE -Wall -Wextra -Wpedantic)
     add_test(NAME native-file-operations COMMAND test-files)
     set_tests_properties(native-file-operations PROPERTIES TIMEOUT 30)
+    add_executable(test-notes tests/test_notes.cpp src/Notes.cpp src/Notes.h)
+    target_include_directories(test-notes PRIVATE src)
+    target_link_libraries(test-notes PRIVATE Qt6::Core)
+    target_compile_options(test-notes PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME native-notes-persistence COMMAND test-notes)
+    set_tests_properties(native-notes-persistence PROPERTIES TIMEOUT 10)
     add_executable(test-previews tests/test_previews.cpp src/Previews.cpp src/Previews.h)
     target_include_directories(test-previews PRIVATE src)
     target_link_libraries(test-previews PRIVATE Qt6::Core Qt6::Gui Qt6::Quick)

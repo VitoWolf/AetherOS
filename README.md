@@ -1,6 +1,12 @@
-# Aether OS · Prism
+# Aether OS · Aurora development
 
-**1.0.0-rc.4 — VITO DESIGN SYSTEM, applicazioni native, aggiornamenti protetti.**
+> **Sviluppo Aurora · 1.0.0-rc.4+aurora.1:** questo ramo aggiunge Aether Note nativa, catalogo integrato,
+> Salute e consigli locali, Assistant opzionale, Spaces, misure e verifiche grafiche riproducibili.
+> È una versione di sviluppo distinta da RC4, non una ISO stabile certificata.
+> Consulta la [matrice completa di implementazione e limiti](docs/AURORA-STATUS.it.md).
+
+
+**Base Prism RC4 — VITO DESIGN SYSTEM, applicazioni native, aggiornamenti protetti.**
 
 Aether OS è una distribuzione Live e installabile per PC **x86-64**, basata su
 Debian 13, Plasma 6 e applicazioni native. Il progetto comprende un desktop
@@ -20,11 +26,11 @@ Le modalità Chiaro, Scuro e OLED conservano la stessa gerarchia e gli stessi
 controlli. Il profilo Ultra sostituisce le superfici traslucide del desktop
 con materiali opachi e disattiva la sfocatura.
 
-**Control**, **File** e **Benvenuto** sono interfacce native Qt/C++/QML. File
+**Control**, **File**, **Note** e **Benvenuto** sono interfacce native Qt/C++/QML. File
 gestisce navigazione locale, anteprime raster, ordinamento, cartelle, rinomina,
 copia di file, spostamento e cestino; Dolphin resta disponibile per NAS e
-operazioni avanzate. Il nuovo Control riunisce dodici sezioni reali, compresi
-aggiornamenti, energia, diagnosi hardware e ripristino.
+operazioni avanzate. Control riunisce sezioni dedicate ad aggiornamenti,
+energia, diagnosi hardware, ripristino, salute e assistenza AI locale opzionale.
 
 ## Aggiornamenti senza reinstallare
 
@@ -64,7 +70,7 @@ personali richiedono le rispettive procedure di backup e ripristino.
 
 | Cartella | Contenuto |
 |---|---|
-| `apps/` | Control, File e Benvenuto originali, C++/Qt 6/QML e test |
+| `apps/` | Control, File, Note e Benvenuto originali, C++/Qt 6/QML e test |
 | `design/` | Token VITO DESIGN SYSTEM condivisi e provenienza |
 | `desktop/` | Tema, Launchpad, centro rapido, pannelli, Island MPRIS, wallpaper e accesso SDDM |
 | `system/` | Profili TLP, telemetria, diagnostica, manutenzione APT, OTA protetto e snapshot Btrfs |

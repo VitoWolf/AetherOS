@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = '1.0.0~rc4'
+VERSION = '1.0.0~rc4+aurora.1'
 PACKAGES = {'aether-runtime', 'aether-release', 'aether-power', 'aether-desktop', 'aether-control', 'aether-update'}
 REQUIRED_PREVIOUS = {'aether-power', 'aether-desktop', 'aether-control'}
 ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8',
@@ -269,7 +269,7 @@ def main():
             check_battery(json.loads(run(['/usr/bin/aether-power', 'status', '--json'], True).stdout))
             run(APT + ['--assume-yes', '--no-remove', 'install'] + [str(p) for p in local_files], timeout=7200)
             verify_installed()
-    print('\nAether OS 1.0.0-rc.4 installato e versioni dei sei componenti verificate. '
+    print('\nAether OS 1.0.0-rc.4+aurora.1 installato e versioni dei sei componenti verificate. '
           'Salva il lavoro e riavvia dal menu di sistema.\n'
           'La migrazione del desktop verrà applicata al prossimo accesso; il profilo energetico è conservato.\n'
           'Il riavvio non è automatico.', flush=True)

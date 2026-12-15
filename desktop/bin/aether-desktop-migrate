@@ -24,7 +24,10 @@ import subprocess
 import sys
 import tempfile
 
+# VERSION remains the persisted layout generation; a package update alone must
+# not trigger an unnecessary migration of an already migrated RC4 desktop.
 VERSION = "1.0.0-rc.4"
+COMPONENT_VERSION = "1.0.0-rc.4+aurora.1"
 SCRIPT = Path("/usr/share/aether/desktop/rc4-layout.js")
 FILES = ("plasma-org.kde.plasma.desktop-appletsrc", "kdeglobals", "kwinrc",
          "plasmarc", "kglobalshortcutsrc", "aether/appearance.json")
@@ -268,6 +271,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError, ValueError) as error:
         result = {"ok": False, "changed": False, "panels": 0, "backup": None, "message": str(error)}
     result["version"] = VERSION
+    result["component_version"] = COMPONENT_VERSION
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result["ok"] else 2
 

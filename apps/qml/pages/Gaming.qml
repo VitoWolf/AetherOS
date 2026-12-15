@@ -39,7 +39,7 @@ Column {
                 }
             }
             Text {text:"I driver collegati non certificano la compatibilità fisica. Rete, audio, luminosità, sospensione e consumi vanno provati sul computer che userai.";color:page.c.tertiary;font.pixelSize:12;Layout.fillWidth:true;wrapMode:Text.WordWrap;lineHeight:1.3}
-            RowLayout {AButton {text:"Schermi";enabled:!!backend.actions.display;onClicked:backend.openAction("display")} AButton {text:"Rete";enabled:!!backend.actions.network;onClicked:backend.openAction("network")} AButton {text:"Audio";enabled:!!backend.actions.audio;onClicked:backend.openAction("audio")} Item {Layout.fillWidth:true} AButton {text:"Esporta diagnosi";iconName:"document-save";enabled:!!backend.actions.power;onClicked:backend.exportDiagnostics()}}
+            RowLayout {AButton {text:"Schermi";enabled:!!backend.actions.display;onClicked:backend.openAction("display")} AButton {text:"Rete";enabled:!!backend.actions.network;onClicked:backend.openAction("network")} AButton {text:"Audio";enabled:!!backend.actions.audio;onClicked:backend.openAction("audio")} Item {Layout.fillWidth:true} AButton {text:"Esporta diagnosi";iconName:"document-save";enabled:!!backend.actions.diagnostics;onClicked:backend.exportDiagnostics()}}
         }
     }
     GlassCard {

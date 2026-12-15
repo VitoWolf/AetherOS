@@ -17,12 +17,22 @@ jobs:
       - name: Install build and test dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 python3-pyqt6 python3-pil dpkg-dev systemd gnupg gpgv gzip qt6-base-dev qt6-declarative-dev libkf6windowsystem-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript libqt6svg6 qt6-svg-plugins nodejs
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 python3-pyqt6 python3-pil dpkg-dev systemd gnupg gpgv gzip qt6-base-dev qt6-declarative-dev libkf6windowsystem-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript libqt6svg6 qt6-svg-plugins fonts-inter breeze-icon-theme nodejs
       - name: Build native application
         run: |
           cmake -S apps -B .build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON
           cmake --build .build/native --parallel 2
           ctest --test-dir .build/native --output-on-failure
+      - name: Render actual native windows with disposable fixtures
+        run: python3 apps/tests/render_native.py --binary .build/native/aether-control --output dist/native-gallery
+      - name: Preserve native test renders and manifest
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aether-native-gallery
+          path: dist/native-gallery/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Test system, desktop and actual Qt updater
         env:
           QT_QPA_PLATFORM: offscreen

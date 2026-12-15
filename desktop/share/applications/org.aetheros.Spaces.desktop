@@ -1,0 +1,28 @@
+[Desktop Entry]
+Type=Application
+Name=Aether Spaces
+GenericName=Workspace overview
+GenericName[it]=Panoramica degli spazi di lavoro
+Comment=Organize real windows and virtual desktops with Plasma and KWin
+Comment[it]=Organizza finestre e desktop virtuali reali con Plasma e KWin
+Exec=/usr/bin/aether-workspaces
+TryExec=/usr/bin/aether-workspaces
+Icon=preferences-desktop-virtual
+Terminal=false
+StartupNotify=false
+Categories=System;
+Keywords=workspace;desktop;overview;spaces;windows;
+Keywords[it]=spazi;desktop;panoramica;finestre;
+Actions=Grid;Spotlight;
+
+[Desktop Action Grid]
+Name=Desktop grid
+Name[it]=Griglia dei desktop
+Exec=/usr/bin/aether-workspaces grid
+Icon=preferences-desktop-virtual
+
+[Desktop Action Spotlight]
+Name=Search with KRunner
+Name[it]=Cerca con KRunner
+Exec=/usr/bin/aether-workspaces spotlight
+Icon=system-search

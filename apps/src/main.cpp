@@ -2,6 +2,7 @@
 #include "Backend.h"
 #include "Symbols.h"
 #include "FileManager.h"
+#include "Notes.h"
 #include "Previews.h"
 #include <QImageReader>
 #include <QCommandLineParser>
@@ -106,7 +107,7 @@ int main(int argc, char **argv) {
     arguments.setApplicationDescription("Centro di controllo nativo di Aether OS");
     arguments.addHelpOption();
     arguments.addVersionOption();
-    arguments.addOption({"app", "Applicazione nativa: control, files, welcome", "application", "control"});
+    arguments.addOption({"app", "Applicazione nativa: control, files, welcome, notes", "application", "control"});
     arguments.addOption({"folder", "Cartella iniziale per Aether File", "directory", QDir::homePath()});
     arguments.addOption({"page", "Apri una sezione", "page", "overview"});
     arguments.addOption({"window-size", "Dimensioni iniziali (es. 1200x800)", "dimensions"});
@@ -119,11 +120,11 @@ int main(int argc, char **argv) {
     if(arguments.positionalArguments().size()>1)return 4;
     const auto requestedFolder=arguments.positionalArguments().isEmpty()?arguments.value("folder"):arguments.positionalArguments().first();
     const bool explicitFolder=arguments.isSet("folder")||!arguments.positionalArguments().isEmpty();
-    if(!QStringList{"control","files","welcome"}.contains(applicationMode))return 4;
-    const QString desktopId=applicationMode=="files"?"org.aetheros.Files":applicationMode=="welcome"?"org.aetheros.Welcome":"org.aetheros.Control";
+    if(!QStringList{"control","files","welcome","notes"}.contains(applicationMode))return 4;
+    const QString desktopId=applicationMode=="files"?"org.aetheros.Files":applicationMode=="welcome"?"org.aetheros.Welcome":applicationMode=="notes"?"org.aetheros.Notes":"org.aetheros.Control";
     QCoreApplication::setApplicationName("aether-"+applicationMode);
     QGuiApplication::setDesktopFileName(desktopId);
-    QGuiApplication::setApplicationDisplayName(applicationMode=="files"?"Aether File":applicationMode=="welcome"?"Benvenuto in Aether":"Aether Control");
+    QGuiApplication::setApplicationDisplayName(applicationMode=="files"?"Aether File":applicationMode=="welcome"?"Benvenuto in Aether":applicationMode=="notes"?"Aether Note":"Aether Control");
     const bool testing=arguments.isSet("smoke-test")||arguments.isSet("screenshot");
     auto bus=QDBusConnection::sessionBus();
     if(!testing&&bus.isConnected()&&!bus.registerService(desktopId)) {
@@ -135,6 +136,8 @@ int main(int argc, char **argv) {
     Backend backend(nullptr,applicationMode);
     backend.setPage(arguments.value("page"));
     std::unique_ptr<FileManager> files;
+    std::unique_ptr<Notes> notes;
+    if(applicationMode=="notes") notes=std::make_unique<Notes>();
     if(applicationMode=="files") {
         files=std::make_unique<FileManager>();
         if(!files->navigate(requestedFolder)) files->navigate(QDir::homePath());
@@ -142,6 +145,7 @@ int main(int argc, char **argv) {
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("backend", &backend);
     if(files)engine.rootContext()->setContextProperty("files",files.get());
+    if(notes)engine.rootContext()->setContextProperty("notes",notes.get());
     engine.addImageProvider("icons", new IconProvider);
     engine.addImageProvider("symbols", new SymbolProvider);
     engine.addImageProvider("previews", new PreviewProvider);
@@ -150,7 +154,7 @@ int main(int argc, char **argv) {
     QObject::connect(&engine, &QQmlApplicationEngine::warnings, &app, [&qmlWarning](const QList<QQmlError> &) {
         qmlWarning = true;
     });
-    engine.load(QUrl(applicationMode=="files"?"qrc:/qml/FilesWindow.qml":applicationMode=="welcome"?"qrc:/qml/WelcomeWindow.qml":"qrc:/qml/Main.qml"));
+    engine.load(QUrl(applicationMode=="files"?"qrc:/qml/FilesWindow.qml":applicationMode=="welcome"?"qrc:/qml/WelcomeWindow.qml":applicationMode=="notes"?"qrc:/qml/NotesWindow.qml":"qrc:/qml/Main.qml"));
     if (engine.rootObjects().isEmpty()) return 1;
     auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (!window) return 1;
@@ -199,7 +203,7 @@ int main(int argc, char **argv) {
         const bool contrastOk = !darkIcon.isNull() && !lightIcon.isNull() && darkIcon != lightIcon;
         qInfo("Smoke: theme icon contrast %s", contrastOk ? "PASS" : "FAIL");
         if (!contrastOk) qmlWarning = true;
-        const QStringList pages = {"overview", "control", "power", "monitor", "storage", "updates", "apps", "appearance", "security", "about", "recovery", "gaming"};
+        const QStringList pages = {"overview", "control", "power", "monitor", "storage", "updates", "apps", "appearance", "security", "about", "recovery", "gaming", "health", "assistant"};
         for (int i = 0; i < pages.size(); ++i)
             QTimer::singleShot(400 * i, &backend, [&backend, pages, i] { qInfo("Smoke: %s", qPrintable(pages.at(i))); backend.setPage(pages.at(i)); });
         QTimer::singleShot(6000, &app, [&app, &qmlWarning] { app.exit(qmlWarning ? 2 : 0); });
@@ -208,7 +212,7 @@ int main(int argc, char **argv) {
         if(applicationMode=="welcome") {
             QTimer::singleShot(400,window,[window]{window->setProperty("step",1);});
             QTimer::singleShot(1200,window,[window]{window->setProperty("step",2);});
-        } else {
+        } else if(applicationMode=="files") {
             QTimer::singleShot(500,&app,[&files]{
                 files->setViewMode("list");
                 for(int row=0;row<files->count();++row)if(!files->data(files->index(row),FileManager::DirectoryRole).toBool()){files->select(row);break;}

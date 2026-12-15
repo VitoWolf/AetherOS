@@ -31,8 +31,37 @@ public:
         backend.readAppearancePolicy();
     }
     static void request(Backend &backend){backend.readAppearancePolicy();}
+    static void useAssistant(Backend &backend, const QString &path) { backend.m_assistantProgram = path; backend.readAssistant(); }
     static bool watches(const Backend &backend,const QString &path){return backend.m_settingsWatch.directories().contains(path);}
 };
+
+static void checkAssistantBoundary() {
+    QTemporaryDir fixture;
+    QFile helper(fixture.path()+"/assistant-fixture");CHECK(helper.open(QIODevice::WriteOnly));
+    helper.write("#!/usr/bin/python3 -I\nimport json,pathlib,sys,time\np=pathlib.Path(__file__).parent\n"
+                 "if sys.argv[1:]==['status']:\n print(json.dumps({'schema_version':1,'state':'success','available':True,'models':[{'name':'fixture-local'}]}));sys.exit(0)\n"
+                 "(p/'argv.json').write_text(json.dumps(sys.argv[1:]))\n"
+                 "text=sys.stdin.read();(p/'received.txt').write_text(text)\n"
+                 "if (p/'slow').exists():time.sleep(3)\n"
+                 "print(json.dumps({'schema_version':1,'state':'success','response':'Plain <b>text</b> from fixture'}))\n");
+    helper.close();CHECK(helper.setPermissions(QFile::ReadOwner|QFile::WriteOwner|QFile::ExeOwner));
+    Backend local(nullptr,"notes");
+    BackendPolicyTestAccess::useAssistant(local,helper.fileName());eventsFor(150);
+    CHECK(local.assistant().value("available").toBool());
+    const QString prompt="Private prompt with ; $(touch /not-executed) and apostrophe '";
+    local.askAssistant("fixture-local",prompt,false);eventsFor(20);
+    CHECK(!local.assistantBusy());CHECK(!QFileInfo::exists(fixture.path()+"/argv.json"));
+    local.askAssistant("unknown",prompt,true);CHECK(!local.assistantBusy());
+    local.askAssistant("fixture-local",QString(8193,'x'),true);CHECK(!local.assistantBusy());
+    local.askAssistant("fixture-local",prompt,true);eventsFor(170);
+    CHECK(!local.assistantBusy());CHECK(local.assistantReply()=="Plain <b>text</b> from fixture");
+    QFile args(fixture.path()+"/argv.json");CHECK(args.open(QIODevice::ReadOnly));
+    const auto argv=args.readAll();CHECK(!argv.contains("Private prompt"));CHECK(argv.contains("--stdin"));CHECK(argv.contains("--enable"));
+    QFile received(fixture.path()+"/received.txt");CHECK(received.open(QIODevice::ReadOnly));CHECK(QString::fromUtf8(received.readAll())==prompt);
+    QFile slow(fixture.path()+"/slow");CHECK(slow.open(QIODevice::WriteOnly));slow.close();
+    local.askAssistant("fixture-local",prompt,true);eventsFor(80);CHECK(local.assistantBusy());local.cancelAssistant();eventsFor(100);
+    CHECK(!local.assistantBusy());CHECK(local.assistantReply().isEmpty());CHECK(!local.assistant().value("error").toMap().isEmpty());
+}
 
 static void checkAppearancePolicy() {
     QTemporaryDir preferences, state, helper;
@@ -127,6 +156,12 @@ int main(int argc, char **argv) {
     backend.setAutomation("install\n");
     backend.openControl("--help");
     backend.systemAction("not-an-action");
+    backend.startBenchmark(-1);
+    backend.startBenchmark(3600000);
+    CHECK(!backend.benchmarking());
+    backend.askAssistant("unknown", "Question", false);
+    backend.askAssistant("unknown", "Question", true);
+    CHECK(!backend.assistantBusy());
     backend.compatibilityAction("steam; reboot");
     backend.removeSnapshot("../../etc");
     backend.removeSnapshot("aether-20261214T110000Z-12345678\n");
@@ -146,6 +181,12 @@ int main(int argc, char **argv) {
     backend.setPage("gaming");
     CHECK(backend.page() == "gaming");
     CHECK(!backend.sampling());
+    backend.openControl("health");
+    CHECK(backend.page() == "health");
+    CHECK(!backend.sampling());
+    backend.openControl("assistant");
+    CHECK(backend.page() == "assistant");
+    CHECK(!backend.sampling());
     backend.setCompositorBlurAvailable(false);
     CHECK(!backend.glassEnabled());
     CHECK(backend.colors().value("glass").toBool() == false);
@@ -158,8 +199,10 @@ int main(int argc, char **argv) {
     Backend inherited(nullptr,"files");CHECK(inherited.theme()=="dark");inherited.setWindowActive(true);inherited.setPage("monitor");CHECK(!inherited.sampling());
     QDir().mkpath(preferences.path()+"/aether");QFile explicitChoice(preferences.path()+"/aether/appearance.json");CHECK(explicitChoice.open(QIODevice::WriteOnly));explicitChoice.write("{\"scheme\":\"oled\"}");explicitChoice.close();
     Backend configured(nullptr,"files");CHECK(configured.theme()=="oled");CHECK(!configured.sampling());
+    Backend notebook(nullptr,"notes");notebook.setWindowActive(true);notebook.setPage("monitor");CHECK(!notebook.sampling());CHECK(notebook.page()=="notes");
     eventsFor(100); // Let the one-shot capability probes complete before teardown.
     checkAppearancePolicy();
+    checkAssistantBoundary();
 
     std::cout << (failures ? "FAIL " : "PASS ")
         << "monitor lifecycle, command allowlists and local-only backup boundary\n";

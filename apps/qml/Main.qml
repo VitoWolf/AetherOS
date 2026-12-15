@@ -30,7 +30,7 @@ ApplicationWindow {
     readonly property var c: backend.colors
     readonly property bool compact: width < 960
     readonly property int sidebarWidth: compact ? 76 : 230
-    readonly property var pages: ({overview:"Overview", control:"Control", power:"Power", monitor:"Monitor", storage:"Storage", updates:"Updates", apps:"Apps", appearance:"Appearance", security:"Security", about:"About", recovery:"Recovery", gaming:"Gaming"})
+    readonly property var pages: ({overview:"Overview", control:"Control", power:"Power", monitor:"Monitor", storage:"Storage", updates:"Updates", apps:"Apps", appearance:"Appearance", security:"Security", about:"About", recovery:"Recovery", gaming:"Gaming", health:"Health", assistant:"Assistant"})
     readonly property var navigation: [
         {key:"overview", name:"Panoramica", icon:"view-grid", accent:"#6676dc", category:""},
         {key:"control", name:"Centro di controllo", icon:"preferences-system", accent:"#5a91b9", category:""},
@@ -39,6 +39,8 @@ ApplicationWindow {
         {key:"gaming", name:"Gaming e hardware", icon:"input-gaming", accent:"#a57bd4", category:""},
         {key:"power", name:"Energia e batteria", icon:"battery", accent:"#39a880", category:"IL TUO COMPUTER"},
         {key:"monitor", name:"Monitor attività", icon:"utilities-system-monitor", accent:"#35a0a9", category:""},
+        {key:"health", name:"Salute e consigli", icon:"dialog-information", accent:"#7b54cc", category:""},
+        {key:"assistant", name:"Assistant locale", icon:"edit-comment", accent:"#a57bd4", category:""},
         {key:"storage", name:"Archiviazione", icon:"drive-harddisk", accent:"#7f8da4", category:""},
         {key:"updates", name:"Aggiornamenti", icon:"system-software-update", accent:"#5b87d6", category:"SISTEMA"},
         {key:"recovery", name:"Ripristino", icon:"document-revert", accent:"#5ea7b8", category:""},
@@ -51,6 +53,10 @@ ApplicationWindow {
         var apps = [
             {key:"files", name:"Apri Aether File", icon:"system-file-manager", app:true},
             {key:"welcome", name:"Benvenuto in Aether", icon:"help-about", app:true},
+            {key:"notes", name:"Apri Aether Note", icon:"document-edit", app:true},
+            {key:"workspaces", name:"Spaces · Panoramica finestre", icon:"view-grid", app:true},
+            {key:"spotlight", name:"Spotlight · Ricerca desktop", icon:"edit-find", app:true},
+            {key:"connect", name:"Collega dispositivi · KDE Connect", icon:"network-wireless", app:true},
             {key:"browser", name:"Apri Browser", icon:"firefox-esr", app:true},
             {key:"terminal", name:"Apri Terminale", icon:"utilities-terminal", app:true},
             {key:"settings", name:"Impostazioni avanzate", icon:"preferences-system", app:true},

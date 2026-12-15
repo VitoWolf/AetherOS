@@ -28,6 +28,9 @@ install -Dm644 "$system_source/config/aether-recovery-session.desktop" "$system_
 install -Dm644 "$system_source/config/80-aether-recovery.rules" "$system_target/etc/udev/rules.d/80-aether-recovery.rules"
 # No timer enablement here: automatic updates require the user's explicit opt-in.
 install -Dm755 "$system_source/aether_diagnostics.py" "$system_target/usr/bin/aether-diagnostics"
+install -Dm755 "$system_source/aether_assistant.py" "$system_target/usr/bin/aether-assistant"
+install -Dm644 "$system_source/../docs/ASSISTANT.it.md" "$system_target/usr/share/doc/aether-system/ASSISTANT.it.md"
+install -Dm644 "$system_source/../docs/AURORA-STATUS.it.md" "$system_target/usr/share/doc/aether-system/AURORA-STATUS.it.md"
 install -Dm644 "$system_source/config/aether-power.service" "$system_target/usr/lib/systemd/system/aether-power.service"
 install -Dm644 "$system_source/config/10-aether-ddc.conf" "$system_target/usr/lib/systemd/user/plasma-powerdevil.service.d/10-aether-ddc.conf"
 for system_policy in org.aetheros.power.policy org.aetheros.system.policy; do

@@ -19,6 +19,7 @@ install -d "$root/usr/share" "$root/usr/bin" "$root/usr/libexec" \
 cp -R "$base/share/." "$root/usr/share/"
 cp -R "$base/skel/." "$root/etc/skel/"
 install -m 0755 "$base/bin/aether-appearance" "$root/usr/bin/aether-appearance"
+install -m 0755 "$base/bin/aether-workspaces" "$root/usr/bin/aether-workspaces"
 install -m 0755 "$base/bin/aether-desktop-migrate" "$root/usr/bin/aether-desktop-migrate"
 install -m 0755 "$base/bin/aether-desktop-recovery-session" "$root/usr/libexec/aether-desktop-recovery-session"
 install -m 0755 "$base/bin/aether-session-start" "$root/usr/libexec/aether-session-start"
