@@ -1,0 +1,119 @@
+name: Aether automated Preview release
+on:
+  push:
+    branches: ['development/ota-automation', 'release/preview']
+permissions:
+  contents: read
+concurrency:
+  group: aether-ota-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install build and test dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 python3-pyqt6 python3-pil dpkg-dev gnupg gzip qt6-base-dev qt6-declarative-dev libkf6windowsystem-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript libqt6svg6 qt6-svg-plugins nodejs
+      - name: Build native application
+        run: |
+          cmake -S apps -B .build/native-rc3 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON
+          cmake --build .build/native-rc3 --parallel 2
+          ctest --test-dir .build/native-rc3 --output-on-failure
+      - name: Test system, desktop and actual Qt updater
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python3 -m unittest discover -s system/tests -p 'test_*.py' -v
+          python3 -m unittest discover -s desktop/tests -p 'test_*.py' -v
+          python3 -m unittest discover -s updates -p 'test_*.py' -v
+          python3 -m unittest discover -s build-tools/installer -p 'test_*.py' -v
+      - name: Build and verify coordinated upgrade
+        run: bash build-tools/build-upgrade.sh dist/rc3 .build/native-rc3
+      - name: Exercise real signing with a disposable key and reject tampering
+        run: bash updates/test-ota.sh dist/rc3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aether-ota-packages
+          path: dist/rc3/*
+          if-no-files-found: error
+
+  sign:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/preview' && github.repository == 'VitoWolf/AetherOS'
+    needs: package
+    runs-on: ubuntu-latest
+    environment: aether-preview-signing
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: gh-pages
+          path: archive
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: aether-ota-packages
+          path: packages
+      - name: Install publisher dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dpkg-dev gnupg
+      - name: Import release key, verify and sign Preview archive
+        env:
+          AETHER_GPG_PRIVATE_KEY: ${{ secrets.AETHER_GPG_PRIVATE_KEY }}
+          AETHER_GPG_PASSPHRASE: ${{ secrets.AETHER_GPG_PASSPHRASE }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -n "$AETHER_GPG_PRIVATE_KEY"
+          test -n "$AETHER_GPG_PASSPHRASE"
+          export GNUPGHOME="$(mktemp -d)"
+          chmod 700 "$GNUPGHOME"
+          trap 'gpgconf --kill all || true; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$AETHER_GPG_PRIVATE_KEY" | gpg --batch --import
+          unset AETHER_GPG_PRIVATE_KEY
+          version="$(cat source/VERSION)"
+          version="${version/-rc./~rc}"
+          if [ "$version" = "1.0.0~rc3" ]; then
+            test -f archive/pool/preview/aether-release_1.0.0~rc3_all.deb || {
+              echo 'Publish the original RC3 bundle once before enabling automation.' >&2; exit 1;
+            }
+          fi
+          python3 -I source/updates/ota-stage.py archive packages "$version"
+      - name: Archive signed state with a normal push
+        run: |
+          set -Eeuo pipefail
+          git -C archive config user.name "Aether release automation"
+          git -C archive config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C archive add -- pool/preview dists/preview .nojekyll
+          if ! git -C archive diff --cached --quiet; then
+            git -C archive commit -m "Publish signed Preview from $GITHUB_SHA"
+            git -C archive push origin HEAD:gh-pages
+          fi
+          mkdir site
+          git -C archive archive HEAD | tar -xf - -C site
+          python3 -I source/updates/ota-stage.py site packages ignored --verify-only
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: sign
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/preview' && github.repository == 'VitoWolf/AetherOS'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy signed archive
+        id: deployment
+        uses: actions/deploy-pages@v4
