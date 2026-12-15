@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Real Calamares wizard and independent boot on a new, isolated QA disk."""
+import base64
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+from PIL import Image
+
+ROOT=Path.cwd()
+QA=ROOT/"qa"
+OUT=QA/"install-evidence"
+ISO=QA/"iso/Aether-OS-1.0.0-rc.5-amd64.iso"
+DISK=QA/"fresh-install.qcow2"
+spec=importlib.util.spec_from_file_location("control",ROOT/"build-tools/vm-control.py")
+ctl=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ctl)
+
+def wait(fn,seconds,label):
+    end=time.monotonic()+seconds
+    while time.monotonic()<end:
+        result=fn()
+        if result:return result
+        time.sleep(2)
+    raise RuntimeError("Timed out: "+label)
+
+class Guest:
+    def __init__(self,name,vars=None):
+        self.out=OUT/name
+        self.out.mkdir(parents=True)
+        self.n=0
+        args=["python3","build-tools/test-vm.py","--mode","uefi","--output",str(self.out),
+              "--disk",str(DISK),"--seconds","3300","--cpus","2","--memory","4096"]
+        args+=["--iso",str(ISO)] if vars is None else ["--boot-installed","--firmware-vars",str(vars)]
+        self.proc=subprocess.Popen(args)
+        wait(lambda:(self.out/"qmp-commands").exists(),45,"QMP queue")
+    def serial(self):
+        if self.proc.poll() is not None:raise RuntimeError("VM stopped")
+        p=self.out/"serial.log"
+        return p.read_text(errors="replace") if p.exists() else ""
+    def send(self,s):
+        self.n+=1
+        p=self.out/"serial-commands"/f"{self.n:04}.txt"
+        tmp=p.with_suffix(".tmp")
+        tmp.write_text(s+"\n")
+        tmp.rename(p)
+    def login(self):
+        wait(lambda:"AETHER_SMOKE " in self.serial(),1000,"Live diagnostics")
+        self.send("")
+        wait(lambda:"aether login:" in self.serial(),120,"Live login")
+        self.send("aether")
+        wait(lambda:re.search(r"aether@aether[^\r\n]*\$",self.serial()),120,"Live shell")
+    def shell(self,s,seconds=60):
+        ident=f"{self.n+1:04}"
+        b64=base64.b64encode(s.encode()).decode()
+        cmd="printf '\\nINSTALL_%s %s\\n' 'QA_"+ident+"' \"$(printf '%s' '"+b64+"' | base64 -d | bash 2>&1 | base64 -w0)\""
+        assert len(cmd)<3900
+        self.send(cmd)
+        m=wait(lambda:re.search(r"^INSTALL_QA_"+ident+r" ([A-Za-z0-9+/=]+)\r?$",self.serial(),re.M),seconds,"serial "+ident)
+        return base64.b64decode(m.group(1),validate=True).decode(errors="replace")
+    def qmp(self,ops):return ctl.execute(self.out,ops,timeout=45)
+    def shot(self,name):
+        p=self.out/(name+".ppm")
+        self.qmp({"execute":"screendump","arguments":{"filename":str(p)}})
+        with Image.open(p) as raw:im=raw.convert("RGB")
+        im.save(p.with_suffix(".png"))
+        p.unlink()
+        return im
+    def click(self,x,y):self.qmp(ctl.click(round(x),round(y)))
+    def key(self,*keys):
+        self.qmp({"execute":"input-send-event","arguments":{"events":[ctl.key_event(k,True) for k in keys]+[ctl.key_event(k,False) for k in reversed(keys)]}})
+    def type(self,text):
+        for op in ctl.type_text(text):self.qmp(op)
+    def shutdown(self):
+        self.qmp({"execute":"system_powerdown"})
+        assert self.proc.wait(timeout=180)==0
+        state=json.loads((self.out/"exit.json").read_text())
+        assert state["qemu_exit_code"]==0 and state["error"] is None,state
+        assert state["termination_reason"] in ("qemu_exit","serial_eof"),state
+    def close(self):
+        if self.proc.poll() is None:
+            (self.out/"stop").touch()
+            try:self.proc.wait(timeout=45)
+            except subprocess.TimeoutExpired:
+                self.proc.terminate()
+                self.proc.wait(timeout=15)
+
+ENV="""export XDG_RUNTIME_DIR=/run/user/$(id -u)
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
+export DISPLAY="$(systemctl --user show-environment | sed -n 's/^DISPLAY=//p')"
+export XAUTHORITY="$(systemctl --user show-environment | sed -n 's/^XAUTHORITY=//p')"
+"""
+
+def window(g,title,seconds=180):
+    def probe():
+        report=g.shell(ENV+"xwininfo -root -tree")
+        matches=[l for l in report.splitlines() if '"'+title in l]
+        if not matches:return None
+        m=re.search(r"0x[0-9a-f]+",matches[-1])
+        if not m:return None
+        info=g.shell(ENV+"xwininfo -id "+m.group())
+        values=[]
+        for label in ("Absolute upper-left X","Absolute upper-left Y","Width","Height"):
+            a=re.search(re.escape(label)+r":\s*(-?\d+)",info)
+            if not a:return None
+            values.append(int(a.group(1)))
+        x,y,w,h=values
+        if x>=0 and y>=0 and w>=200 and h>=90 and x+w<=1440 and y+h<=900:return values
+    return wait(probe,seconds,title)
+
+def click(g,box,fx,fy):
+    x,y,w,h=box
+    g.click(x+fx*w,y+fy*h)
+
+def page(g,box,n,name,seconds=180):
+    # Check the real active Calamares sidebar highlight before any next action.
+    x,y,w,h=box
+    def probe():
+        im=g.shot("current-page")
+        assert im.size==(1440,900)
+        rows=[r for r in range(y+72,min(y+440,y+h))
+              if all(max(abs(a-b) for a,b in zip(im.getpixel((x+xx,r)),(216,232,253)))<=6 for xx in (12,20,28))]
+        if rows and abs((min(rows)+max(rows))/2-y-(106+41*n))<=19:
+            im.save(g.out/(name+".png"))
+            return True
+    wait(probe,seconds,name)
+
+def visible(im):
+    pixels=list(im.resize((144,90)).getdata())
+    return im.size==(1440,900) and len(set(pixels))>100 and sum(max(p)>32 for p in pixels)>len(pixels)*.20
+
+def main():
+    assert os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and not DISK.exists()
+    subprocess.run(["qemu-img","create","-f","qcow2",str(DISK),"24G"],check=True)
+    live=Guest("live")
+    try:
+        live.login()
+        report=live.shell(ENV+"cat /run/aether-graphics-session; lsblk -dn -o NAME,TYPE,SIZE; pgrep -x kwin_x11; systemctl --user show plasma-plasmashell.service -p ActiveState -p NRestarts")
+        (live.out/"preinstall.txt").write_text(report)
+        assert "plasmax11.desktop" in report and re.search(r"^vda\s+disk\s+24G$",report,re.M),report
+        assert re.findall(r"^(\S+)\s+disk\s+",report,re.M)==["vda"],report
+        assert "ActiveState=active" in report and "NRestarts=0" in report,report
+        wait(lambda:visible(live.shot("live-desktop")),120,"rendered Live desktop")
+        live.click(60,75)
+        time.sleep(.15)
+        live.click(60,75)
+        choice=window(live,"Installa Aether OS")
+        live.shot("account-choice")
+        click(live,choice,.095,.57)
+        click(live,choice,.866,.895)
+        wizard=window(live,"Aether OS Installer",240)
+        assert wizard[2]>=1000 and wizard[3]>=650,wizard
+        def next_page():click(live,wizard,.873,.966)
+        for n,name in enumerate(("welcome","locale","keyboard")):
+            page(live,wizard,n,name)
+            next_page()
+        page(live,wizard,3,"partition-before")
+        click(live,wizard,.198,.115)
+        time.sleep(3)
+        page(live,wizard,3,"partition-erase-plan")
+        next_page()
+        page(live,wizard,4,"users-before")
+        for fy,value in ((.079,"Aether QA"),(.179,"aetherqa"),(.279,"aetherqa")):
+            click(live,wizard,.275,fy)
+            live.key("ctrl","a")
+            live.type(value)
+        page(live,wizard,4,"users-filled")
+        next_page()
+        page(live,wizard,5,"summary")
+        next_page()
+        modal=window(live,"Continue with Installation",90)
+        live.shot("confirmation-disposable-disk")
+        click(live,modal,.62,.76)
+        page(live,wizard,6,"installing")
+        page(live,wizard,7,"finished",2100)
+        live.shot("calamares-finished")
+        click(live,wizard,.96,.966)
+        time.sleep(5)
+        live.shutdown()
+    finally:live.close()
+    guest=Guest("installed",live.out/"OVMF_VARS.fd")
+    try:
+        blocks=guest.qmp({"execute":"query-block"})
+        (guest.out/"block-devices.json").write_text(json.dumps(blocks,indent=2))
+        assert not any(b.get("inserted",{}).get("file","").endswith(".iso") for b in blocks)
+        assert any(b.get("inserted",{}).get("file")==str(DISK) for b in blocks)
+        wait(lambda:visible(guest.shot("installed-display")),600,"installed graphical login")
+        time.sleep(45)
+        for i in range(3):
+            guest.key("alt","f2")
+            time.sleep(3)
+            guest.type("touch /home/aetherqa/aether-qa-installed-session")
+            guest.key("ret")
+            time.sleep(5)
+        for i in range(6):
+            assert visible(guest.shot(f"installed-stable-{i}")),"installed display not visible"
+            time.sleep(10)
+        guest.shutdown()
+    finally:guest.close()
+
+if __name__=="__main__":main()
