@@ -50,6 +50,21 @@ Il commit [80a7deda](https://github.com/VitoWolf/AetherOS/commit/80a7deda4f8e697
 
 Nessun risultato dei nuovi collaudi viene anticipato. La RC4 resta ufficiale.
 
+## OTA protetto riuscito e nuovo percorso grafico di compatibilità
+
+Il [collaudo OTA 49628134069](https://github.com/VitoWolf/AetherOS/actions/runs/49628134069) è concluso con successo sui sei DEB del sorgente `7ac18296127e89e95f8d9cc6fe2e32b73cdea623`. Le evidenze riportano BASELINE, UPGRADE, ROLLBACK, AUTOMATIC_RECOVERY e FINAL tutti PASS. Il recupero automatico dopo un errore iniettato dopo il vero unpack dpkg è verificato; i file personali e le preferenze di prova sono conservati. Artifact 16921058767, ZIP 34860 byte, SHA256 `10ceb79b515a223db66943f2332b5d3e4ab902dc4d673039695c99fc690c839a`. La fixture usa un disco ext4 ricostruito dal filesystem RC4 autentico, non un'installazione Calamares, e un repository locale firmato con una chiave effimera. Non certifica il trasporto pubblico HTTPS né il recupero dell'intero disco.
+
+I [test grafici 49628188409](https://github.com/VitoWolf/AetherOS/actions/runs/49628188409) sullo stesso sorgente sono falliti: l'inizializzazione e la migrazione risultano riuscite e il desktop viene renderizzato, poi Plasma termina con crash. I log riportano errori DRM/EGL e fallback software. Aumentare ulteriormente i timeout non costituisce una correzione della causa.
+
+Il commit [18134fcf](https://github.com/VitoWolf/AetherOS/commit/18134fcf617e2b75b227a963cf3e9bef75b3bb54) introduce una scelta anticipata del percorso grafico: Wayland quando è presente un render device DRM con driver non virtuale, X11 con composizione disattivata e materiali opachi negli altri casi. Il menu consente di forzare Wayland; la scelta X11 viene propagata alle nuove installazioni, senza modificare la politica di autenticazione. I sistemi esistenti non vengono forzati a cambiare sessione. Le funzionalità grafiche che richiedono compositing possono essere limitate nella modalità X11 di compatibilità. La politica è conservativa, non un benchmark di accelerazione hardware.
+
+- [Build pacchetti 49630247092](https://github.com/VitoWolf/AetherOS/actions/runs/49630247092): PASS, 331 test automatici (7 native, 165 sistema, 62 desktop, 26 updater, 48 installer, 23 build), artifact 16923280702, SHA256 ZIP `c3a681574db1502a43d04442a36277d350efb9ee850c402a4b2e797df817373a`.
+- [Build ISO 49630247212](https://github.com/VitoWolf/AetherOS/actions/runs/49630247212): avviata.
+- [Collaudo grafico 49630425113](https://github.com/VitoWolf/AetherOS/actions/runs/49630425113): avviato; verifica i byte CI e una sessione X11 reale senza compositing, con framebuffer visibile continuativamente per almeno 60 secondi e nessun riavvio di Plasma.
+- [Collaudo OTA 49630786077](https://github.com/VitoWolf/AetherOS/actions/runs/49630786077): avviato sui nuovi pacchetti esatti; non si trasferisce automaticamente il PASS precedente a un nuovo artifact.
+
+L'immagine nuova richiede anche il collaudo di installazione e boot dal disco. Nessun manifesto di promozione positivo è stato creato. RC4 rimane il rilascio pubblico.
+
 ## Gate aperti
 
 Installazione completa della ISO corretta e boot senza supporto Live; scelta account, desktop renderizzato e servizi automatici; aggiornamento protetto RC4 -> RC5 con gli esatti sei pacchetti e rollback; verifica di pubblicazione firmata. I precedenti test end-to-end del candidato preliminare non vengono trasferiti automaticamente ai byte corretti. Restano separati i test fisici di periferiche, sospensione e consumi.
