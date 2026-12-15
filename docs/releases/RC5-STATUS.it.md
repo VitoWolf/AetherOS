@@ -17,7 +17,7 @@
 
 La ISO contiene aether-power.service e tlp.service, entrambi collegati in multi-user.target.wants, e /usr/sbin/tlp. La lettura dello smoke viene effettuata prima della sua attesa del processo Plasma. Questo non prova che il servizio si attivi dopo l'attesa.
 
-[Secondo collaudo](https://github.com/VitoWolf/AetherOS/actions/runs/49613221729): avviato con gli stessi identici artefatti. Raccoglie uno stato indipendente a boot avanzato, tramite il login Live e interrogazioni systemctl in sola lettura. Non esegue restart o enable dei servizi. **PASS BIOS e UEFI**, entrambi i job conclusi con successo. Aether Power e TLP sono `active/exited`, con `Result=success` e `ExecMainStatus=0`; `graphical.target` è attivo. La seconda misurazione non ha riavviato i servizi. Non equivale ancora alla qualifica dell'installazione.
+[Secondo collaudo](https://github.com/VitoWolf/AetherOS/actions/runs/49613221729): avviato con gli stessi identici artefatti. Raccoglie uno stato indipendente a boot avanzato, tramite il login Live e interrogazioni systemctl in sola lettura. Non esegue restart o enable dei servizi. **PASS dei servizi BIOS e UEFI**, entrambi i job conclusi con successo, ma le immagini del framebuffer sono nere: il risultato grafico è negativo. Aether Power e TLP sono `active/exited`, con `Result=success` e `ExecMainStatus=0`; `graphical.target` è attivo. La seconda misurazione non ha riavviato i servizi. Non equivale ancora alla qualifica dell'installazione.
 
 Una VM locale separata UEFI da 3072 MiB è stata avviata dalla ISO originale con disco virtuale vuoto; il processo QEMU è stato terminato dal limite di memoria del contenitore. Nessuna installazione completata in quella VM.
 
@@ -25,8 +25,20 @@ Una VM locale separata UEFI da 3072 MiB è stata avviata dalla ISO originale con
 
 [Collaudo protetto RC4 → RC5](https://github.com/VitoWolf/AetherOS/actions/runs/49618145443): avviato. Usa l'immagine RC4 pubblicata e i dodici DEB originali, un disco di prova costruito dal filesystem RC4 (non un'installazione Calamares), una firma effimera e QEMU con rete disattivata. Verifica upgrade, rollback manuale, recupero dopo unpack reale e conservazione dei file personali di prova. Nessun esito anticipato.
 
+## Correzione del compositore e nuovo candidato
+
+Il difetto dello schermo nero è stato riprodotto nella VM UEFI: KWin riportava il blur caricato nonostante blurEnabled=false e segnalava un errore framebuffer offscreen. Lo scaricamento esplicito dell'effetto attraverso D-Bus ha fatto apparire il desktop, senza riavviare la sessione. Questo è un intervento diagnostico, non un PASS automatico del prodotto.
+
+Il commit [80a7deda](https://github.com/VitoWolf/AetherOS/commit/80a7deda4f8e6979606f7edeb7b0cb1f4214475f) introduce riconciliazione verificata dell'effetto KWin, fallback opaco finché il renderer non è identificato, impostazioni sicure al primo avvio e cinque test di regressione. Il profilo hardware mantiene il blur se supportato.
+
+- [Nuovi pacchetti](https://github.com/VitoWolf/AetherOS/actions/runs/49620096862): PASS, artefatto 16917554480, ZIP SHA256 `1ce7e407e1f8898a3256d9fa57e017f2a93b086763afe494e7b80805c6901e47`.
+- [Nuova ISO](https://github.com/VitoWolf/AetherOS/actions/runs/49620096851): PASS build, artefatto 16918044758, ZIP SHA256 `59640d4e214eb5e6a9ff3c11b447fc145d67846f9aa703b1df6eaeec3ca4f173`.
+- [Nuovo collaudo OTA](https://github.com/VitoWolf/AetherOS/actions/runs/49621402991): esecuzione avviata con i pacchetti del commit corretto, senza anticipare il risultato.
+- Il workflow boot ora richiede anche il renderer software, la verifica D-Bus del blur disattivato e un framebuffer reale non nero.
+- Installazione grafica locale avviata dalla ISO precedente dopo la correzione diagnostica. Confermati scelta accesso senza password, disco virtuale UEFI da 24 GB, conferma e avvio della copia. Questo non qualifica automaticamente la nuova ISO.
+
 ## Gate aperti
 
 Installazione completa della ISO corretta e boot senza supporto Live; scelta account, desktop renderizzato e servizi automatici; aggiornamento protetto RC4 -> RC5 con gli esatti sei pacchetti e rollback; verifica di pubblicazione firmata. I precedenti test end-to-end del candidato preliminare non vengono trasferiti automaticamente ai byte corretti. Restano separati i test fisici di periferiche, sospensione e consumi.
 
-Nessun manifesto di qualificazione positivo è stato creato, nessun ramo pubblico è stato promosso. RC4 rimane il rilascio ufficiale. I nuovi commit modificano soltanto i workflow QA, non il prodotto compilato.
+Nessun manifesto di qualificazione positivo è stato creato, nessun ramo pubblico è stato promosso. RC4 rimane il rilascio ufficiale. Il nuovo commit modifica il prodotto, perciò la qualificazione precedente non può essere trasferita automaticamente ai nuovi artefatti.
