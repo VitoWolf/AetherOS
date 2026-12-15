@@ -37,6 +37,19 @@ Il commit [80a7deda](https://github.com/VitoWolf/AetherOS/commit/80a7deda4f8e697
 - Il workflow boot ora richiede anche il renderer software, la verifica D-Bus del blur disattivato e un framebuffer reale non nero.
 - Installazione grafica locale avviata dalla ISO precedente dopo la correzione diagnostica. Confermati scelta accesso senza password, disco virtuale UEFI da 24 GB, conferma e avvio della copia. Questo non qualifica automaticamente la nuova ISO.
 
+## Ultimo candidato — correzione inizializzazione desktop e fixture OTA
+
+- Sorgente prodotto: `7ac18296127e89e95f8d9cc6fe2e32b73cdea623`.
+- [Pacchetti CI](https://github.com/VitoWolf/AetherOS/actions/runs/49626368332): PASS, artifact 16920604370, SHA256 ZIP `d67261afe7ed4561c0ccab46cf44ec97ad92214f11fe2c3730cdf4cbec5268a9`.
+- [ISO CI](https://github.com/VitoWolf/AetherOS/actions/runs/49626368403): PASS build, artifact 16920812969, SHA256 ZIP `eb663e049d14460612529366124fe8d2db4329e7568d056ba8729dd948d7ad41`.
+- Suite pacchetti: 326 test riusciti (7 native, 165 sistema, 62 desktop, 26 updater, 43 installer, 23 build).
+- Il test OTA 49618145443 si è fermato prima dell'upgrade durante la reinstallazione baseline RC4: APT 3 ha restituito `Internal Error, Pathname to install is not absolute`. La fixture ora usa dpkg per la sola reinstallazione dei sei archivi RC4 già autenticati, verifica le dipendenze con apt-get check e conserva l'uso del motore APT protetto effettivo per upgrade e rollback. Arresto della VM anche in caso di errore per evitare un timeout artificiale.
+- [Nuovo collaudo OTA](https://github.com/VitoWolf/AetherOS/actions/runs/49628134069): avviato sui pacchetti esatti dell'ultimo candidato.
+- I test grafici 49625622118 sul candidato precedente hanno documentato timeout della migrazione e crash di plasmashell (exit 255); non soltanto un display nero. Il nuovo candidato riconcilia gli effetti prima delle operazioni grafiche, ordina i servizi e amplia i timeout finiti. [Nuovo collaudo grafico](https://github.com/VitoWolf/AetherOS/actions/runs/49628188409): avviato sull'ultima ISO, con verifiche di sessione, migrazione, assenza di restart di Plasma e framebuffer.
+- Installazione grafica del candidato precedente: raggiunta la schermata finale di Calamares dopo intervento diagnostico sul compositor; non costituisce qualifica della nuova ISO.
+
+Nessun risultato dei nuovi collaudi viene anticipato. La RC4 resta ufficiale.
+
 ## Gate aperti
 
 Installazione completa della ISO corretta e boot senza supporto Live; scelta account, desktop renderizzato e servizi automatici; aggiornamento protetto RC4 -> RC5 con gli esatti sei pacchetti e rollback; verifica di pubblicazione firmata. I precedenti test end-to-end del candidato preliminare non vengono trasferiti automaticamente ai byte corretti. Restano separati i test fisici di periferiche, sospensione e consumi.
