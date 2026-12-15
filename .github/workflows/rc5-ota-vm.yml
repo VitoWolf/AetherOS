@@ -37,9 +37,9 @@ jobs:
         run: |
           set -Eeuo pipefail
           curl --fail --location --retry 3 --silent --show-error https://github.com/VitoWolf/AetherOS/releases/download/v1.0.0-rc.4/Aether-OS-1.0.0-rc.4-amd64.iso -o qa/rc4.iso
-          test "$(gh api repos/VitoWolf/AetherOS/actions/runs/49620096862 --jq '.head_sha + ":" + .conclusion')" = '80a7deda4f8e6979606f7edeb7b0cb1f4214475f:success'
-          gh api repos/VitoWolf/AetherOS/actions/artifacts/16917554480/zip > qa/rc5.zip
-          printf '%s\n' '71f07434b07d6d4adc0f272da1bf470fa1774d39074c590e15801457573fab82  qa/rc4.iso' '1ce7e407e1f8898a3256d9fa57e017f2a93b086763afe494e7b80805c6901e47  qa/rc5.zip' | sha256sum -c
+          test "$(gh api repos/VitoWolf/AetherOS/actions/runs/49626368332 --jq '.head_sha + ":" + .conclusion')" = '7ac18296127e89e95f8d9cc6fe2e32b73cdea623:success'
+          gh api repos/VitoWolf/AetherOS/actions/artifacts/16920604370/zip > qa/rc5.zip
+          printf '%s\n' '71f07434b07d6d4adc0f272da1bf470fa1774d39074c590e15801457573fab82  qa/rc4.iso' 'd67261afe7ed4561c0ccab46cf44ec97ad92214f11fe2c3730cdf4cbec5268a9  qa/rc5.zip' | sha256sum -c
           python3 - <<'PY'
           import hashlib,json,pathlib,shutil,stat,zipfile
           root=pathlib.Path('qa')
@@ -93,8 +93,8 @@ jobs:
           [Service]
           Type=oneshot
           ExecStart=/opt/aether-qa/run.sh
-          StandardOutput=journal+console
-          StandardError=journal+console
+          StandardOutput=append:/dev/ttyS0
+          StandardError=append:/dev/ttyS0
           TimeoutStartSec=1800
           [Install]
           WantedBy=multi-user.target
@@ -103,7 +103,7 @@ jobs:
           sudo tee qa/root/opt/aether-qa/run.sh >/dev/null <<'GUEST'
           #!/bin/bash
           set -Eeuo pipefail
-          trap 'rc=$?; echo "AETHER_QA_FAILED $rc line $LINENO"; journalctl -u aether-qa-ota --no-pager -n 100 || true; exit "$rc"' ERR
+          trap 'rc=$?; echo "AETHER_QA_FAILED $rc line $LINENO"; journalctl -u aether-qa-ota --no-pager -n 100 || true; sync; systemctl --no-block poweroff || true; exit "$rc"' ERR
           test "$(systemd-detect-virt)" = qemu || test "$(systemd-detect-virt)" = kvm
           test "$(findmnt -n -o SOURCE /)" = /dev/vda
           test "$(findmnt -n -o FSTYPE /)" = ext4
@@ -119,7 +119,13 @@ jobs:
           }
           verify_versions '1.0.0~rc4'
           # Establish exact publicly archived RC4 component bytes in the fixture.
-          apt-get -y --no-download --no-install-recommends --reinstall install /opt/aether-qa/repo/pool/preview/*_1.0.0~rc4_*.deb
+          # Baseline restoration is not the updater test: the six already
+          # authenticated RC4 archives are local, dependencies already installed.
+          # dpkg avoids APT 3's known --no-download external archive path bug.
+          # Do not alter the production protected APT transaction.
+          dpkg -i /opt/aether-qa/repo/pool/preview/*_1.0.0~rc4_*.deb
+          apt-get check
+          echo AETHER_QA_BASELINE_PASS
           verify_versions '1.0.0~rc4'
           useradd --create-home --shell /bin/bash qauser
           runuser -u qauser -- mkdir -p /home/qauser/Documents /home/qauser/.config
@@ -166,7 +172,7 @@ jobs:
           # Boot the actual RC4 kernel and disk; no boot=live, no host mounts,
           # no network, no release/signing credentials in the guest.
           timeout 2100 qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max -smp 2 -m 4096 -display none -serial stdio -monitor none -no-reboot -nic none -drive file=qa/root.img,format=raw,if=virtio -kernel qa/media/vmlinuz -initrd qa/media/initrd.img -append 'root=/dev/vda rootfstype=ext4 rw console=ttyS0,115200 systemd.unit=multi-user.target' 2>&1 | tee qa/evidence/serial.log
-          for marker in UPGRADE ROLLBACK AUTOMATIC_RECOVERY FINAL; do
+          for marker in BASELINE UPGRADE ROLLBACK AUTOMATIC_RECOVERY FINAL; do
             grep -aFx "AETHER_QA_${marker}_PASS" <(tr -d '\r' < qa/evidence/serial.log)
           done
           if grep -aEq '^AETHER_QA_FAILED ' qa/evidence/serial.log; then exit 1; fi
