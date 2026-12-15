@@ -420,14 +420,22 @@ class AutomationGateTests(unittest.TestCase):
 
     def test_power_network_metering_and_idle_are_all_fail_closed(self):
         battery = {"present": True, "power_source": "ac", "percent": 40}
+        # A fresh CI runner may have less than 30 minutes of uptime. Keep the
+        # logind timestamp and monotonic clock in the same explicit test epoch
+        # instead of inventing a negative uint64 IdleSinceHintMonotonic value.
+        uptime, idle_since = 7200, 5400
         values = {"State": "u 70", "Connectivity": "u 4", "Metered": "u 2", "IdleHint": "b true",
-                  "IdleSinceHintMonotonic": f"t {int((time.monotonic() - 1800) * 1000000)}"}
+                  "IdleSinceHintMonotonic": f"t {idle_since * 1000000}"}
         with mock.patch.object(core, "battery_preflight", return_value=battery), \
+             mock.patch.object(auto.time, "monotonic", return_value=uptime), \
              mock.patch.object(core, "run", side_effect=lambda args, timeout=30: result(values.get(args[-1], ""))), \
              mock.patch.object(core, "preflight", return_value={"blockers": [], "allowed": True}):
             self.assertTrue(auto.automatic_conditions(core)["allowed"])
             for key, value in (("Metered", "u 1"), ("Metered", "u 0"), ("State", "u 60"),
-                               ("Connectivity", "u 2"), ("IdleHint", "b false"), ("IdleSinceHintMonotonic", "")):
+                               ("Connectivity", "u 2"), ("IdleHint", "b false"), ("IdleSinceHintMonotonic", ""),
+                               ("IdleSinceHintMonotonic", "t -1"),
+                               ("IdleSinceHintMonotonic", f"t {(uptime - 60) * 1000000}"),
+                               ("IdleSinceHintMonotonic", f"t {(uptime + 1) * 1000000}")):
                 old = values[key]
                 values[key] = value
                 self.assertFalse(auto.automatic_conditions(core)["allowed"], key)
