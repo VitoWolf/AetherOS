@@ -221,6 +221,29 @@ def configure_native_apps(data_dir: Path, source: Path = Path("/usr/share")) -> 
         atomic_text(destination, PRESENTATION_MARKER + output.getvalue())
 
 
+def refresh_native_activation(data_dir: Path | None, tool: str | None = None) -> None:
+    """Refresh future activations after our override, without restarting apps.
+
+    A user bus can outlive Plasma (for example with another login still open)
+    and keep Dolphin's activation cached even after the override is written.
+    Also repair that cache on already-migrated logins; no Plasma rewrite is
+    needed and a custom user service is never changed or claimed as ours.
+    """
+    if data_dir is None:
+        return
+    service = data_dir / DATA_FILES[0]
+    try:
+        info = service.stat()
+        if service.is_symlink() or not stat.S_ISREG(info.st_mode) or info.st_size > 16384:
+            return
+        if not service.read_text(encoding="utf-8").startswith(PRESENTATION_MARKER):
+            return
+    except FileNotFoundError:
+        return
+    run([tool or dbus_tool(), "org.freedesktop.DBus", "/org/freedesktop/DBus",
+         "org.freedesktop.DBus.ReloadConfig"])
+
+
 def configure_terminal(config_dir: Path) -> None:
     settings = configparser.ConfigParser(interpolation=None, strict=False)
     settings.optionxform = str
@@ -308,10 +331,12 @@ def migrate(config_dir: Path, state_dir: Path, tool: str, *, script_path: Path =
         if login and all(current_panel(panel) for panel in before["recognized"]):
             # A newly created RC5 session already uses current assets. Record
             # completion without a redundant backup or preference rewrite.
+            refresh_native_activation(data_dir, tool)
             write_json(state_dir / "desktop-v5.json", {"version": VERSION, "panels": before["recognized"]})
             return {"ok": True, "changed": False, "panels": count, "backup": None,
                     "message": "Il desktop usa già il layout Aether RC5."}
         if not explicit and not pending(before, state_dir):
+            refresh_native_activation(data_dir, tool)
             return {"ok": True, "changed": False, "panels": count, "backup": None,
                     "message": "Il desktop Aether RC5 è già aggiornato."}
         backup = backup_config(config_dir, state_dir, before, data_dir)
@@ -340,6 +365,7 @@ def migrate(config_dir: Path, state_dir: Path, tool: str, *, script_path: Path =
                 configure_terminal(config_dir)
                 if data_dir is not None:
                     configure_native_apps(data_dir)
+                    refresh_native_activation(data_dir, tool)
             after = inspect_layout(tool, apply=True, script_path=script_path, options=options)
             if not after["recognized"]:
                 raise RuntimeError("Il layout è cambiato durante l'aggiornamento. Ripeti dalla sessione Plasma.")
@@ -373,8 +399,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     config_dir = xdg_path("XDG_CONFIG_HOME", ".config")
     state_dir = xdg_path("XDG_STATE_HOME", ".local/state") / "aether"
+    data_dir = xdg_path("XDG_DATA_HOME", ".local/share")
     try:
         if args.login and read_state(state_dir).get("version") == VERSION:
+            refresh_native_activation(data_dir)
             result = {"ok": True, "changed": False, "panels": 0, "backup": None,
                       "message": "Migrazione RC5 già completata per questo utente."}
         else:
@@ -382,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.apply or args.login or args.layout is not None or args.stage is not None:
                 result = migrate(config_dir, state_dir, tool, login=args.login, layout=args.layout,
                                  stage=None if args.stage is None else args.stage == "on",
-                                 data_dir=xdg_path("XDG_DATA_HOME", ".local/share"))
+                                 data_dir=data_dir)
             else:
                 layout = inspect_layout(tool)
                 count = len(layout["recognized"])
