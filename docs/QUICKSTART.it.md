@@ -1,4 +1,4 @@
-# Aether OS 1.0.0-rc.3
+# Aether OS 1.0.0-rc.4
 
 Immagine di prova per PC Intel/AMD a 64 bit, derivata da Debian 13.
 Non è una versione certificata Stable. Leggere il rapporto di collaudo
@@ -7,7 +7,7 @@ consegnato insieme alla ISO per distinguere i test eseguiti da quelli mancanti.
 ## Avvio dalla chiavetta
 
 1. Verificare SHA-256 usando il file di checksum allegato. Su Windows:
-   `Get-FileHash .\Aether-OS-1.0.0-rc.3-amd64.iso -Algorithm SHA256`
+   `Get-FileHash .\Aether-OS-1.0.0-rc.4-amd64.iso -Algorithm SHA256`
 2. Scrivere la ISO su una chiavetta vuota da almeno 8 GB con Rufus
    (https://rufus.ie/). Se viene richiesta la modalità, usare DD.
    La scrittura cancella la chiavetta selezionata: controllare il dispositivo.
@@ -31,7 +31,7 @@ non è certificato da questa build. Non usare l'immagine x86_64 su Apple Silicon
 - Centro di controllo: icona Aether nel dock o `aether-control`; ricerca interna con Ctrl+K.
 - Centro rapido: icona Aether nella barra superiore; collegamenti alle impostazioni e alle app.
 - Impostazioni complete: Impostazioni di sistema KDE.
-- File e NAS: Dolphin; digitare `smb://indirizzo-del-nas` nella barra del percorso.
+- File locali: Aether File dal dock. Per NAS e operazioni avanzate aprire Dolphin; digitare `smb://indirizzo-del-nas` nella barra del percorso.
 - Musica locale: Elisa. Auralith non viene dichiarato portato su Linux.
 - Applicazioni: Discover. Aggiornamenti del sistema: Aether Update o la pagina Aggiornamenti.
 - Per cambiare l'aspetto usare la pagina Aspetto del centro di controllo.
@@ -64,10 +64,10 @@ Per la prima prova usare la sessione live oppure una macchina virtuale.
 I backup dei file si creano dalla pagina Archivio. Gli snapshot, quando
 disponibili su Btrfs, non sostituiscono un backup su un altro disco.
 Gli aggiornamenti del codice Aether usano il repository Preview firmato già
-configurato nella ISO RC3. La disponibilità di una nuova versione richiede la
-sua pubblicazione firmata. Per aggiornare un sistema RC1/RC2 già installato,
-seguire [la guida RC3](RC3-UPGRADE.it.md). Gli snapshot Btrfs hanno una guida di
-recupero manuale; il rollback automatico dal menu di avvio resta non implementato.
+configurato dalla ISO RC3. La disponibilità di una nuova versione richiede la
+sua pubblicazione firmata. Seguire [la guida RC4](RC4-UPGRADE.it.md) per
+aggiornamenti, automazione opzionale e recupero dei sei componenti Aether.
+Gli snapshot Btrfs e il ripristino completo del disco restano procedure distinte.
 
 ## Sorgenti e licenze
 

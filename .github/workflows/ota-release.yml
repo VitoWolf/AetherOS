@@ -42,12 +42,12 @@ jobs:
       - name: Install build and test dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 python3-pyqt6 python3-pil dpkg-dev gnupg gpgv gzip qt6-base-dev qt6-declarative-dev libkf6windowsystem-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript libqt6svg6 qt6-svg-plugins nodejs
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 python3-pyqt6 python3-pil dpkg-dev systemd gnupg gpgv gzip qt6-base-dev qt6-declarative-dev libkf6windowsystem-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript libqt6svg6 qt6-svg-plugins nodejs
       - name: Build native application
         run: |
-          cmake -S apps -B .build/native-rc3 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON
-          cmake --build .build/native-rc3 --parallel 2
-          ctest --test-dir .build/native-rc3 --output-on-failure
+          cmake -S apps -B .build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON
+          cmake --build .build/native --parallel 2
+          ctest --test-dir .build/native --output-on-failure
       - name: Test system, desktop and actual Qt updater
         env:
           QT_QPA_PLATFORM: offscreen
@@ -56,17 +56,18 @@ jobs:
           python3 -m unittest discover -s desktop/tests -p 'test_*.py' -v
           python3 -m unittest discover -s updates -p 'test_*.py' -v
           python3 -m unittest discover -s build-tools/installer -p 'test_*.py' -v
+          python3 -m unittest discover -s build-tools/tests -p 'test_*.py' -v
       - name: Build and verify coordinated upgrade
-        run: bash build-tools/build-upgrade.sh dist/rc3 .build/native-rc3
+        run: bash build-tools/build-upgrade.sh dist/upgrade .build/native
       - name: Exercise real signing with a disposable key and reject tampering
         run: |
           bash -n updates/enable-ota.sh updates/test-ota.sh
           python3 -m py_compile updates/ota-stage.py updates/ota-online-check.py
-          bash updates/test-ota.sh dist/rc3
+          bash updates/test-ota.sh dist/upgrade
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aether-ota-packages
-          path: dist/rc3/*
+          path: dist/upgrade/*
           if-no-files-found: error
 
   sign:

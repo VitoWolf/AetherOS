@@ -30,11 +30,11 @@ class InstallerGuards(unittest.TestCase):
         installer.check_battery({'power_source': 'ac', 'battery': {'present': True, 'percent': 2}})
         installer.check_battery({'power_source': 'unknown', 'battery': {'present': False, 'percent': None}})
 
-    def test_real_dpkg_version_order_allows_rc1_and_rc2_but_refuses_rc4(self):
-        for version in ('1.0.0~rc1', '1.0.0~rc2.1', installer.VERSION):
+    def test_real_dpkg_version_order_allows_previous_releases_but_refuses_rc5(self):
+        for version in ('1.0.0~rc1', '1.0.0~rc2.1', '1.0.0~rc3', installer.VERSION):
             with mock.patch.object(installer, 'installed_version', return_value=version):
                 installer.check_downgrades()
-        with mock.patch.object(installer, 'installed_version', return_value='1.0.0~rc4'):
+        with mock.patch.object(installer, 'installed_version', return_value='1.0.0~rc5'):
             with self.assertRaisesRegex(ValueError, 'downgrade'):
                 installer.check_downgrades()
 

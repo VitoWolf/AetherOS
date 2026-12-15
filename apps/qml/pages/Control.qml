@@ -23,7 +23,7 @@ Column {
                 }
                 Text { text: "Wi-Fi e rete"; color: page.c.text; font.pixelSize: 18; font.weight: Font.DemiBold }
                 RowLayout {
-                    Text { text: page.controls.networkState || "Stato non disponibile"; color: page.c.secondary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Text { text: page.controls.networkState || "Stato non disponibile"; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     AButton { text: "Reti"; implicitHeight: 32; enabled: !!backend.actions.network; onClicked: backend.openAction("network") }
                 }
             }
@@ -39,7 +39,7 @@ Column {
                 }
                 Text { text: "Bluetooth"; color: page.c.text; font.pixelSize: 18; font.weight: Font.DemiBold }
                 RowLayout {
-                    Text { text: !page.controls.bluetoothSupported ? "Adattatore non disponibile" : !page.controls.bluetoothEnabled ? "Disattivato" : page.controls.bluetoothConnected > 0 ? page.controls.bluetoothConnected + " dispositivi connessi" : "Attivo · nessun dispositivo connesso"; color: page.c.secondary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Text { text: !page.controls.bluetoothSupported ? "Adattatore non disponibile" : !page.controls.bluetoothEnabled ? "Disattivato" : page.controls.bluetoothConnected > 0 ? page.controls.bluetoothConnected + " dispositivi connessi" : "Attivo · nessun dispositivo connesso"; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                     AButton { text: "Dispositivi"; implicitHeight: 32; enabled: !!backend.actions.bluetooth; onClicked: backend.openAction("bluetooth") }
                 }
             }
@@ -64,7 +64,7 @@ Column {
                     onPressedChanged: if (!pressed) backend.setVolume(Math.round(value))
                     onMoved: if (!pressed) backend.setVolume(Math.round(value))
                 }
-                Text { text: page.controls.volumeSupported ? "Volume dell'uscita audio predefinita" : "Uscita audio non disponibile"; color: page.c.tertiary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                Text { text: page.controls.volumeSupported ? "Volume dell'uscita audio predefinita" : "Uscita audio non disponibile"; color: page.c.tertiary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                 RowLayout {
                     AButton { text: page.controls.muted ? "Riattiva" : "Silenzia"; enabled: !!page.controls.volumeSupported; implicitHeight: 34; onClicked: backend.toggleMute() }
                     Item { Layout.fillWidth: true }
@@ -89,7 +89,7 @@ Column {
                     onPressedChanged: if (!pressed) backend.setBrightness(Math.round(value))
                     onMoved: if (!pressed) backend.setBrightness(Math.round(value))
                 }
-                Text { text: page.controls.brightnessSupported ? "Luminosità del pannello integrato" : "Regolazione non esposta dallo schermo"; color: page.c.tertiary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                Text { text: page.controls.brightnessSupported ? "Luminosità del pannello integrato" : "Regolazione non esposta dallo schermo"; color: page.c.tertiary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                 RowLayout {
                     AButton { text: "Luce notturna"; enabled: !!backend.actions.nightlight; implicitHeight: 34; onClicked: backend.openAction("nightlight") }
                     Item { Layout.fillWidth: true }
@@ -104,5 +104,5 @@ Column {
         ActionTile { text: "Sospendi"; iconName: "system-suspend"; accent: page.c.violet; Layout.fillWidth: true; Layout.preferredWidth: 1; enabled: (((backend.power.sleep || {}).kernel_states || []).indexOf("mem") >= 0); onClicked: backend.sessionAction("suspend") }
         ActionTile { text: "Energia"; iconName: "battery"; accent: page.c.green; Layout.fillWidth: true; Layout.preferredWidth: 1; onClicked: backend.page = "power" }
     }
-    Text { width: parent.width; text: "Le opzioni avanzate aprono i pannelli nativi del desktop. I controlli si attivano quando i servizi e l'hardware li rendono disponibili."; color: page.c.tertiary; font.pixelSize: 11; lineHeight: 1.35; wrapMode: Text.WordWrap }
+    Text { width: parent.width; text: "Le opzioni avanzate aprono i pannelli nativi del desktop. I controlli si attivano quando i servizi e l'hardware li rendono disponibili."; color: page.c.tertiary; font.pixelSize: 12; lineHeight: 1.35; wrapMode: Text.WordWrap }
 }

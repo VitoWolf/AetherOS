@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
- <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6db9ed"/><stop offset="1" stop-color="#3c71bd"/></linearGradient>
- <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity=".36"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>
- <rect x="8" y="10" width="112" height="112" rx="27" fill="#050b16" opacity=".22"/>
- <rect x="8" y="6" width="112" height="112" rx="27" fill="url(#g)"/>
- <rect x="9" y="7" width="110" height="110" rx="26" fill="none" stroke="url(#s)" stroke-width="2"/>
- <g fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M 29,50 V 42 Q 29,36 36,36 H 53 L 64,47 H 94 Q 100,47 100,55 V 86 Q 100,93 93,93 H 35 Q 28,93 28,86 V 56 Q 28,50 34,50 H 94"/></g>
+ <defs><linearGradient id="g" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#9bddff"/><stop offset="1" stop-color="#2d7ddd"/></linearGradient>
+ <linearGradient id="s" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#ffffff" stop-opacity=".85"/><stop offset=".48" stop-color="#ffffff" stop-opacity=".13"/><stop offset="1" stop-color="#ffffff" stop-opacity=".28"/></linearGradient>
+ <radialGradient id="light" cx=".25" cy="0" r=".92"><stop stop-color="#ffffff" stop-opacity=".42"/><stop offset=".55" stop-color="#ffffff" stop-opacity=".02"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
+ <rect x="9" y="12" width="110" height="110" rx="28" fill="#17223e" opacity=".12"/>
+ <rect x="9" y="8" width="110" height="110" rx="28" fill="url(#g)"/>
+ <rect x="9" y="8" width="110" height="110" rx="28" fill="url(#light)"/>
+ <rect x="10" y="9" width="108" height="108" rx="27" fill="none" stroke="url(#s)" stroke-width="1.5"/>
+ <g fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M 28,46 V 39 Q 28,33 35,33 H 53 L 64,44 H 95 Q 101,44 101,51 V 86 Q 101,94 93,94 H 35 Q 27,94 27,86 Z" fill="#f6fbff" stroke="none" fill-opacity=".95"/><rect x="27" y="50" width="74" height="44" rx="8" fill="#b9e8ff" stroke="none"/><path d="M 37,59 H 92" stroke="#ffffff" stroke-opacity=".65" stroke-width="2"/><path d="M 55,75 H 73" stroke="#5d9bd0" stroke-width="4"/></g>
 </svg>

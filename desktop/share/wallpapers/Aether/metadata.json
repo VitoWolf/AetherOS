@@ -2,9 +2,9 @@
   "KPackageStructure": "Wallpaper/Images",
   "KPlugin": {
     "Id": "Aether",
-    "Name": "Aether — Stillwater",
-    "Description": "Original static abstract wallpaper; no animation, timer or network activity",
-    "Version": "1.0.0-rc.3",
+    "Name": "Aether — Prism",
+    "Description": "Original static prism landscape. Resolution independent; no animated background.",
+    "Version": "1.0.0-rc.4",
     "License": "GPL-3.0-or-later",
     "Authors": [
       {

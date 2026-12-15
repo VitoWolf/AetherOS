@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Benvenuto in Aether
+GenericName=Guida introduttiva
+Comment=Scopri e personalizza il tuo nuovo spazio
+Exec=/usr/bin/aether-control --app welcome
+Icon=aether
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true
+StartupWMClass=aether-welcome
+Keywords=Welcome;Prism;Guida;Personalizza;

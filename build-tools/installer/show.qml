@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import QtQuick 2.15
-import QtQuick.Layouts 1.15
+import QtQuick
+import QtQuick.Layouts
 
 Item {
     id: root
@@ -10,64 +10,56 @@ Item {
         anchors.fill: parent
         radius: 24
         gradient: Gradient {
-            GradientStop { position: 0; color: "#203257" }
-            GradientStop { position: 0.6; color: "#111e35" }
-            GradientStop { position: 1; color: "#101827" }
+            GradientStop { position: 0; color: "#edf5ff" }
+            GradientStop { position: 0.62; color: "#f6f1ff" }
+            GradientStop { position: 1; color: "#f0f2f7" }
         }
-        border.color: "#526384"
-        border.width: 1
+        border.color: "#ffffff"
     }
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Math.max(22, Math.min(42, parent.width * 0.06))
-        spacing: 20
+        spacing: 18
+        RowLayout {
+            spacing: 12
+            Image { source: "aether.svg"; sourceSize.width: 44; sourceSize.height: 44; Layout.preferredWidth: 44; Layout.preferredHeight: 44 }
+            Column {
+                spacing: 3
+                Text { text: "Aether OS"; color: "#171a25"; font.family: "Inter"; font.pixelSize: 22; font.weight: Font.DemiBold }
+                Text { text: "VITO DESIGN SYSTEM"; color: "#50586b"; font.family: "Inter"; font.pixelSize: 11; font.letterSpacing: 1.4 }
+            }
+        }
+        Item { Layout.preferredHeight: 6 }
         Text {
-            text: "A E T H E R"
-            color: "#b0c6ff"
-            font.family: "Inter"
-            font.pixelSize: 15
-            font.weight: Font.DemiBold
+            text: qsTr("Fai spazio\nalle tue idee.")
+            color: "#171a25"; font.family: "Inter"
+            font.pixelSize: Math.min(46, Math.max(26, root.width / 15))
+            font.weight: Font.DemiBold; font.letterSpacing: -1.2
+            Layout.fillWidth: true; wrapMode: Text.WordWrap
         }
         Text {
-            text: qsTr("Uno spazio per le tue idee.")
-            color: "#f1f5ff"
-            font.family: "Inter"
-            font.pixelSize: Math.min(38, root.width / 17)
-            font.weight: Font.DemiBold
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
+            text: qsTr("Stiamo preparando il tuo nuovo desktop. I pacchetti vengono installati dal supporto locale; qui sotto puoi seguire l’avanzamento reale.")
+            color: "#50586b"; font.family: "Inter"; font.pixelSize: 14; lineHeight: 1.3
+            Layout.fillWidth: true; wrapMode: Text.WordWrap
         }
-        Text {
-            text: qsTr("Il sistema viene installato dal supporto locale.\nAl termine troverai un desktop nativo, le tue applicazioni e controlli energetici basati sui dati reali del computer.")
-            color: "#b7c8e4"
-            font.family: "Inter"
-            font.pixelSize: 15
-            lineHeight: 1.3
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-        }
-        Item { Layout.fillHeight: true; Layout.minimumHeight: 2 }
+        Item { Layout.fillHeight: true; Layout.minimumHeight: 0 }
         Repeater {
             model: [
-                { title: qsTr("Design essenziale"), subtitle: qsTr("Dock, ricerca, gesti e finestre coordinate.") },
-                { title: qsTr("Energia sotto controllo"), subtitle: qsTr("Profili adattivi e misure hardware, senza stime inventate.") },
-                { title: qsTr("La solidità di Debian"), subtitle: qsTr("Pacchetti firmati e strumenti Linux per il lavoro quotidiano.") }
+                { title: qsTr("Uno spazio, un’identità"), subtitle: qsTr("Superfici in vetro, applicazioni native e controlli coordinati."), accent: "#2467c9" },
+                { title: qsTr("Leggero per scelta"), subtitle: qsTr("Effetti adattivi, profili energetici e aggiornamenti a tua scelta."), accent: "#21845b" }
             ]
             delegate: Rectangle {
                 required property var modelData
                 Layout.fillWidth: true
-                implicitHeight: 66
-                radius: 14
-                color: "#263652"
-                border.color: "#425573"
+                implicitHeight: Math.max(68, featureText.implicitHeight + 28)
+                radius: 18; color: "#dfffffff"; border.color: "#ffffff"
+                Rectangle { x: 16; y: 20; width: 5; height: parent.height - 40; radius: 2; color: modelData.accent }
                 Column {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.margins: 16
-                    spacing: 5
-                    Text { text: modelData.title; color: "#eef3ff"; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.DemiBold }
-                    Text { text: modelData.subtitle; color: "#abbfdc"; font.family: "Inter"; font.pixelSize: 12; width: parent.width; wrapMode: Text.WordWrap }
+                    id: featureText
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: 34; anchors.rightMargin: 16; spacing: 5
+                    Text { text: modelData.title; color: "#171a25"; font.family: "Inter"; font.pixelSize: 14; font.weight: Font.DemiBold; width: parent.width; wrapMode: Text.WordWrap }
+                    Text { text: modelData.subtitle; color: "#50586b"; font.family: "Inter"; font.pixelSize: 12; width: parent.width; wrapMode: Text.WordWrap }
                 }
             }
         }

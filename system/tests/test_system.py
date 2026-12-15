@@ -140,9 +140,10 @@ class MaintenanceTests(unittest.TestCase):
                 self.assertEqual(defaults.findtext("allow_active"), "auth_admin_keep")
                 annotations = {item.attrib["key"]: item.text for item in action.findall("annotate")}
                 self.assertIn(annotations.get("org.freedesktop.policykit.exec.path"), ["/usr/bin/aether-power", "/usr/bin/aether-system"])
-                self.assertIn(annotations.get("org.freedesktop.policykit.exec.argv1"), ["apply", "refresh", "upgrade", "snapshot", "clean-cache", "remove-snapshot"])
+                self.assertIn(annotations.get("org.freedesktop.policykit.exec.argv1"), ["apply", "refresh", "upgrade", "snapshot", "clean-cache", "remove-snapshot",
+                                                                                     "set-automation", "upgrade-aether", "rollback-aether"])
                 actions.append(action.attrib["id"])
-        self.assertEqual(len(actions), 6)
+        self.assertEqual(len(actions), 9)
 
     def test_all_privileged_entry_points_use_isolated_python(self):
         root = Path(__file__).resolve().parents[1]

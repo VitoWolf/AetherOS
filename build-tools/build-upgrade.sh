@@ -2,8 +2,8 @@
 # Build real Debian packages from an already compiled native application.
 set -Eeuo pipefail
 project=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-output=$(realpath -m "${1:-$project/dist/rc3}")
-build=$(realpath -m "${2:-$project/.build/native-rc3}")
+output=$(realpath -m "${1:-$project/dist/upgrade}")
+build=$(realpath -m "${2:-$project/.build/native}")
 release=$(cat "$project/VERSION")
 version=${release/-rc./~rc}
 dpkg --validate-version "$version"
@@ -60,7 +60,8 @@ SUPPORT_URL="https://github.com/VitoWolf/AetherOS/issues"
 BUG_REPORT_URL="https://github.com/VitoWolf/AetherOS/issues"
 EOF
 install -m755 "$project/build-tools/release/postinst" "$stage/aether-release/DEBIAN/postinst"
-make_control aether-power all 'python3, tlp (>= 1.8), pkexec, polkitd, util-linux, btrfs-progs' 'Power policy, verified maintenance and real telemetry'
+install -Dm644 "$project/design/vds-aether.json" "$stage/aether-release/usr/share/aether/design/vds-aether.json"
+make_control aether-power all 'python3, tlp (>= 1.8), pkexec, polkitd, util-linux, btrfs-progs, gpgv, ca-certificates' 'Power policy, verified maintenance and real telemetry'
 printf 'Pre-Depends: python3\n' >> "$stage/aether-power/DEBIAN/control"
 mkdir -p "$stage/aether-power/etc"
 "$project/system/install-system.sh" "$stage/aether-power"
@@ -71,10 +72,16 @@ for script in preinst postinst; do
 done
 make_control aether-desktop all "aether-release (= $version), plasma-desktop (>= 4:6.3), plasma-workspace, kwin-wayland, breeze, python3, qdbus-qt6, fonts-inter, qml6-module-org-kde-kcmutils" 'Aether glass desktop, quick center and preserved user migration'
 "$project/desktop/install-desktop.sh" "$stage/aether-desktop"
+install -m755 "$project/build-tools/desktop/postinst" "$stage/aether-desktop/DEBIAN/postinst"
+# Keep the historical desktop-entry owner across upgrades and downgrades.
+# Its target is now the native File app; moving ownership to Control would
+# conflict when immutable RC3 packages are restored in the opposite order.
+install -Dm644 "$project/apps/data/org.aetheros.Files.desktop" "$stage/aether-desktop/usr/share/applications/org.aetheros.Files.desktop"
 rm -f "$stage/aether-desktop/usr/share/icons/hicolor/scalable/apps/aether-control.svg"
 make_control aether-control amd64 "aether-power (= $version), aether-desktop (= $version), aether-runtime (= $version), libqt6core6t64 (>= 6.8), libqt6gui6 (>= 6.8), libqt6quick6 (>= 6.8), libqt6qml6 (>= 6.8), libqt6dbus6 (>= 6.8), libqt6quickcontrols2-6 (>= 6.8), libkf6windowsystem6, rsync" 'Native Aether Control with recovery, gaming and system diagnostics'
 install -Dm755 "$build/aether-control" "$stage/aether-control/usr/bin/aether-control"
 for path in "$project/apps/data/"*.desktop; do
+  [[ $(basename "$path") != org.aetheros.Files.desktop ]] || continue
   install -Dm644 "$path" "$stage/aether-control/usr/share/applications/$(basename "$path")"
 done
 install -Dm644 "$project/apps/data/aether-control.svg" "$stage/aether-control/usr/share/icons/hicolor/scalable/apps/aether-control.svg"

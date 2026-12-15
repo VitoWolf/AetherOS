@@ -1,0 +1,18 @@
+[Unit]
+Description=Optional authenticated Aether component updates
+After=network-online.target systemd-logind.service aether-update-recover.service
+Wants=network-online.target
+ConditionACPower=true
+ConditionPathExists=/var/lib/aether-system/automation.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/aether-system automation-run
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=10
+IOWeight=10
+TimeoutStartSec=2h
+KillMode=control-group
+# APT/maintainer scripts need normal system access. Do not apply a misleading
+# sandbox that would silently prevent dpkg from installing signed packages.

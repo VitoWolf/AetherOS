@@ -75,6 +75,40 @@ QImage SymbolProvider::requestImage(const QString &id, QSize *size, const QSize 
         path({{12, 3}, {12, 15}}); path({{7, 11}, {12, 16}, {17, 11}}); path({{4, 16}, {4, 21}, {20, 21}, {20, 16}});
     } else if (name == "check" || name == "dialog-ok") {
         path({{4, 12}, {9, 17}, {20, 6}});
+    } else if (name == "go-previous") {
+        path({{15, 5}, {8, 12}, {15, 19}});
+    } else if (name == "view-list-details") {
+        for (int y : {5, 12, 19}) { dot(4, y, .75); line(8, y, 21, y); }
+    } else if (name == "sidebar-show") {
+        p.drawRoundedRect(QRectF(3, 4, 18, 16), 3, 3); line(15, 4, 15, 20);
+    } else if (name == "view-more") {
+        dot(5, 12, 1.3); dot(12, 12, 1.3); dot(19, 12, 1.3);
+    } else if (name == "edit-copy") {
+        p.drawRoundedRect(QRectF(8, 8, 13, 13), 2, 2); path({{16, 5}, {16, 3}, {3, 3}, {3, 16}, {5, 16}});
+    } else if (name == "edit-cut") {
+        p.drawEllipse(QPointF(6, 6), 3, 3); p.drawEllipse(QPointF(6, 18), 3, 3); line(8, 8, 21, 21); line(8, 16, 21, 3);
+    } else if (name == "edit-paste") {
+        p.drawRoundedRect(QRectF(5, 5, 15, 17), 2, 2); p.drawRoundedRect(QRectF(8, 2, 9, 5), 1.5, 1.5); line(9, 12, 16, 12); line(9, 16, 16, 16);
+    } else if (name == "folder-new") {
+        path({{3, 9}, {3, 5}, {10, 5}, {13, 8}, {21, 8}, {21, 20}, {3, 20}, {3, 9}}); line(9, 14, 15, 14); line(12, 11, 12, 17);
+    } else if (name == "user-home") {
+        path({{3, 10}, {12, 3}, {21, 10}, {20, 10}, {20, 21}, {14, 21}, {14, 14}, {10, 14}, {10, 21}, {4, 21}, {4, 10}});
+    } else if (name == "user-desktop") {
+        p.drawRoundedRect(QRectF(3, 3, 18, 13), 2, 2); line(12, 16, 12, 21); line(8, 21, 16, 21); line(3, 12, 21, 12);
+    } else if (name == "folder-download") {
+        path({{3, 9}, {3, 5}, {9, 5}, {12, 8}, {21, 8}, {21, 20}, {3, 20}, {3, 9}}); line(12, 10, 12, 17); path({{9,14},{12,17},{15,14}});
+    } else if (name == "folder-documents") {
+        p.drawRoundedRect(QRectF(5, 3, 14, 18), 2, 2); line(8, 8, 16, 8); line(8, 12, 16, 12); line(8, 16, 14, 16);
+    } else if (name == "folder-pictures" || name == "gwenview" || name == "preferences-desktop-wallpaper") {
+        p.drawRoundedRect(QRectF(3, 4, 18, 16), 2, 2); p.drawEllipse(QPointF(8, 9), 2, 2); path({{4,18},{10,12},{14,16},{17,12},{21,16}});
+    } else if (name == "folder-music" || name == "elisa") {
+        p.drawEllipse(QPointF(6.5, 18), 3, 2.3); p.drawEllipse(QPointF(17.5, 16), 3, 2.3); path({{9.5,18},{9.5,5},{20.5,3},{20.5,16}}); line(9.5,9,20.5,7);
+    } else if (name == "folder-videos" || name == "haruna") {
+        p.drawRoundedRect(QRectF(3, 5, 18, 15), 2, 2); path({{10,9},{16,12.5},{10,16},{10,9}});
+    } else if (name == "drive-removable-media") {
+        p.drawRoundedRect(QRectF(5, 6, 14, 16), 3, 3); path({{8,6},{8,2},{16,2},{16,6}}); line(8,17,16,17);dot(12,19.5,.6);
+    } else if (name == "utilities-terminal") {
+        p.drawRoundedRect(QRectF(3, 4, 18, 16), 3, 3);path({{6,8},{10,12},{6,16}});line(13,16,18,16);
     } else if (name == "go-next") {
         path({{9, 5}, {16, 12}, {9, 19}});
     } else if (name == "go-up") {

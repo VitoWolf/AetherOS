@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = '1.0.0~rc3'
+VERSION = '1.0.0~rc4'
 PACKAGES = {'aether-runtime', 'aether-release', 'aether-power', 'aether-desktop', 'aether-control', 'aether-update'}
 REQUIRED_PREVIOUS = {'aether-power', 'aether-desktop', 'aether-control'}
 ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LANG': 'C.UTF-8', 'LC_ALL': 'C.UTF-8',
@@ -88,7 +88,7 @@ def update_inhibitor():
         return
     process = subprocess.Popen([
         '/usr/bin/systemd-inhibit', '--what=idle:sleep:shutdown', '--mode=block', '--who=Aether Update',
-        '--why=Installazione del bundle Aether RC3 in corso', '/usr/bin/python3', '-I', '-c',
+        '--why=Installazione del bundle Aether RC4 in corso', '/usr/bin/python3', '-I', '-c',
         "import sys; sys.stdout.write('ready\\n'); sys.stdout.flush(); sys.stdin.buffer.read()"],
         env=ENV, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
     try:
@@ -257,7 +257,7 @@ def main():
     if 'boot=live' in Path('/proc/cmdline').read_text().split() or Path('/run/live/medium').exists():
         raise ValueError('Avvia Aether dal disco installato prima di aggiornare.')
     status = preflight()
-    print('Verifica completata. Aggiornamento di Aether RC3 in corso.', flush=True)
+    print('Verifica completata. Aggiornamento di Aether RC4 in corso.', flush=True)
     with update_inhibitor():
         # Older aether-system helpers take this same lock internally. Invoke the
         # snapshot before our long operation owns it, avoiding a recursive lock.
@@ -269,7 +269,7 @@ def main():
             check_battery(json.loads(run(['/usr/bin/aether-power', 'status', '--json'], True).stdout))
             run(APT + ['--assume-yes', '--no-remove', 'install'] + [str(p) for p in local_files], timeout=7200)
             verify_installed()
-    print('\nAether OS 1.0.0-rc.3 installato e versioni dei sei componenti verificate. '
+    print('\nAether OS 1.0.0-rc.4 installato e versioni dei sei componenti verificate. '
           'Salva il lavoro e riavvia dal menu di sistema.\n'
           'La migrazione del desktop verrà applicata al prossimo accesso; il profilo energetico è conservato.\n'
           'Il riavvio non è automatico.', flush=True)

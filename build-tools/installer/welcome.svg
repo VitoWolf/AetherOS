@@ -1,16 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="280" viewBox="0 0 800 280">
-  <defs>
-    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#192e52"/><stop offset="1" stop-color="#101827"/></linearGradient>
-    <linearGradient id="ribbon" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#50b6e5"/><stop offset=".48" stop-color="#829eff"/><stop offset="1" stop-color="#d7b4ee"/></linearGradient>
-    <linearGradient id="line" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c6e7ff" stop-opacity=".8"/><stop offset="1" stop-color="#7693ff" stop-opacity=".12"/></linearGradient>
-  </defs>
-  <rect x="1" y="1" width="798" height="278" rx="26" fill="url(#base)" stroke="#435a7a"/>
-  <path d="M500 280 C490 220 525 180 590 120 C650 65 715 55 800 85 L800 280Z" fill="url(#ribbon)" opacity=".8"/>
-  <path d="M570 280 C550 200 625 168 660 118 C710 50 750 70 800 92" fill="none" stroke="url(#line)" stroke-width="2"/>
-  <path d="M610 280 C560 220 590 180 650 135 C710 85 745 95 800 110" fill="none" stroke="url(#line)" stroke-width="18" opacity=".25"/>
-  <text x="42" y="79" fill="#b9ccf7" font-family="Inter,Noto Sans,sans-serif" font-size="15" letter-spacing="7">AETHER OS</text>
-  <text x="42" y="136" fill="#f2f6ff" font-family="Inter,Noto Sans,sans-serif" font-size="36" font-weight="600">Il tuo prossimo spazio.</text>
-  <text x="44" y="179" fill="#b6c8e5" font-family="Inter,Noto Sans,sans-serif" font-size="16">Design nativo. Controllo dell'energia. Libertà Linux.</text>
-  <rect x="43" y="206" width="200" height="32" rx="16" fill="#304668" stroke="#536e95"/>
-  <text x="62" y="227" fill="#dde8ff" font-family="Inter,Noto Sans,sans-serif" font-size="12">Basato su Debian 13</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420">
+ <defs>
+  <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#e1efff"/><stop offset=".52" stop-color="#f3ebff"/><stop offset="1" stop-color="#e9f4f8"/></linearGradient>
+  <linearGradient id="prism" x2=".8" y2="1"><stop stop-color="#7bbaff" stop-opacity=".75"/><stop offset=".53" stop-color="#9c8cff" stop-opacity=".48"/><stop offset="1" stop-color="#d5b8ee" stop-opacity=".65"/></linearGradient>
+  <linearGradient id="rim" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".85"/></linearGradient>
+  <clipPath id="round"><rect x="1" y="1" width="1198" height="418" rx="34"/></clipPath>
+ </defs>
+ <g clip-path="url(#round)">
+  <rect x="1" y="1" width="1198" height="418" rx="34" fill="url(#sky)" stroke="#fff" stroke-width="2"/>
+  <path d="M835 -80 C656 110 633 264 906 532 L1175 413 C975 246 972 115 1199 -90 Z" fill="url(#prism)" stroke="url(#rim)" stroke-width="3"/>
+  <path d="M1017 -91 C825 95 772 242 1046 489 L1269 377 C1071 219 1107 91 1339 -93Z" fill="#ffffff" fill-opacity=".18" stroke="url(#rim)" stroke-width="3"/>
+  <text x="64" y="93" font-family="Inter, sans-serif" font-size="17" font-weight="600" letter-spacing="3" fill="#50586b">AETHER OS</text>
+  <text x="62" y="176" font-family="Inter, sans-serif" font-size="52" font-weight="600" letter-spacing="-1.6" fill="#171a25">Il tuo prossimo spazio.</text>
+  <text x="64" y="234" font-family="Inter, sans-serif" font-size="22" fill="#50586b">Design nativo. Energia sotto controllo.</text>
+  <rect x="63" y="291" width="265" height="49" rx="24.5" fill="#fff" fill-opacity=".8" stroke="#fff"/>
+  <text x="89" y="322" font-family="Inter, sans-serif" font-size="16" font-weight="600" fill="#2467c9">VITO DESIGN SYSTEM</text>
+ </g>
 </svg>

@@ -1,0 +1,46 @@
+#!/usr/bin/python3 -I
+"""Migrate the original Aether greeter configuration without restarting SDDM."""
+import os
+from pathlib import Path
+import stat
+import sys
+import tempfile
+
+ORIGINAL = (b'[Theme]\nCurrent=breeze\nCursorTheme=breeze_cursors\n'
+            b'[General]\nNumlock=none\n[Autologin]\nSession=plasma.desktop\nRelogin=false\n')
+UPDATED = ORIGINAL.replace(b'Current=breeze\n', b'Current=aether\n')
+
+
+def migrate(path=Path('/etc/sddm.conf.d/10-aether.conf')):
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return False
+    with os.fdopen(fd, 'rb') as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
+                or info.st_mode & 0o022 or info.st_nlink != 1
+                or stream.read(len(ORIGINAL) + 1) != ORIGINAL):
+            return False
+    current = path.lstat()
+    if (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
+        raise RuntimeError('SDDM configuration changed during migration')
+    fd, temporary = tempfile.mkstemp(prefix='.aether-greeter-', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(UPDATED)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+    return True
+
+
+if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] == 'configure':
+    if os.geteuid() != 0 or os.environ.get('DPKG_ROOT', '') not in ('', '/'):
+        raise SystemExit('Aether desktop migration requires the target root environment')
+    if Path('/usr/share/sddm/themes/aether/Main.qml').is_file():
+        migrate()

@@ -47,10 +47,17 @@ def type_text(text):
 
 
 def click(x,y,width=1440,height=900):
-    events=[{'type':'abs','data':{'axis':'x','value':round(x/(width-1)*32767)}},
-            {'type':'abs','data':{'axis':'y','value':round(y/(height-1)*32767)}},
-            {'type':'btn','data':{'down':True,'button':'left'}}]
-    return [{'execute':'input-send-event','arguments':{'events':events}}]
+    # Separate pointer motion, press and release across USB polling intervals.
+    # Execute the short delays inside the VM host queue, independent of serial I/O.
+    motion=[{'type':'abs','data':{'axis':'x','value':round(x/(width-1)*32767)}},
+            {'type':'abs','data':{'axis':'y','value':round(y/(height-1)*32767)}}]
+    return [
+        {'execute':'input-send-event','arguments':{'events':motion}},
+        {'execute':'aether-qa-delay','arguments':{'seconds':.12}},
+        {'execute':'input-send-event','arguments':{'events':[{'type':'btn','data':{'down':True,'button':'left'}}]}},
+        {'execute':'aether-qa-delay','arguments':{'seconds':.12}},
+        {'execute':'input-send-event','arguments':{'events':[{'type':'btn','data':{'down':False,'button':'left'}}]}}
+    ]
 
 
 def main():
@@ -76,11 +83,6 @@ def main():
     elif args.operation=='click':
         operations=click(**json.loads(args.arguments))
         result=execute(args.output,operations)
-        # A USB tablet reports state at guest polling intervals. Preserve the
-        # pressed state across a poll rather than coalescing press and release.
-        time.sleep(.5)
-        result+=execute(args.output,{'execute':'input-send-event','arguments':{'events':[
-            {'type':'btn','data':{'down':False,'button':'left'}}]}})
         print(json.dumps(result))
         return
     else:

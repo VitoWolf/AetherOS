@@ -1,4 +1,6 @@
-# Aether OS 1.0.0-rc.3
+# Aether OS · Prism
+
+**1.0.0-rc.4 — VITO DESIGN SYSTEM, applicazioni native, aggiornamenti protetti.**
 
 Aether OS è una distribuzione Live e installabile per PC **x86-64**, basata su
 Debian 13, Plasma 6 e applicazioni native. Il progetto comprende un desktop
@@ -9,23 +11,43 @@ L'avvio e l'installazione in macchina virtuale sono verifiche distinte dalla
 compatibilità di un portatile e dall'autonomia della sua batteria. Consultare il
 rapporto di collaudo allegato alla ISO per gli esiti effettivamente ottenuti.
 
-## Aggiornamento RC3
+## Il desktop Prism
 
-La nuova candidata aggiorna sei componenti coordinati, con centro di controllo
-nativo a dodici sezioni, Quick Center Plasma, migrazione del desktop e del profilo
-energetico, avanzamento APT per fase e cronologia verificata. I pacchetti compilati
-aggiornano una precedente installazione Aether su disco.
+Una scrivania originale Aether, ispirata alla chiarezza di macOS e iOS:
+palette VDS condivisa, materiali traslucidi, icone illustrate, dock flottante,
+Launchpad ricercabile, centro rapido e schermata di accesso coordinati.
+Le modalità Chiaro, Scuro e OLED conservano la stessa gerarchia e gli stessi
+controlli. Il profilo Ultra sostituisce le superfici traslucide del desktop
+con materiali opachi e disattiva la sfocatura.
 
-Il collaudo RC3 comprende **196 test automatizzati superati**, l'aggiornamento
-effettivo di una precedente installazione con riavvio, l'avvio della nuova ISO
-come USB virtuale in BIOS e UEFI e una nuova installazione grafica UEFI completa.
-Il sistema installato si avvia dal disco senza ISO, conserva il canale Aether
-firmato e apre le applicazioni Control e Update. I dettagli e i limiti della
-qualifica in macchina virtuale sono nel rapporto seguente.
+**Control**, **File** e **Benvenuto** sono interfacce native Qt/C++/QML. File
+gestisce navigazione locale, anteprime raster, ordinamento, cartelle, rinomina,
+copia di file, spostamento e cestino; Dolphin resta disponibile per NAS e
+operazioni avanzate. Il nuovo Control riunisce dodici sezioni reali, compresi
+aggiornamenti, energia, diagnosi hardware e ripristino.
 
-- [Installazione, novità e pubblicazione OTA](docs/RC3-UPGRADE.it.md)
-- [Rapporto di collaudo RC3 e limiti verificati](docs/RC3-COLLAUDO.it.md)
-- [Verifica del desktop RC3](desktop/VALIDATION-RC3.it.md)
+## Aggiornamenti senza reinstallare
+
+Su un'installazione Aether RC3 già iscritta al canale firmato, aprire **Aether
+Control → Aggiornamenti → Controlla online**. Una versione diventa disponibile
+quando la pubblicazione OTA è completata e verificata. Le release modificano
+sei pacchetti coordinati; impostazioni personali e documenti vengono mantenuti.
+
+La RC4 introduce un percorso protetto per i successivi aggiornamenti Aether:
+verifica della firma, acquisizione preventiva dei sei pacchetti nuovi e dei sei
+precedenti, controllo della transazione e recupero dei pacchetti in caso di
+interruzione. L'automazione è **disattivata per impostazione iniziale**: si può
+scegliere controllo, scaricamento oppure installazione automatica con
+alimentazione, rete e inattività compatibili. Il sistema non si riavvia da solo.
+
+Il primo passaggio dalla RC3 usa il suo programma di aggiornamento esistente:
+non acquisisce retroattivamente le garanzie introdotte dal nuovo client. Il
+recupero protegge i sei componenti Aether; kernel, pacchetti Debian e dati
+personali richiedono le rispettive procedure di backup e ripristino.
+
+- [Novità, aggiornamento e limiti RC4](docs/RC4-UPGRADE.it.md)
+- [Automazione e recupero dei pacchetti](system/AUTOMATION.it.md)
+- [Rapporto storico di collaudo RC3](docs/RC3-COLLAUDO.it.md)
 - [API energia e manutenzione](system/API.md)
 
 ## Documentazione
@@ -42,11 +64,12 @@ qualifica in macchina virtuale sono nel rapporto seguente.
 
 | Cartella | Contenuto |
 |---|---|
-| `apps/` | Applicazione originale Aether Control, C++/Qt 6/QML e test |
-| `desktop/` | Tema, palette, pannelli, Island MPRIS, wallpaper, Plymouth e integrazione Plasma |
-| `system/` | Profili TLP, telemetria, diagnostica, manutenzione APT e snapshot Btrfs |
+| `apps/` | Control, File e Benvenuto originali, C++/Qt 6/QML e test |
+| `design/` | Token VITO DESIGN SYSTEM condivisi e provenienza |
+| `desktop/` | Tema, Launchpad, centro rapido, pannelli, Island MPRIS, wallpaper e accesso SDDM |
+| `system/` | Profili TLP, telemetria, diagnostica, manutenzione APT, OTA protetto e snapshot Btrfs |
 | `build-tools/` | Builder Debian, installer Calamares, repository firmato sul supporto, ISO e collaudo QEMU |
-| `updates/` | Centro aggiornamenti Qt, firme APT, compatibilità e installer del bundle |
+| `updates/` | Pubblicazione firmata, verifica remota e gestione avanzata dei repository |
 | `docs/` | Guide, specifiche e limiti del rilascio |
 
 Il sistema include programmi mantenuti dai rispettivi progetti: Firefox ESR,
@@ -74,6 +97,6 @@ La ISO contiene firmware che può avere licenze differenti da GPL.
 Il manifest allegato identifica versioni binarie e pacchetti sorgente Debian;
 questo archivio contiene i sorgenti originali Aether e gli script di integrazione.
 
-La firma del repository sul supporto riguarda i pacchetti per l'installazione
-offline. Non equivale a certificazione Secure Boot della ISO o a un servizio
-pubblico di aggiornamenti Aether.
+Il repository pubblico Preview è firmato separatamente dal repository sul
+supporto Live. Nessuna delle due firme equivale a una certificazione Secure Boot
+dell'immagine o alla qualifica dell'hardware di ogni computer.

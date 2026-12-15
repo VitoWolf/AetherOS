@@ -1,0 +1,19 @@
+[Unit]
+Description=Reconcile an interrupted protected Aether package transaction
+# Restoring aether-power runs its maintainer script, which restarts the power
+# service after multi-user.target. Do not hold that target while invoking dpkg.
+After=local-fs.target multi-user.target systemd-logind.service
+Before=display-manager.service aether-auto-update.service
+ConditionPathExists=/var/lib/aether-system/recovery/active.json
+ConditionPathExists=/var/lib/aether-system/recovery/guard.py
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-inhibit --what=idle:sleep:shutdown --mode=block --who=Aether-Recovery --why=Reconciling-an-interrupted-Aether-update /usr/bin/python3 -I /var/lib/aether-system/recovery/guard.py --boot
+TimeoutStartSec=20min
+Nice=5
+# The guard checks one receipt, never reboots, and stops after a failed attempt.
+
+[Install]
+WantedBy=multi-user.target

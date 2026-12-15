@@ -18,20 +18,19 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     var menuBar = new Panel;
     menuBar.screen = screenIndex;
     menuBar.location = "top";
-    menuBar.height = 40;
+    menuBar.height = 36;
     menuBar.floating = false;
     menuBar.lengthMode = "fill";
     menuBar.hiding = "none";
     menuBar.opacity = "adaptive";
     menuBar.currentConfigGroup = ["Aether"];
     menuBar.writeConfig("role", "menu");
-    menuBar.writeConfig("layoutVersion", 3);
+    menuBar.writeConfig("layoutVersion", 4);
 
-    var menu = menuBar.addWidget("org.kde.plasma.kickoff");
+    var menu = menuBar.addWidget("org.aetheros.launchpad");
     menu.currentConfigGroup = ["General"];
     menu.writeConfig("icon", "aether");
-    menu.writeConfig("favoritesPortedToKAstats", false);
-    menu.writeConfig("favorites", ["org.aetheros.Control.desktop", "org.kde.dolphin.desktop",
+    menu.writeConfig("favorites", ["org.aetheros.Control.desktop", "org.aetheros.Files.desktop",
                                    "firefox-esr.desktop", "org.kde.konsole.desktop",
                                    "org.kde.discover.desktop", "systemsettings.desktop"]);
 
@@ -87,7 +86,7 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     var dock = new Panel;
     dock.screen = screenIndex;
     dock.location = "bottom";
-    dock.height = 68;
+    dock.height = 78;
     dock.floating = true;
     dock.lengthMode = "fit";
     dock.alignment = "center";
@@ -95,11 +94,13 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     dock.opacity = "adaptive";
     dock.currentConfigGroup = ["Aether"];
     dock.writeConfig("role", "dock");
-    dock.writeConfig("layoutVersion", 3);
+    dock.writeConfig("layoutVersion", 4);
+
+    dock.addWidget("org.aetheros.launchpad");
 
     var tasks = dock.addWidget("org.kde.plasma.icontasks");
     tasks.currentConfigGroup = ["General"];
-    tasks.writeConfig("launchers", ["applications:org.kde.dolphin.desktop",
+    tasks.writeConfig("launchers", ["applications:org.aetheros.Files.desktop",
                                     "applications:firefox-esr.desktop",
                                     "applications:org.kde.konsole.desktop",
                                     "applications:org.kde.gwenview.desktop",
@@ -113,4 +114,5 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     tasks.writeConfig("indicateAudioStreams", true);
     tasks.writeConfig("maxStripes", 1);
     tasks.writeConfig("forceStripes", false);
+    tasks.writeConfig("iconSpacing", 1);
 }

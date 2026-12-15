@@ -7,7 +7,8 @@ Column {
     id: page
     property var c: backend.colors
     property var catalog: [
-        {name:"File", app:"Dolphin", description:"Cartelle, dischi e condivisioni NAS.", icon:"system-file-manager", action:"files"},
+        {name:"Benvenuto", app:"Aether · Nativa", description:"Personalizza e scopri il tuo nuovo spazio.", icon:"help-about", action:"welcome"},
+        {name:"Aether File", app:"Aether · Nativa", description:"Le tue cartelle, con anteprima e preferiti.", icon:"system-file-manager", action:"files"},
         {name:"Browser", app:"Firefox ESR", description:"Il web, con un browser completo.", icon:"firefox-esr", action:"browser"},
         {name:"Applicazioni", app:"Discover", description:"Scopri e installa software.", icon:"system-software-install", action:"store"},
         {name:"Foto", app:"Gwenview", description:"Visualizza le tue immagini.", icon:"gwenview", action:"gallery"},
@@ -31,14 +32,14 @@ Column {
         color: page.c.text
         placeholderTextColor: page.c.tertiary
         leftPadding: 16
-        font.pixelSize: 13
+        font.pixelSize: 14
         selectByMouse: true
         background: Rectangle { radius: 14; color: page.c.surface; border.width: 1; border.color: search.activeFocus ? page.c.accent : page.c.border }
         Accessible.name: "Cerca un'applicazione"
     }
     GridLayout { width: parent.width;
         Layout.fillWidth: true
-        columns: 3
+        columns: page.width < 700 ? 2 : 3
         columnSpacing: 14
         rowSpacing: 14
         Repeater {
@@ -54,18 +55,18 @@ Column {
                     RowLayout {
                         Icon { name: appCard.modelData.icon; Layout.preferredWidth: 33; Layout.preferredHeight: 33 }
                         Item { Layout.fillWidth: true }
-                        Text { text: backend.actions[appCard.modelData.action] ? "INCLUSA" : "NON INCLUSA"; color: backend.actions[appCard.modelData.action] ? page.c.green : page.c.tertiary; font.pixelSize: 8; font.letterSpacing: 0.6 }
+                        Text { text: backend.actions[appCard.modelData.action] ? "INCLUSA" : "NON INCLUSA"; color: backend.actions[appCard.modelData.action] ? page.c.green : page.c.tertiary; font.pixelSize: 9; font.letterSpacing: 0.6 }
                     }
                     Text { text: appCard.modelData.name; color: page.c.text; font.pixelSize: 17; font.weight: Font.DemiBold }
-                    Text { text: appCard.modelData.description; color: page.c.secondary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.2 }
+                    Text { text: appCard.modelData.description; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.2 }
                     Item { Layout.fillHeight: true }
                     RowLayout {
-                        Text { text: appCard.modelData.app; color: page.c.tertiary; font.pixelSize: 10; Layout.fillWidth: true; elide: Text.ElideRight }
+                        Text { text: appCard.modelData.app; color: page.c.tertiary; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
                         AButton { text: "Apri"; implicitHeight: 32; implicitWidth: 56; enabled: !!backend.actions[appCard.modelData.action]; onClicked: backend.openAction(appCard.modelData.action) }
                     }
                 }
             }
         }
     }
-    Text { width: parent.width; visible: page.filtered.length === 0; text: "Nessuna applicazione corrisponde alla ricerca."; color: page.c.secondary; font.pixelSize: 13 }
+    Text { width: parent.width; visible: page.filtered.length === 0; text: "Nessuna applicazione corrisponde alla ricerca."; color: page.c.secondary; font.pixelSize: 14 }
 }

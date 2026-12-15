@@ -19,7 +19,7 @@ Dialog {
     contentItem: ColumnLayout {
         spacing: 18
         Text { text: dialog.heading; color: backend.colors.text; font.pixelSize: 22; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
-        Text { text: dialog.description; color: backend.colors.secondary; font.pixelSize: 13; lineHeight: 1.35; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
+        Text { text: dialog.description; color: backend.colors.secondary; font.pixelSize: 14; lineHeight: 1.35; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
         RowLayout {
             Item { Layout.fillWidth: true }
             AButton { text: "Annulla"; onClicked: dialog.close() }

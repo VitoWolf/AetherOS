@@ -1,0 +1,11 @@
+#!/bin/sh
+# The normal update experience belongs to the native VDS control application.
+set -eu
+if [ "$#" -eq 0 ]; then
+  exec /usr/bin/aether-control --page updates
+fi
+if [ "$#" -eq 1 ] && [ "$1" = --advanced ]; then
+  exec /usr/lib/aether/aether-update-advanced
+fi
+printf '%s\n' 'Usage: aether-update [--advanced]' >&2
+exit 2

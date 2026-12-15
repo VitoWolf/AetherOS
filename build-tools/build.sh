@@ -23,7 +23,7 @@ if [[ -n ${AETHER_SNAPSHOT_DATE:-} && ! $AETHER_SNAPSHOT_DATE =~ ^[0-9]{8}T[0-9]
   echo 'AETHER_SNAPSHOT_DATE must have the form YYYYMMDDTHHMMSSZ.' >&2
   exit 2
 fi
-for tool in mmdebstrap mksquashfs xorriso grub-mkrescue mformat sq gpg \
+for tool in mmdebstrap mksquashfs xorriso grub-mkrescue mformat sq gpg gpgv \
   dpkg-scanpackages dpkg-deb python3 git chroot unshare mount umount mountpoint findmnt sha256sum; do
   command -v "$tool" >/dev/null || { echo "Missing builder tool: $tool" >&2; exit 1; }
 done
@@ -68,7 +68,7 @@ for name in ('packages-runtime.txt', 'runtime-rc3.txt', 'packages-build.txt'):
 if not packages:
     raise SystemExit('Empty package manifests')
 (work / 'evidence/bootstrap-packages.txt').write_text(''.join(p + '\n' for p in sorted(packages)))
-ignored = {'.git', '.build', '.reference', '__pycache__', 'artifacts', 'build'}
+ignored = {'.git', '.build', '.reference', '__pycache__', 'artifacts', 'build', 'dist'}
 hashes = []
 for directory, children, files in os.walk(project):
     children[:] = sorted(child for child in children if child not in ignored)
@@ -172,6 +172,10 @@ image_command /bin/bash /aether-source/build-tools/configure-image.sh build \
 image_command /bin/bash -euo pipefail -c '
   dpkg --force-confold -i /aether-components/*.deb
 ' 2>&1 | tee "$work/evidence/component-install.log"
+# Public trust only: the existing Preview signing key is pinned, and its
+# current Release/index must verify before this image can be distributed.
+python3 -I "$project/build-tools/enroll-image-ota.py" "$rootfs" --evidence "$work/evidence" \
+  2>&1 | tee "$work/evidence/ota-enrollment.log"
 image_command /bin/bash /aether-source/build-tools/configure-image.sh finalize \
   2>&1 | tee "$work/evidence/configure-finalize.log"
 

@@ -38,9 +38,9 @@ cleanup() {
   done
   sync
   if [ "$status" = 0 ]; then
-    printf '\nAETHER_RC3_REMASTER_UNMOUNTED_PASS\n'
+    printf '\nAETHER_IMAGE_REMASTER_UNMOUNTED_PASS\n'
   else
-    printf '\nAETHER_RC3_REMASTER_FAILED_%s\n' "$status"
+    printf '\nAETHER_IMAGE_REMASTER_FAILED_%s\n' "$status"
   fi
   exit "$status"
 }
@@ -51,7 +51,7 @@ if [ -n "$tag" ]; then
   mount -t 9p -o trans=virtio,version=9p2000.L,cache=none "$tag" "$root"
   mounts+=("$root")
 fi
-[ -f "$root/usr/share/aether/build/rc3-remaster/provenance.json" ]
+[ -f "$root/usr/share/aether/build/image-remaster/provenance.json" ]
 [ "$(readlink "$root/bin")" = usr/bin ]
 [ "$(stat -c '%u:%g:%a' "$root/usr/bin/sudo")" = 0:0:4755 ]
 [ "$(stat -c '%u:%g:%a' "$root/usr/bin/pkexec")" = 0:0:4755 ]

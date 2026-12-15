@@ -49,16 +49,16 @@ Column {
                     anchors.centerIn: parent
                     spacing: 4
                     Text { text: page.battery.present ? F.number(page.battery.percent, 0, "%") : "—"; color: page.c.text; font.pixelSize: 30; font.weight: Font.DemiBold; anchors.horizontalCenter: parent.horizontalCenter }
-                    Text { text: "BATTERIA"; color: page.c.tertiary; font.pixelSize: 9; font.letterSpacing: 1.4; anchors.horizontalCenter: parent.horizontalCenter }
+                    Text { text: "BATTERIA"; color: page.c.tertiary; font.pixelSize: 10; font.letterSpacing: 1.4; anchors.horizontalCenter: parent.horizontalCenter }
                 }
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 10
-                Text { text: F.source(page.power.power_source); color: page.c.green; font.pixelSize: 12; font.weight: Font.Medium }
+                Text { text: F.source(page.power.power_source); color: page.c.green; font.pixelSize: 13; font.weight: Font.Medium }
                 Text { text: page.battery.present ? F.batteryState(page.battery.status) : "Nessuna batteria rilevata"; color: page.c.text; font.pixelSize: 24; font.weight: Font.DemiBold; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                Text { text: page.battery.present ? "Autonomia stimata: " + F.hours(page.battery.estimated_hours) : "Puoi comunque gestire i profili della CPU e le preferenze energetiche."; color: page.c.secondary; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-                Text { text: page.battery.present ? "La stima cambia con il carico di lavoro e la luminosità." : "I dati mancanti vengono mostrati come non disponibili."; color: page.c.tertiary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                Text { text: page.battery.present ? "Autonomia stimata: " + F.hours(page.battery.estimated_hours) : "Puoi comunque gestire i profili della CPU e le preferenze energetiche."; color: page.c.secondary; font.pixelSize: 14; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                Text { text: page.battery.present ? "La stima cambia con il carico di lavoro e la luminosità." : "I dati mancanti vengono mostrati come non disponibili."; color: page.c.tertiary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             }
         }
     }
@@ -74,7 +74,7 @@ Column {
     RowLayout { width: parent.width;
         Layout.fillWidth: true
         Text { text: "Scegli il tuo equilibrio"; color: page.c.text; font.pixelSize: 18; font.weight: Font.DemiBold; Layout.fillWidth: true }
-        Text { text: backend.busy ? "Applicazione in corso…" : F.profile(page.power.profile); color: page.c.accent; font.pixelSize: 12 }
+        Text { text: backend.busy ? "Applicazione in corso…" : F.profile(page.power.profile); color: page.c.accent; font.pixelSize: 13 }
     }
 
     GridLayout { width: parent.width;
@@ -105,11 +105,11 @@ Column {
                 contentItem: ColumnLayout {
                     spacing: 10
                     RowLayout {
-                        Text { text: profile.modelData.tag; color: profile.selected ? page.c.accent : page.c.tertiary; font.pixelSize: 9; font.letterSpacing: 1.2; Layout.fillWidth: true }
+                        Text { text: profile.modelData.tag; color: profile.selected ? page.c.accent : page.c.tertiary; font.pixelSize: 10; font.letterSpacing: 1.2; Layout.fillWidth: true }
                         Rectangle { width: 15; height: 15; radius: 8; color: profile.selected ? page.c.accent : "transparent"; border.width: 1; border.color: profile.selected ? page.c.accent : page.c.tertiary; Rectangle { anchors.centerIn: parent; width: 5; height: 5; radius: 3; color: page.c.background; visible: profile.selected } }
                     }
                     Text { text: profile.modelData.name; color: page.c.text; font.pixelSize: 19; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                    Text { text: profile.modelData.description; color: page.c.secondary; font.pixelSize: 11; lineHeight: 1.2; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                    Text { text: profile.modelData.description; color: page.c.secondary; font.pixelSize: 12; lineHeight: 1.2; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     Item { Layout.fillHeight: true }
                 }
             }
@@ -139,8 +139,8 @@ Column {
                 Item { Layout.fillWidth: true }
                 AButton { text: "Esporta diagnosi"; iconName: "document-save"; enabled: backend.actions.power; onClicked: backend.exportDiagnostics() }
             }
-            Text { text: page.power.available ? "Ultima lettura " + (page.power.sampledAt || "—") + ". Il monitoraggio si ferma quando questa finestra è in secondo piano." : page.power.error || "Servizio energetico non disponibile."; color: page.power.available ? page.c.tertiary : page.c.amber; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
-            Text { visible: !!page.powerBackend.conflicts && page.powerBackend.conflicts.length > 0; text: "Gestori energetici concorrenti rilevati: " + (page.powerBackend.conflicts || []).join(", "); color: page.c.amber; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            Text { text: page.power.available ? "Ultima lettura " + (page.power.sampledAt || "—") + ". Il monitoraggio si ferma quando questa finestra è in secondo piano." : page.power.error || "Servizio energetico non disponibile."; color: page.power.available ? page.c.tertiary : page.c.amber; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
+            Text { visible: !!page.powerBackend.conflicts && page.powerBackend.conflicts.length > 0; text: "Gestori energetici concorrenti rilevati: " + (page.powerBackend.conflicts || []).join(", "); color: page.c.amber; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         }
     }
 }

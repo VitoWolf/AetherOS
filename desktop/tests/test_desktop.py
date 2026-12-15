@@ -29,6 +29,32 @@ class EnergyPolicyTests(unittest.TestCase):
             self.assertEqual(state['animationDurationFactor'], 0)
             self.assertFalse(state['backgroundContrastEnabled'])
 
+    def test_software_renderer_clamps_effects_without_changing_user_intent(self):
+        for name in ('llvmpipe (LLVM 19, 256 bits)', 'softpipe', 'Software Rasterizer'):
+            renderer = appearance.classify_renderer('Compositing Type: OpenGL\nOpenGL renderer string: ' + name)
+            prefs = {'scheme': 'dark', 'effects': 'full'}
+            state = appearance.effective_settings(prefs, 'performance', renderer)
+            self.assertTrue(state['rendererFallback'])
+            self.assertFalse(state['blurEnabled'])
+            self.assertEqual(state['desktopTheme'], 'aether-solid')
+            self.assertEqual(state['effects'], 'full')
+            self.assertEqual(prefs, {'scheme': 'dark', 'effects': 'full'})
+        for report in ('Compositing Type: QPainter', 'Compositing is not active'):
+            self.assertTrue(appearance.classify_renderer(report)['software'])
+        self.assertFalse(appearance.classify_renderer('OpenGL renderer string: Mesa Intel(R) Graphics')['software'])
+        self.assertIsNone(appearance.classify_renderer('service unavailable'))
+
+    def test_renderer_status_cache_does_not_apply_to_a_different_session(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = pathlib.Path(temporary) / 'renderer.json'
+            path.write_text(json.dumps({'session': 'old', 'software': True, 'name': 'llvmpipe'}))
+            with mock.patch.object(appearance, 'renderer_cache_path', return_value=path), \
+                 mock.patch.object(appearance, 'renderer_session', return_value='new'):
+                self.assertEqual(appearance.read_renderer_cache()['name'], 'unknown')
+            with mock.patch.object(appearance, 'renderer_cache_path', return_value=path), \
+                 mock.patch.object(appearance, 'renderer_session', return_value='old'):
+                self.assertTrue(appearance.read_renderer_cache()['software'])
+
     def test_explicit_reduced_motion_survives_performance_profile(self):
         state = appearance.effective_settings({'effects': 'off', 'scheme': 'light'}, 'performance')
         self.assertEqual(state['animationDurationFactor'], 0)
@@ -38,11 +64,11 @@ class EnergyPolicyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             path = pathlib.Path(temporary) / 'appearance.json'
             path.write_text('{"scheme":"dark;touch /tmp/oops","effects":"arbitrary"}')
-            self.assertEqual(appearance.read_preferences(path), {'scheme': 'dark', 'effects': 'auto', 'accent': 'wallpaper', 'wallpaper': ''})
+            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'auto', 'accent': 'scheme', 'wallpaper': ''})
             path.write_text('[1,2,3]')
-            self.assertEqual(appearance.read_preferences(path), {'scheme': 'dark', 'effects': 'auto', 'accent': 'wallpaper', 'wallpaper': ''})
+            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'auto', 'accent': 'scheme', 'wallpaper': ''})
             path.write_text('broken')
-            self.assertEqual(appearance.read_preferences(path), {'scheme': 'dark', 'effects': 'auto', 'accent': 'wallpaper', 'wallpaper': ''})
+            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'auto', 'accent': 'scheme', 'wallpaper': ''})
 
     def test_theme_change_uses_only_fixed_argv(self):
         invocations = []
@@ -54,16 +80,39 @@ class EnergyPolicyTests(unittest.TestCase):
              mock.patch.object(appearance, 'dbus_tool', return_value='/usr/bin/qdbus6'), \
              mock.patch.object(appearance, 'read_profile', return_value='ultra'):
             state = appearance.apply({'scheme': 'oled', 'effects': 'full'}, change_scheme=True)
-        self.assertEqual(invocations[0], ['plasma-apply-colorscheme', 'AetherOLED'])
+        self.assertIn(['plasma-apply-colorscheme', 'AetherOLED'], invocations)
         self.assertFalse(state['blurEnabled'])
         self.assertTrue(any('blurEnabled' in command and command[-1] == 'false' for command in invocations))
+
+    def test_opaque_fallback_is_applied_only_to_aether_themes(self):
+        for original, expected in (("aether-glass", True), ("MyTheme", False)):
+            calls = []
+            with mock.patch.object(appearance, 'execute', side_effect=lambda argv, **kwargs: calls.append(argv)), \
+                 mock.patch.object(appearance, 'read_profile', return_value='ultra'), \
+                 mock.patch.object(appearance, 'dbus_tool', return_value=None), \
+                 mock.patch.object(appearance, 'read_desktop_setting', return_value=original):
+                state = appearance.apply({'scheme': 'dark', 'effects': 'full'})
+            self.assertEqual(state['desktopTheme'], 'aether-solid')
+            self.assertEqual(['plasma-apply-desktoptheme', 'aether-solid'] in calls, expected)
+
+    def test_aether_decoration_tracks_palette_and_custom_decoration_is_preserved(self):
+        for library, theme, expected in (("org.kde.kwin.aurorae", "__aurorae__svg__AetherDark", True),
+                                         ("org.kde.kwin.aurorae", "__aurorae__svg__Personal", False),
+                                         ("org.kde.breeze", "Breeze", False)):
+            calls = []
+            with mock.patch.object(appearance, 'execute', side_effect=lambda argv, **kwargs: calls.append(argv)), \
+                 mock.patch.object(appearance, 'read_profile', return_value='efficiency'), \
+                 mock.patch.object(appearance, 'dbus_tool', return_value=None), \
+                 mock.patch.object(appearance, 'read_desktop_setting', side_effect=[library, theme, 'aether-glass']):
+                appearance.apply({'scheme': 'light', 'effects': 'auto'}, change_scheme=True)
+            self.assertEqual(any('__aurorae__svg__AetherLight' in call for call in calls), expected)
 
     def test_preferences_are_saved_atomically(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = pathlib.Path(temporary) / 'aether' / 'appearance.json'
             with mock.patch.object(appearance, 'preferences_path', return_value=path):
                 appearance.save_preferences({'scheme': 'light', 'effects': 'reduced'})
-            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'reduced', 'accent': 'wallpaper', 'wallpaper': ''})
+            self.assertEqual(appearance.read_preferences(path), {'scheme': 'light', 'effects': 'reduced', 'accent': 'scheme', 'wallpaper': ''})
             self.assertEqual([p.name for p in path.parent.iterdir()], ['appearance.json'])
 
 
@@ -158,7 +207,7 @@ class PackagingTests(unittest.TestCase):
             kde = configparser.ConfigParser(interpolation=None)
             kde.read(root / 'etc/skel/.config/kdeglobals')
             self.assertEqual(kde['KDE']['LookAndFeelPackage'], 'org.aetheros.glass.desktop')
-            self.assertEqual(kde['General']['ColorScheme'], 'AetherDark')
+            self.assertEqual(kde['General']['ColorScheme'], 'AetherLight')
             self.assertEqual(kde['Icons']['Theme'], 'Aether')
 
 

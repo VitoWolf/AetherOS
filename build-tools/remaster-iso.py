@@ -136,7 +136,7 @@ def main():
         raise SystemExit('Use a disposable decoded root and new output/staging paths')
     version = (project / 'VERSION').read_text().strip()
     expected_deb_version = version.replace('-rc.', '~rc')
-    proof = root / 'usr/share/aether/build/rc3-remaster'
+    proof = root / 'usr/share/aether/build/image-remaster'
     provenance = json.loads((proof / 'provenance.json').read_text())
     verification = json.loads((proof / 'image-verification.json').read_text())
     for field in ('image_package_install', 'dpkg_audit', 'apt_dependency_check', 'native_libraries'):
@@ -236,7 +236,7 @@ def main():
          '-root-gid', str(root_record['gid']), '-root-mode', oct(stat.S_IMODE(root_record['mode']))[2:],
          '-root-time', str(root_record['mtime_ns'] // 1000000000),
          '-wildcards', '-e', *[name + '*' for name in excluded]], 'mksquashfs.log')
-    listing_file = evidence / 'rc3-file-metadata.txt'
+    listing_file = evidence / 'image-file-metadata.txt'
     listing_file.write_text(run([tool('unsquashfs'), '-lln', '-full-precision', '-UTC', squash]))
     actual = metadata.read_listing(listing_file)
     included = {name: record for name, record in expected.items() if not name.startswith(excluded)}
@@ -300,17 +300,17 @@ def main():
                     '-application_id', 'Aether OS ' + version + ' Live', '-end'])
     run(command, 'xorriso-repack.log')
     boot = run([tool('xorriso'), '-indev', partial, '-report_el_torito', 'plain',
-                '-report_system_area', 'plain'], 'rc3-boot-records.log')
+                '-report_system_area', 'plain'], 'image-boot-records.log')
     for token in ('BIOS  y', 'UEFI  y', 'grub2-mbr', 'GPT', 'APM', '/efi.img', '/boot/grub/i386-pc/eltorito.img'):
         if token not in boot:
             raise SystemExit('Expected boot record missing: ' + token)
     gpt = verify_gpt(partial)
-    (evidence / 'rc3-gpt-verification.json').write_text(json.dumps(gpt, indent=2) + '\n')
-    if boot_uuid(partial, 'rc3-boot-commands.log') != original_uuid:
+    (evidence / 'image-gpt-verification.json').write_text(json.dumps(gpt, indent=2) + '\n')
+    if boot_uuid(partial, 'image-boot-commands.log') != original_uuid:
         raise SystemExit('The ISO UUID embedded in the original GRUB images changed')
     blessing = run([tool('xorriso'), '-hfsplus', 'on', '-indev', partial,
                     '-find', '/', '-has_hfs_bless', 'intel_bootfile', '-exec', 'lsdl', '--', '-rollback_end'],
-                   'rc3-hfs-blessing.log')
+                   'image-hfs-blessing.log')
     if '/System/Library/CoreServices/boot.efi' not in blessing:
         raise SystemExit('The base HFS Intel boot-file blessing was not preserved')
     verified = {}

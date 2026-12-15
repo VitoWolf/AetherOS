@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "name": "VITO DESIGN SYSTEM · Aether",
+  "version": "1.0.0-rc.1",
+  "source": {
+    "repository": "VitoWolf/Vito-Design-System",
+    "path": "core/engine.js",
+    "blob": "0c75e09c3f3459ef5c7c6198ebe1ef8e49512999",
+    "adapter": "Aether native Qt/Plasma",
+    "note": "Semantic tokens adapted to native controls; no browser engine at runtime."
+  },
+  "default_theme": "light",
+  "accent": "#7bbaff",
+  "accent_action_light": "#2467c9",
+  "on_accent": "#101116",
+  "radius": 20,
+  "blur": 20,
+  "opacity": 72,
+  "duration": 280,
+  "motion": {
+    "micro_duration": 140,
+    "reduced_duration": 0,
+    "idle_animation": false
+  },
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    32,
+    40,
+    48
+  ],
+  "typography": {
+    "family": "Inter",
+    "body": 14,
+    "caption": 12,
+    "heading": 28,
+    "display": 36
+  },
+  "palettes": {
+    "dark": {
+      "background": "#101116",
+      "surface": "#191b23",
+      "text": "#f5f6fa",
+      "muted": "#a8adbf",
+      "line": "#353844"
+    },
+    "light": {
+      "background": "#f0f2f7",
+      "surface": "#ffffff",
+      "text": "#171a25",
+      "muted": "#50586b",
+      "line": "#d0d5df"
+    },
+    "oled": {
+      "background": "#000000",
+      "surface": "#0c0d12",
+      "text": "#f5f6fa",
+      "muted": "#a8adbf",
+      "line": "#292b35"
+    }
+  },
+  "semantic": {
+    "success": "#21845b",
+    "warning": "#94631a",
+    "danger": "#c23552",
+    "traffic_close": "#ff6059",
+    "traffic_minimize": "#ffbd2e",
+    "traffic_maximize": "#28c840"
+  },
+  "material_policy": {
+    "accelerated": "glass",
+    "software": "opaque",
+    "ultra_endurance": "opaque",
+    "reduced_transparency": "opaque"
+  },
+  "integration": {
+    "qt": "Embedded native resource",
+    "plasma": "Generated palette, window decoration, icons and static wallpaper",
+    "installer": "Native Qt widgets; original static artwork",
+    "idle_animation": false
+  }
+}

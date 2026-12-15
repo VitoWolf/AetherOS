@@ -10,8 +10,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 from __future__ import annotations
 
 import argparse
+import configparser
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,7 +37,7 @@ def preferences_path() -> Path:
 
 
 def read_preferences(path: Path | None = None) -> dict[str, str]:
-    result = {"scheme": "dark", "effects": "auto", "accent": "wallpaper", "wallpaper": ""}
+    result = {"scheme": "light", "effects": "auto", "accent": "scheme", "wallpaper": ""}
     try:
         data = json.loads((path or preferences_path()).read_text(encoding="utf-8"))
         if isinstance(data, dict):
@@ -79,14 +81,15 @@ def read_profile() -> str:
     return "efficiency"
 
 
-def effective_settings(prefs: dict[str, str], profile: str) -> dict[str, Any]:
+def effective_settings(prefs: dict[str, str], profile: str, renderer: dict | None = None) -> dict[str, Any]:
     """Clamp decorative work to the selected power tier; never touch devices."""
     choice = prefs.get("effects", "auto")
     if choice not in EFFECTS:
         choice = "auto"
     if profile not in PROFILES:
         profile = "efficiency"
-    if choice == "off" or profile == "ultra":
+    software = bool(renderer and renderer.get("software") is True)
+    if choice == "off" or profile == "ultra" or software:
         blur, strength = False, 0
     elif choice == "reduced":
         blur, strength = True, 2
@@ -97,10 +100,14 @@ def effective_settings(prefs: dict[str, str], profile: str) -> dict[str, Any]:
     # RC mitigation: Breeze 6.3.5 reads this global KDE factor for its shadow
     # animation. A live UEFI test crashed in that animated decoration path.
     # Keep it zero in every tier; blur remains governed independently above.
-    return {"scheme": prefs.get("scheme", "dark"), "effects": choice,
-            "accent": prefs.get("accent", "wallpaper"), "wallpaper": prefs.get("wallpaper", ""),
+    return {"scheme": prefs.get("scheme", "light"), "effects": choice,
+            "accent": prefs.get("accent", "scheme"), "wallpaper": prefs.get("wallpaper", ""),
             "profile": profile, "blurEnabled": blur, "blurStrength": strength,
-            "animationDurationFactor": 0.0, "backgroundContrastEnabled": False}
+            "desktopTheme": "aether-glass" if blur else "aether-solid",
+            "animationDurationFactor": 0.0, "backgroundContrastEnabled": False,
+            "rendererFallback": software,
+            "renderer": (renderer or {}).get("name", "unknown"),
+            "materialReason": "software-renderer" if software else "user-off" if choice == "off" else "ultra-profile" if profile == "ultra" else "native-blur"}
 
 
 def execute(arguments: list[str], *, optional: bool = False) -> subprocess.CompletedProcess[str] | None:
@@ -137,14 +144,100 @@ def dbus_tool() -> str | None:
     return None
 
 
+def read_desktop_setting(file: str, section: str, key: str) -> str:
+    directory = preferences_path().parent.parent
+    settings = configparser.ConfigParser(interpolation=None, strict=False)
+    settings.optionxform = str
+    try:
+        settings.read(directory / file, encoding="utf-8")
+        return settings.get(section, key, fallback="")
+    except (OSError, UnicodeError, configparser.Error):
+        return ""
+
+
+def renderer_cache_path() -> Path:
+    fallback = Path.home() / ".local/state"
+    directory = Path(os.environ.get("XDG_STATE_HOME", str(fallback)))
+    return (directory if directory.is_absolute() else fallback) / "aether/renderer.json"
+
+
+def renderer_session() -> str:
+    try:
+        boot = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
+    except OSError:
+        boot = "unknown"
+    return ":".join((boot, os.environ.get("XDG_SESSION_ID", ""),
+                     os.environ.get("WAYLAND_DISPLAY", ""), os.environ.get("DISPLAY", "")))[:256]
+
+
+def read_renderer_cache() -> dict:
+    try:
+        with renderer_cache_path().open(encoding="utf-8") as handle:
+            data = json.loads(handle.read(8193))
+        if (isinstance(data, dict) and data.get("session") == renderer_session()
+                and isinstance(data.get("software"), bool) and isinstance(data.get("name"), str)):
+            return {"software": data["software"], "name": data["name"][:160]}
+    except (OSError, ValueError, UnicodeError):
+        pass
+    return {"software": False, "name": "unknown"}
+
+
+def classify_renderer(information: str) -> dict | None:
+    text = information[:131072]
+    renderer = re.search(r"^OpenGL renderer string:\s*(.+)$", text, flags=re.MULTILINE | re.IGNORECASE)
+    if renderer:
+        name = renderer.group(1).strip()[:160]
+        software = any(word in name.lower() for word in ("llvmpipe", "softpipe", "swrast", "software", "lavapipe"))
+        return {"name": name, "software": software}
+    if re.search(r"^Compositing Type:\s*QPainter", text, flags=re.MULTILINE | re.IGNORECASE):
+        return {"name": "QPainter", "software": True}
+    if "Compositing is not active" in text:
+        return {"name": "compositing-disabled", "software": True}
+    return None
+
+
+def detect_renderer(tool: str | None) -> dict:
+    previous = read_renderer_cache()
+    if not tool:
+        return previous
+    result = execute([tool, "org.kde.KWin", "/KWin", "supportInformation"], optional=True)
+    if result is None or result.returncode or not isinstance(result.stdout, str):
+        return previous
+    report = classify_renderer(result.stdout)
+    if report is None:
+        return previous
+    # This bounded, one-shot query runs only when appearance is applied. Status
+    # reads the boot/session-scoped cache and never polls the compositor.
+    path = renderer_cache_path()
+    try:
+        path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+        descriptor, temporary = tempfile.mkstemp(prefix=".renderer-", dir=path.parent)
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                json.dump({"session": renderer_session(), **report}, handle)
+                handle.write("\n")
+            os.replace(temporary, path)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+    except OSError:
+        pass  # The observed fallback still applies when a home is read-only.
+    return report
+
+
 def apply(prefs: dict[str, str], *, change_scheme: bool = False,
           wallpaper: Path | None = None) -> dict[str, Any]:
-    state = effective_settings(prefs, read_profile())
+    command = dbus_tool()
+    state = effective_settings(prefs, read_profile(), detect_renderer(command))
     if change_scheme:
         scheme = SCHEMES[prefs["scheme"]]
         execute(["plasma-apply-colorscheme", scheme])
+        library = read_desktop_setting("kwinrc", "org.kde.kdecoration2", "library")
+        theme = read_desktop_setting("kwinrc", "org.kde.kdecoration2", "theme")
+        if library == "org.kde.kwin.aurorae" and theme.startswith("__aurorae__svg__Aether"):
+            config("kwinrc", "org.kde.kdecoration2", "theme", "__aurorae__svg__" + scheme)
     config("kdeglobals", "General", "AccentColorFromWallpaper",
-           str(prefs.get("accent", "wallpaper") == "wallpaper").lower(), "bool")
+           str(prefs.get("accent", "scheme") == "wallpaper").lower(), "bool")
     if wallpaper is not None:
         execute(["plasma-apply-wallpaperimage", str(wallpaper)])
     config("kwinrc", "Plugins", "blurEnabled", str(state["blurEnabled"]).lower(), "bool")
@@ -152,10 +245,23 @@ def apply(prefs: dict[str, str], *, change_scheme: bool = False,
     config("kwinrc", "Effect-blur", "BlurStrength", str(state["blurStrength"]))
     config("kwinrc", "Effect-blur", "NoiseStrength", "0")
     config("kdeglobals", "KDE", "AnimationDurationFactor", str(state["animationDurationFactor"]))
+    current_theme = read_desktop_setting("plasmarc", "Theme", "name")
+    if current_theme in ("aether-glass", "aether-solid") and current_theme != state["desktopTheme"]:
+        # Turning off blur alone still leaves translucent Plasma surfaces. Use
+        # the matching opaque theme so Ultra keeps the same visual hierarchy
+        # with neither backdrop blur nor unreadable transparent text panels.
+        execute(["plasma-apply-desktoptheme", state["desktopTheme"]])
 
     # KWin reloads the effects immediately when available. Config is still valid
     # at next login when invoked before the session has acquired its D-Bus name.
-    command = dbus_tool()
+    if state["rendererFallback"]:
+        library = read_desktop_setting("kwinrc", "org.kde.kdecoration2", "library")
+        theme = read_desktop_setting("kwinrc", "org.kde.kdecoration2", "theme")
+        if library == "org.kde.kwin.aurorae" and theme.startswith("__aurorae__svg__Aether"):
+            # Native Breeze is the reliable low-cost chrome on software-only
+            # renderers; explicit third-party decorations remain untouched.
+            config("kwinrc", "org.kde.kdecoration2", "library", "org.kde.breeze")
+            config("kwinrc", "org.kde.kdecoration2", "theme", "Breeze")
     notified = False
     if command:
         result = execute([command, "org.kde.KWin", "/KWin", "reconfigure"], optional=True)
@@ -176,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     prefs = read_preferences()
     if args.status:
-        print(json.dumps(effective_settings(prefs, read_profile()), ensure_ascii=False))
+        print(json.dumps(effective_settings(prefs, read_profile(), read_renderer_cache()), ensure_ascii=False))
         return 0
     wallpaper = None
     if args.wallpaper is not None:

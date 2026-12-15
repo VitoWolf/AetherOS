@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * Kicker resolves installed desktop files and launches them through KDE's
- * application service. Missing applications are omitted by the native model.
- * These tiles are shortcuts, never simulated Wi-Fi/power toggle states.
+ * Every control is backed by the native desktop API. Loaded only while open;
+ * no periodic scan, web engine, decorative timer or simulated device state.
  */
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.plasma.private.kicker as Kicker
 import org.kde.kirigami as Kirigami
@@ -15,10 +15,7 @@ FocusScope {
     id: center
     signal dismiss()
     Keys.onEscapePressed: dismiss()
-
-    function tint(color, opacity) {
-        return Qt.rgba(color.r, color.g, color.b, opacity);
-    }
+    function tint(color, opacity) { return Qt.rgba(color.r, color.g, color.b, opacity); }
 
     Kicker.FavoritesModel {
         id: applications
@@ -29,115 +26,122 @@ FocusScope {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Kirigami.Units.largeSpacing * 2
-        spacing: Kirigami.Units.largeSpacing
-
+        anchors.margins: 20
+        spacing: 14
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.largeSpacing
-            Kirigami.Icon {
-                source: "aether"
-                Layout.preferredWidth: 36
-                Layout.preferredHeight: 36
-                Accessible.ignored: true
-            }
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 0
+                spacing: 2
                 PlasmaComponents.Label {
-                    text: i18n("Centro rapido")
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
+                    text: i18n("Centro di controllo")
+                    font.pixelSize: 23
                     font.weight: Font.DemiBold
+                    font.letterSpacing: -0.5
                 }
-                PlasmaComponents.Label {
-                    text: i18n("Il tuo spazio Aether")
-                    opacity: 0.65
-                    font.pointSize: Kirigami.Theme.smallFont.pointSize
-                }
+                PlasmaComponents.Label { text: i18n("Tutto, sotto controllo."); font.pixelSize: 11; opacity: 0.6 }
             }
-            PlasmaComponents.ToolButton {
+            Item { Layout.fillWidth: true }
+            SymbolButton {
                 icon.name: "window-close"
                 icon.color: Kirigami.Theme.textColor
                 flat: true
-                Accessible.name: i18n("Chiudi il centro rapido")
+                Accessible.name: i18n("Chiudi il centro di controllo")
                 onClicked: center.dismiss()
             }
         }
 
-        GridLayout {
+        QQC2.ScrollView {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            columns: 2
-            columnSpacing: Kirigami.Units.smallSpacing * 2
-            rowSpacing: columnSpacing
-            Repeater {
-                model: applications
-                delegate: PlasmaComponents.Button {
-                    id: applicationTile
-                    required property int index
-                    required property var model
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: Kirigami.Units.gridUnit * 3.5
-                    Layout.preferredWidth: 1
-                    leftPadding: Kirigami.Units.largeSpacing
-                    rightPadding: Kirigami.Units.largeSpacing
-                    hoverEnabled: true
-                    Accessible.name: model.display
-                    Accessible.description: model.description
-                    onClicked: {
-                        if (applications.trigger(index, "", null)) center.dismiss();
+            contentItem: Flickable {
+                id: scroller
+                contentWidth: width
+                contentHeight: controls.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                ColumnLayout {
+                    id: controls
+                    width: scroller.width
+                    spacing: 10
+                    Loader {
+                        id: connectivity
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: status === Loader.Ready ? item.implicitHeight : 0
+                        source: "Connectivity.qml"
                     }
-                    background: Rectangle {
-                        radius: 16
-                        color: center.tint(Kirigami.Theme.highlightColor, applicationTile.down ? 0.23
-                                           : applicationTile.hovered ? 0.15 : 0.07)
-                        border.width: 1
-                        border.color: center.tint(applicationTile.activeFocus ? Kirigami.Theme.highlightColor
-                                                  : Kirigami.Theme.textColor,
-                                                  applicationTile.activeFocus ? 0.9 : 0.08)
+                    Loader {
+                        id: brightness
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: status === Loader.Ready ? item.implicitHeight : 0
+                        source: "BrightnessControl.qml"
                     }
-                    contentItem: RowLayout {
-                        spacing: Kirigami.Units.largeSpacing
-                        Kirigami.Icon {
-                            Layout.preferredWidth: 32
-                            Layout.preferredHeight: 32
-                            source: applicationTile.model.decoration
-                            Accessible.ignored: true
-                        }
-                        PlasmaComponents.Label {
-                            Layout.fillWidth: true
-                            text: applicationTile.model.display.replace(/^Aether\s+|\s+Aether$/gi, "")
-                            textFormat: Text.PlainText
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                            font.weight: Font.DemiBold
+                    Loader {
+                        id: audio
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: status === Loader.Ready ? item.implicitHeight : 0
+                        source: "AudioControl.qml"
+                    }
+                    PlasmaComponents.Label {
+                        Layout.fillWidth: true
+                        visible: [connectivity.status, brightness.status, audio.status].includes(Loader.Error)
+                        text: i18n("Un controllo non è disponibile. Apri le impostazioni complete qui sotto.")
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 2
+                        columns: 3
+                        columnSpacing: 8
+                        rowSpacing: 8
+                        Repeater {
+                            model: applications
+                            delegate: PlasmaComponents.AbstractButton {
+                                id: applicationTile
+                                required property int index
+                                required property var model
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                implicitHeight: 82
+                                hoverEnabled: true
+                                Accessible.name: model.display
+                                Accessible.description: model.description
+                                onClicked: { if (applications.trigger(index, "", null)) center.dismiss(); }
+                                background: GlassSurface {
+                                    highlighted: applicationTile.hovered || applicationTile.down
+                                    border.width: applicationTile.activeFocus ? 2 : 1
+                                    border.color: applicationTile.activeFocus ? Kirigami.Theme.highlightColor : center.tint(Kirigami.Theme.textColor, 0.08)
+                                }
+                                contentItem: ColumnLayout {
+                                    spacing: 5
+                                    Kirigami.Icon {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
+                                        source: applicationTile.model.decoration
+                                        Accessible.ignored: true
+                                    }
+                                    PlasmaComponents.Label {
+                                        Layout.fillWidth: true
+                                        text: applicationTile.model.display.replace(/^Aether\s+|\s+Aether$/gi, "").replace("Centro di controllo", "Impostazioni")
+                                        textFormat: Text.PlainText
+                                        horizontalAlignment: Text.AlignHCenter
+                                        font.pixelSize: 10
+                                        wrapMode: Text.Wrap
+                                        maximumLineCount: 2
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-
-        PlasmaComponents.Label {
+        RowLayout {
             Layout.fillWidth: true
-            visible: applications.count === 0
-            text: i18n("Le applicazioni Aether non sono disponibili. Puoi usare le impostazioni qui sotto.")
-            wrapMode: Text.Wrap
-        }
-
-        PlasmaComponents.Label {
-            text: i18n("IMPOSTAZIONI")
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
-            font.letterSpacing: 1.4
-            opacity: 0.65
-        }
-
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 2
-            columnSpacing: Kirigami.Units.smallSpacing * 2
-            rowSpacing: columnSpacing
+            spacing: 6
             Repeater {
                 model: [
                     {title: i18n("Rete"), icon: "network-wireless", kcm: "kcm_networkmanagement"},
@@ -145,39 +149,18 @@ FocusScope {
                     {title: i18n("Schermo"), icon: "video-display", kcm: "kcm_kscreen"},
                     {title: i18n("Audio"), icon: "audio-volume-high", kcm: "kcm_pulseaudio"}
                 ]
-                delegate: PlasmaComponents.Button {
-                    id: settingTile
+                delegate: SymbolButton {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
-                    Layout.minimumHeight: Kirigami.Units.gridUnit * 2.5
                     text: modelData.title
-                    icon.name: modelData.icon
-                    icon.color: Kirigami.Theme.textColor
-                    leftPadding: Kirigami.Units.largeSpacing
-                    rightPadding: Kirigami.Units.largeSpacing
+                    flat: true
+                    font.pixelSize: 10
                     enabled: KConfig.KAuthorized.authorizeControlModule(modelData.kcm)
-                    Accessible.description: i18n("Apri le impostazioni: %1", modelData.title)
-                    onClicked: {
-                        KCMUtils.KCMLauncher.openSystemSettings(modelData.kcm);
-                        center.dismiss();
-                    }
-                    background: Rectangle {
-                        radius: 12
-                        color: center.tint(Kirigami.Theme.textColor, settingTile.hovered ? 0.10 : 0.045)
-                        border.width: settingTile.activeFocus ? 1 : 0
-                        border.color: Kirigami.Theme.highlightColor
-                    }
+                    Accessible.name: i18n("Apri le impostazioni: %1", modelData.title)
+                    onClicked: { KCMUtils.KCMLauncher.openSystemSettings(modelData.kcm); center.dismiss(); }
                 }
             }
-        }
-
-        PlasmaComponents.Label {
-            Layout.fillWidth: true
-            text: i18n("Wi-Fi, volume e luminosità sono nel Centro di controllo.")
-            wrapMode: Text.Wrap
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
-            opacity: 0.6
         }
     }
 }

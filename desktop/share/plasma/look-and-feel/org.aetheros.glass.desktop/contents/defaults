@@ -1,6 +1,6 @@
 [kdeglobals][General]
-ColorScheme=AetherDark
-AccentColorFromWallpaper=true
+ColorScheme=AetherLight
+AccentColorFromWallpaper=false
 
 [kdeglobals][KDE]
 widgetStyle=Breeze
@@ -17,8 +17,8 @@ name=aether-glass
 cursorTheme=breeze_cursors
 
 [kwinrc][org.kde.kdecoration2]
-library=org.kde.breeze
-theme=Breeze
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__AetherLight
 BorderSize=None
 ButtonsOnLeft=XIA
 ButtonsOnRight=

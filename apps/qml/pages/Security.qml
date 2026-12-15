@@ -23,11 +23,11 @@ Column {
                     Layout.fillWidth: true
                     spacing: 5
                     Text { text: page.security.account || "Account corrente"; color: page.c.text; font.pixelSize: 21; font.weight: Font.DemiBold; textFormat: Text.PlainText }
-                    Text { text: page.security.live ? "Account temporaneo della sessione Live" : "Account della sessione corrente"; color: page.c.secondary; font.pixelSize: 12 }
+                    Text { text: page.security.live ? "Account temporaneo della sessione Live" : "Account della sessione corrente"; color: page.c.secondary; font.pixelSize: 13 }
                 }
                 AButton { text: "Account e password"; enabled: backend.actions.users; onClicked: backend.openAction("users") }
             }
-            Text { visible: !!page.security.live; text: "Durante l'installazione crea il tuo account personale e scegli una password. La sessione Live è pensata per la prova dell'hardware."; color: page.c.amber; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            Text { visible: !!page.security.live; text: "Durante l'installazione crea il tuo account personale e scegli una password. La sessione Live è pensata per la prova dell'hardware."; color: page.c.amber; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             Divider { Layout.fillWidth: true }
             InfoRow { label: "Blocco automatico configurato"; value: page.security.autoLockConfigured ? (page.security.autoLock ? "Attivo" : "Disattivo") : "Preferenza non salvata esplicitamente"; Layout.fillWidth: true }
             InfoRow { label: "Tempo di blocco salvato"; value: page.security.lockTimeoutMinutes !== undefined && page.security.lockTimeoutMinutes !== null ? page.security.lockTimeoutMinutes + " min" : "Default del desktop"; Layout.fillWidth: true }
@@ -49,15 +49,15 @@ Column {
             x: 22; y: 22; width: parent.width - 44
             spacing: 18
             Text { text: "Mantieni protetti i tuoi dati"; color: page.c.text; font.pixelSize: 18; font.weight: Font.DemiBold }
-            Text { text: "Gli aggiornamenti verificano i pacchetti tramite i repository Debian configurati. Un backup separato conserva una copia dei file importanti."; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.25 }
+            Text { text: "Gli aggiornamenti verificano i pacchetti tramite i repository Debian configurati. Un backup separato conserva una copia dei file importanti."; color: page.c.secondary; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.25 }
             RowLayout {
                 AButton { text: "Aggiornamenti"; iconName: "system-software-update"; onClicked: backend.page = "updates" }
                 AButton { text: "Backup dei file"; iconName: "document-save"; onClicked: backend.page = "storage" }
                 Item { Layout.fillWidth: true }
             }
             Divider { Layout.fillWidth: true }
-            Text { text: "I rapporti di Aether sono salvati localmente, solo quando li richiedi. Aether Control non invia automaticamente dati diagnostici."; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.25 }
-            Text { text: "Questa pagina non certifica lo stato del firewall o della cifratura dei dischi."; color: page.c.tertiary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+            Text { text: "I rapporti di Aether sono salvati localmente, solo quando li richiedi. Aether Control non invia automaticamente dati diagnostici."; color: page.c.secondary; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.25 }
+            Text { text: "Questa pagina non certifica lo stato del firewall o della cifratura dei dischi."; color: page.c.tertiary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
         }
     }
 }

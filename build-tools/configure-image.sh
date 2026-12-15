@@ -24,13 +24,15 @@ if [[ $1 == build ]]; then
   jobs=${AETHER_BUILD_JOBS:-2}
   [[ "$jobs" =~ ^[1-9][0-9]?$ ]] || { echo 'AETHER_BUILD_JOBS must be an integer from 1 to 99.' >&2; exit 2; }
   cmake -S "$project/apps" -B /tmp/aether-app-build -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_SKIP_RPATH=ON \
     -DCMAKE_CXX_FLAGS="-ffile-prefix-map=$project=. -fdebug-prefix-map=/tmp/aether-app-build=."
   cmake --build /tmp/aether-app-build --parallel "$jobs"
   ctest --test-dir /tmp/aether-app-build --output-on-failure 2>&1 | tee "$evidence/native-tests.log"
   python3 -m unittest discover -s "$project/system/tests" -v 2>&1 | tee "$evidence/system-tests.log"
   python3 -m unittest discover -s "$project/desktop/tests" -v 2>&1 | tee "$evidence/desktop-tests.log"
   python3 -m unittest discover -s "$project/build-tools/installer" -p 'test_*.py' -v 2>&1 | tee "$evidence/installer-tests.log"
+  QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s "$project/updates" -p 'test_*.py' -v 2>&1 | tee "$evidence/update-tests.log"
+  python3 -m unittest discover -s "$project/build-tools/tests" -p 'test_*.py' -v 2>&1 | tee "$evidence/build-tools-tests.log"
   cmake --install /tmp/aether-app-build
   "$project/apps/install-apps.sh" / /tmp/aether-app-build
   "$project/build-tools/configure-branding.sh"

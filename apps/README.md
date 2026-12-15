@@ -1,15 +1,20 @@
-# Aether Control
+# Aether native applications
 
-A compiled Qt 6 / C++ / QML desktop application for Aether OS `1.0.0-rc.3`.
+A compiled Qt 6 / C++ / QML desktop application for Aether OS `1.0.0-rc.4`.
 It is a real native client, not a WebView, browser mockup or resident service.
 The interface is in Italian. The release is explicitly a candidate pending
 hardware validation; neither a battery-life figure nor stable certification
 is invented.
 
-## RC3 interface
+## Prism / VITO DESIGN SYSTEM interface
 
-The twelve sections share the Aether VDS palette, rounded cards, static vector
-symbols, keyboard navigation and a compact sidebar on narrower windows. `Ctrl+K`
+The twelve Control sections share semantic tokens embedded directly from
+`design/vds-aether.json`, with an original Prism illustration, frosted sidebar,
+colored navigation symbols, native typography and responsive grouped controls.
+Light is the default only when there is no explicit appearance preference. Dark
+and OLED preferences remain supported. There is also a native File window and
+a Welcome application; all three use the same compiled executable and each has
+its own single-instance session D-Bus service. `Ctrl+K`
 opens a searchable command palette for sections and installed apps; `Ctrl+R`
 refreshes the current section. The minimum window is 820 × 640 pixels.
 
@@ -37,8 +42,17 @@ claim physical glass refraction.
   backend. Real installed component versions, preflight blockers, recent
   transaction history and restart classification are displayed separately.
   A restart is always explicit and confirmed. Unknown restart state is never
-  presented as proof that no restart is needed. Aether Update opens the signed
-  Aether repository workflow; Live package upgrades remain disabled.
+  presented as proof that no restart is needed. The normal Update launcher opens this native section; `--advanced`
+  opens the signed repository/channel workflow; Live package upgrades remain disabled.
+- Optional client automation has explicit Off / Check / Download / Install
+  choices. The UI calls fixed backend actions for protected updates of six
+  Aether packages, with verified previous-version recovery, actual transaction
+  state and explicit manual restore. Debian/kernel upgrades remain manual.
+  The UI describes AC, unmetered-network and 15-minute-idle conditions and never
+  claims that package compensation is whole-system or failed-boot rollback.
+- Passive hardware diagnostics show actual graphics/network/audio driver
+  binding and CPU idle driver once on page entry. They do not certify physical
+  hardware, sleep, graphics performance or battery life.
 - Recovery shows actual Btrfs snapshots, guide access and history. Snapshot
   deletion requires a confirmation and a strictly validated Aether snapshot ID;
   the privileged backend verifies ownership and read-only state again. Automatic
@@ -58,6 +72,47 @@ claim physical glass refraction.
   settings and working native account/lock/update/backup actions. It does not
   fabricate firewall or disk-encryption status.
 - Local, user-requested diagnostic JSON exports. No automatic telemetry.
+
+## Native Aether File
+
+`aether-control --app files [directory]` opens a real local file browser, with
+asynchronous directory listing, grid/list views, search within the current
+folder, hidden files, sort options, navigation history, mounted locations,
+persistent bookmarks and an optional information panel. The window minimum is
+880 × 620; the information panel hides below 1090 pixels. Names are rendered as
+plain text. Images and bounded text can be viewed using Space / quick preview.
+
+Implemented file operations run as the signed-in user:
+
+- Create a folder with a validated single-component name.
+- Rename and same-volume move using Linux `renameat2(RENAME_NOREPLACE)`;
+  existing destinations and dangling links are never overwritten.
+- Copy one regular file into a private temporary file, fsync, then commit with
+  an atomic no-replace rename. Progress is based on copied bytes. Cancellation
+  removes the temporary file while preserving the original and existing files.
+- Move an element to the platform Trash after confirmation. Failure never
+  falls back to permanent deletion. The Trash and SMB/NAS browser are opened in
+  Dolphin, where the normal restore/network functionality remains available.
+- Copying entire folder trees, cross-volume moves, symbolic-link transfers,
+  execution of binaries/scripts and advanced operations open/use Dolphin or
+  Terminal explicitly. The UI explains these boundaries instead of pretending
+  to have completed an unsupported operation.
+
+Previews open only verified regular descriptors with `O_NOFOLLOW|O_NONBLOCK` and
+`fstat`, so a FIFO or a file replaced by a FIFO cannot freeze the UI. Raster
+previews are asynchronous, restricted to PNG/JPEG/WebP/BMP, limited to 20 MiB and
+16 million input pixels, with scaled output bounded to 1600 × 1200. SVG is not
+accepted from arbitrary user files by this preview provider. Text previews read
+at most 32 KiB from files up to 1 MiB. There is no recursive index or daemon.
+A directory watcher coalesces updates while the window is active and records a
+dirty flag while hidden; it does not run periodic scans.
+
+## Native Welcome
+
+`aether-control --app welcome` opens a three-step introduction with real
+appearance/profile controls and links to File, applications and optional update
+settings. Power changes use the existing authorization path. Nothing is enabled
+silently. A new process is not kept resident after closing the welcome window.
 
 ## Resource behavior
 
@@ -106,8 +161,8 @@ sh apps/install-apps.sh /absolute/path/to/rootfs apps/build
 
 Inside an already isolated build chroot, `ROOTFS=/` is supported intentionally.
 `install-apps.sh ROOTFS BUILD_DIR` installs the binary, desktop entry, icon and
-README, plus hidden Power/Recovery/Gaming/Appearance desktop entry points for the
-Plasma quick center. It does not change APT or host system configuration.
+README, File and Welcome launchers, plus hidden Power/Recovery/Gaming/Appearance
+desktop entry points for the Plasma quick center. It does not change APT or host system configuration.
 
 ## Runtime verification
 
@@ -127,11 +182,22 @@ timer, that the Recovery/Gaming pages do not start monitor sampling, that opaque
 fallback works, and that unknown privileged actions, invalid snapshot IDs and
 remote backup sources are rejected.
 
+Additional native tests cover no-replace renames/copies, broken links, navigation,
+filtering, canceled-copy cleanup, inactive directory-watcher behavior and
+nonblocking preview rejection of FIFOs (including a replacement race), symlinks,
+large files and non-raster formats. `apps/tests/render_native.py` loads all three
+applications and Control pages in light/dark/OLED with isolated preferences,
+checks QML warnings, and produces real software-rendered screenshots. It does
+not substitute invented telemetry; RAM visible there belongs to the build host.
+
 ## Sources and license
 
 - KDE [KWindowEffects](https://api.kde.org/kwindoweffects.html).
 - NetworkManager [D-Bus API](https://networkmanager.dev/docs/api/latest/spec.html).
 - Linux [procfs documentation](https://docs.kernel.org/filesystems/proc.html).
+- Qt [QFile Trash behavior](https://doc.qt.io/qt-6/qfile.html#moveToTrash).
+- Qt [model thread-safety](https://doc.qt.io/qt-6/qabstractitemmodel.html#thread-safety).
+- Qt [bounded image reader](https://doc.qt.io/qt-6/qimagereader.html#setAllocationLimit).
 - Qt [Qt Quick documentation](https://doc.qt.io/qt-6/qtquick-index.html).
 
 Original Aether application code: GPL-3.0-or-later. Upstream components retain

@@ -60,7 +60,7 @@ def main(argv=None):
     if args.benchmark and not 5 <= args.benchmark <= 3600:
         parser.error("--benchmark must be between 5 and 3600 seconds")
     report = {
-        "schema_version": 1, "aether_version": "1.0.0-rc.3",
+        "schema_version": 1, "aether_version": "1.0.0-rc.4",
         "generated_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "hardware": {"vendor": read("/sys/class/dmi/id/sys_vendor"),
                      "model": read("/sys/class/dmi/id/product_name"),

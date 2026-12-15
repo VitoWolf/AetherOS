@@ -71,7 +71,7 @@ Column {
                     Layout.fillWidth: true
                     spacing: 7
                     Text { text: "Il tuo sfondo"; color: page.c.text; font.pixelSize: 17; font.weight: Font.DemiBold }
-                    Text { text: backend.wallpaper ? backend.wallpaper.split("/").pop() : "Sfondo Aether"; color: page.c.secondary; font.pixelSize: 12; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Text { text: backend.wallpaper ? backend.wallpaper.split("/").pop() : "Sfondo Aether"; color: page.c.secondary; font.pixelSize: 13; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight }
                 }
                 AButton { text: "Scegli immagine"; iconName: "preferences-desktop-wallpaper"; enabled: backend.actions.appearance; onClicked: wallpaperPicker.open() }
             }
@@ -81,7 +81,7 @@ Column {
                     Layout.fillWidth: true
                     spacing: 7
                     Text { text: "Colori dal tuo sfondo"; color: page.c.text; font.pixelSize: 14; font.weight: Font.Medium }
-                    Text { text: "Usa una tonalità dell'immagine per i dettagli e i controlli."; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Text { text: "Usa una tonalità dell'immagine per i dettagli e i controlli."; color: page.c.secondary; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                 }
                 Toggle { checked: backend.accent === "wallpaper"; enabled: backend.actions.appearance; Accessible.name: "Colori dallo sfondo"; onClicked: backend.setAccent(checked ? "wallpaper" : "scheme") }
             }
@@ -116,12 +116,12 @@ Column {
                 contentItem: ColumnLayout {
                     spacing: 9
                     Text { text: effect.modelData.name; color: backend.effects === effect.modelData.key ? page.c.accent : page.c.text; font.pixelSize: 16; font.weight: Font.DemiBold }
-                    Text { text: effect.modelData.detail; color: page.c.secondary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                    Text { text: effect.modelData.detail; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                 }
             }
         }
     }
-    Text { width: parent.width; text: "Il nero OLED può ridurre il consumo dei pannelli OLED. Sugli schermi LCD il consumo dipende soprattutto dalla retroilluminazione."; color: page.c.tertiary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+    Text { width: parent.width; text: "Il nero OLED può ridurre il consumo dei pannelli OLED. Sugli schermi LCD il consumo dipende soprattutto dalla retroilluminazione."; color: page.c.tertiary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap }
     RowLayout { width: parent.width;
         AButton { text: "Schermi e ridimensionamento"; enabled: backend.actions.display; onClicked: backend.openAction("display") }
         AButton { text: "Impostazioni del desktop"; enabled: backend.actions.settings; onClicked: backend.openAction("settings") }
@@ -132,10 +132,10 @@ Column {
         ColumnLayout {
             id: desktopUpdate
             x: 22; y: 22; width: parent.width - 44; spacing: 15
-            Text { text: "Il desktop Aether RC3"; color: page.c.text; font.pixelSize: 17; font.weight: Font.DemiBold }
-            Text { text: "Aggiorna i pannelli Aether al nuovo centro rapido e al launcher. Prima viene salvata una copia della configurazione; le scelte personali di sfondo e tema rimangono disponibili."; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.3 }
+            Text { text: "Il desktop Aether Prism"; color: page.c.text; font.pixelSize: 17; font.weight: Font.DemiBold }
+            Text { text: "Aggiorna i pannelli Aether alla nuova scrivania Prism, con Dock, Launchpad e centro rapido. Prima viene salvata una copia della configurazione; le scelte personali di sfondo e tema rimangono disponibili."; color: page.c.secondary; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.3 }
             InfoRow { Layout.fillWidth: true; label: "Materiale del centro di controllo"; value: backend.glassEnabled ? "Vetro del compositore" : "Superficie opaca · risparmio o compositore non disponibile" }
-            AButton { text: "Aggiorna il desktop RC3…"; iconName: "view-grid"; enabled: !!backend.actions["desktop-migrate"] && !backend.busy; onClicked: desktopConfirm.open() }
+            AButton { text: "Aggiorna il desktop Prism…"; iconName: "view-grid"; enabled: !!backend.actions["desktop-migrate"] && !backend.busy; onClicked: desktopConfirm.open() }
         }
     }
     ConfirmDialog { id: desktopConfirm; heading: "Aggiornare i pannelli Aether?"; description: "Il desktop salva una copia della configurazione, aggiorna i pannelli Aether riconosciuti e mantiene le tue preferenze. I pannelli personalizzati estranei ad Aether vengono preservati. La sessione non verrà riavviata."; confirmText: "Aggiorna desktop"; onConfirmed: backend.migrateDesktop() }

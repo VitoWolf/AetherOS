@@ -15,6 +15,18 @@ system_target=$(CDPATH= cd -- "$system_target" && pwd -P)
 [ -d "$system_target/etc" ] || { echo 'The Debian image root is not populated.' >&2; exit 2; }
 install -Dm755 "$system_source/aether_power.py" "$system_target/usr/bin/aether-power"
 install -Dm755 "$system_source/aether_system.py" "$system_target/usr/bin/aether-system"
+for system_module in aether_automation.py aether_recovery.py; do
+  install -Dm644 "$system_source/$system_module" "$system_target/usr/lib/aether-system/$system_module"
+done
+for system_unit in aether-auto-update.service aether-auto-update.timer; do
+  install -Dm644 "$system_source/config/$system_unit" "$system_target/usr/lib/systemd/system/$system_unit"
+done
+# Conffile survives a downgrade. The root-owned recovery runner is persisted
+# separately before a transaction, never shipped as mutable package state.
+install -Dm644 "$system_source/config/aether-update-recover.service" "$system_target/etc/systemd/system/aether-update-recover.service"
+install -Dm644 "$system_source/config/aether-recovery-session.desktop" "$system_target/etc/xdg/autostart/aether-recovery-session.desktop"
+install -Dm644 "$system_source/config/80-aether-recovery.rules" "$system_target/etc/udev/rules.d/80-aether-recovery.rules"
+# No timer enablement here: automatic updates require the user's explicit opt-in.
 install -Dm755 "$system_source/aether_diagnostics.py" "$system_target/usr/bin/aether-diagnostics"
 install -Dm644 "$system_source/config/aether-power.service" "$system_target/usr/lib/systemd/system/aether-power.service"
 install -Dm644 "$system_source/config/10-aether-ddc.conf" "$system_target/usr/lib/systemd/user/plasma-powerdevil.service.d/10-aether-ddc.conf"
@@ -44,7 +56,7 @@ if [ ! -e "$system_target/var/lib/aether-power/profile" ]; then
   printf '%s\n' efficiency > "$system_target/var/lib/aether-power/profile"
   chmod 0644 "$system_target/var/lib/aether-power/profile"
 fi
-for system_document in README.md API.md RECOVERY.md; do
+for system_document in README.md API.md RECOVERY.md AUTOMATION.it.md; do
   if [ -f "$system_source/$system_document" ]; then
     install -Dm644 "$system_source/$system_document" "$system_target/usr/share/doc/aether-os/power/$system_document"
   fi

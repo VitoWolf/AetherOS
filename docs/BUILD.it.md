@@ -1,6 +1,6 @@
 # Costruire Aether OS da sorgente
 
-Questa procedura genera una ISO Live `amd64` di Aether OS `1.0.0-rc.3` su base
+Questa procedura genera una ISO Live `amd64` di Aether OS `1.0.0-rc.4` su base
 Debian 13, con desktop Plasma, Aether Control compilato, gestione energetica TLP
 e installazione Calamares che può usare il repository firmato presente nella
 ISO. L'output è una release candidate. Il successo della compilazione non
@@ -22,7 +22,7 @@ Installare i programmi del builder dai repository Debian:
 sudo apt-get update
 sudo apt-get install --no-install-recommends \
   mmdebstrap squashfs-tools xorriso grub-common grub-pc-bin \
-  grub-efi-amd64-bin mtools dosfstools sq gnupg dpkg-dev python3 git \
+  grub-efi-amd64-bin mtools dosfstools sq gnupg gpgv dpkg-dev python3 git \
   util-linux ca-certificates debian-archive-keyring xz-utils zstd
 ```
 
@@ -53,6 +53,7 @@ chroot. Il builder imposta automaticamente tali condizioni.
 | Repository sul supporto | I pacchetti GRUB vengono scaricati usando gli indici dell'immagine e la versione del `grub-common` già installato. `make-media-repo.sh` crea `pool/` e `dists/`, firma gli indici e inserisce nella root solamente la chiave pubblica. |
 | Compilazione | CMake/Ninja compila Aether Control in modalità Release. CTest verifica il codice C++; unittest verifica telemetria, privilegi, desktop, installer e l'ordine di avvio TLP/systemd. Un test fallito interrompe la build. |
 | Pacchetti Aether | `build-component-packages.sh` usa la stessa definizione del bundle di aggiornamento per creare `aether-runtime`, `aether-release`, `aether-power`, `aether-desktop`, `aether-control` e `aether-update`. Il builder installa tutti e sei con dpkg, rendendo visibile la proprietà dei file e conservando le configurazioni amministrative come conffile. Calamares conserva la propria integrazione separata nell'immagine. |
+| Aggiornamenti futuri | `enroll-image-ota.py` scarica solamente la chiave pubblica e i metadati Preview dall'URL HTTPS fissato. Verifica fingerprint, firma GPG, data/scadenza e hash dell'indice; richiede i sei componenti. Scrive chiave, sorgente APT e metadata pubblici nel rootfs. Nessuna chiave privata Aether è richiesta; l'installazione automatica resta disattivata finché l'utente non la sceglie. |
 | Riduzione dell'immagine | `trim-image.sh` simula la rimozione dei programmi di compilazione e delle dipendenze automatiche inutilizzate, respinge la rimozione di componenti protetti e applica il piano senza download. |
 | Finalizzazione | Verifica dpkg/APT e le librerie dell'app; rigenera initramfs con ambiente pulito; rifiuta riferimenti a workspace o fakeroot nell'archivio; rimuove cache, identità macchina e chiavi SSH generate in build. |
 | Installer offline | Il medesimo preflight APT usato da Calamares controlla firma e soluzione delle dipendenze del repository locale, sia per BIOS sia per UEFI x86-64. Questo test non partiziona un disco. |
@@ -61,8 +62,52 @@ chroot. Il builder imposta automaticamente tali condizioni.
 Il filesystem è configurato con i mirror Debian HTTPS correnti per gli
 aggiornamenti successivi all'installazione. Il piccolo repository nella ISO
 serve per l'installazione offline del bootloader; non è un server OTA Aether.
+La nuova immagine include inoltre l'enrollment del repository pubblico Preview
+`https://vitowolf.github.io/AetherOS`, fissato alla fingerprint
+`1206944B41278832B3DF6568BA712D1AD1ABBC23`. I metadati pubblici possono ancora
+descrivere RC3 mentre si costruisce RC4: APT conserva i componenti RC4 installati
+e troverà le successive versioni quando saranno pubblicate nel repository. La
+build non pubblica né firma un aggiornamento OTA e non accetta un indice scaduto.
+
 L'installer chiede la destinazione e la conferma finale prima di modificare i
 dischi. Il builder non avvia automaticamente un'installazione.
+
+## Build ISO RC4 su GitHub Actions
+
+Il workflow `.github/workflows/image-build.yml` costruisce l'immagine completa
+da sorgente su `development/rc4-premium`. Parte con un push che modifica sorgenti
+o configurazione di build, oppure con **Run workflow** scegliendo quel branch.
+Non viene eseguito automaticamente su `main`, Stable o pull request. Non usa
+l'ambiente di firma e ha solo permessi di lettura sui contenuti del repository.
+
+Il runner Ubuntu 24.04 ospita un container Debian 13 `amd64` privilegiato, con
+namespace privato per i mount. Il container non riceve token GitHub, segreti di
+firma o socket Docker. Il tag Debian viene risolto a un digest immutabile per
+quella esecuzione e il digest compare nella provenienza. Il job elimina soltanto
+SDK inutilizzati in directory note della VM temporanea, poi richiede almeno
+35 GiB liberi; il parallelismo di compilazione è 2 e il limite è 180 minuti.
+Lo spazio nominale dei runner standard può essere insufficiente senza questa
+preparazione; il controllo effettivo interrompe il job se il margine non basta.
+
+Prima del bootstrap vengono verificati i test del builder e il repository
+pubblico. La build esegue CTest e le suite Python di sistema, desktop, updater,
+installer e builder; include Node.js e Pillow solo fra le dipendenze di
+compilazione, rimosse dalla finalizzazione. Non vengono avviate VM annidate.
+
+In **Actions → Aether RC4 ISO from source → esecuzione completata → Artifacts**,
+l'artefatto `Aether-OS-1.0.0-rc.4-amd64` contiene:
+
+- `Aether-OS-1.0.0-rc.4-amd64.iso`;
+- `Aether-OS-1.0.0-rc.4-amd64.iso.sha256`;
+- `Aether-OS-1.0.0-rc.4-amd64-packages.tsv`;
+- `Aether-OS-1.0.0-rc.4-amd64-provenance.json`.
+
+Un secondo artefatto contiene i log e le evidenze pubbliche anche se la build
+fallisce. Rootfs e chiave privata temporanea del repository offline sono esclusi.
+Gli artefatti rimangono disponibili per 14 giorni; il workflow non crea una
+GitHub Release e non distribuisce automaticamente l'immagine. Il JSON distingue
+compilazione e verifiche interne dalle prove di boot, installazione e hardware
+ancora da eseguire sulla ISO risultante.
 
 ## Percorso di remastering usato per la consegna RC3
 
@@ -138,9 +183,9 @@ Il rapporto si trova in `/usr/share/aether/build/trim/` dentro l'immagine. Non
 Con il valore attuale di `VERSION`, l'output standard è:
 
 ```text
-artifacts/Aether-OS-1.0.0-rc.3-amd64.iso
-artifacts/Aether-OS-1.0.0-rc.3-amd64.iso.sha256
-artifacts/Aether-OS-1.0.0-rc.3-amd64-packages.tsv
+artifacts/Aether-OS-1.0.0-rc.4-amd64.iso
+artifacts/Aether-OS-1.0.0-rc.4-amd64.iso.sha256
+artifacts/Aether-OS-1.0.0-rc.4-amd64-packages.tsv
 ```
 
 I pacchetti custom restano in `.build/rebuild/components/`. Il rootfs si trova
@@ -243,6 +288,9 @@ da eseguire; nessun test di compilazione giustifica una promessa di consumo zero
 - [Debian Snapshot, istruzioni d'uso](https://snapshot.debian.org/): formato delle date, archivi storici e `Valid-Until`.
 - [Manuale Debian di apt-secure](https://manpages.debian.org/trixie/apt/apt-secure.8.en.html): autenticazione degli archivi APT.
 - [Manuale Debian di systemd-analyze](https://manpages.debian.org/trixie/systemd/systemd-analyze.1.en.html): verifica delle unità senza avviarle.
+- [Runner GitHub ospitati](https://docs.github.com/en/actions/reference/runners/github-hosted-runners): risorse e isolamento delle VM del workflow.
+- [Docker, esecuzione dei container](https://docs.docker.com/engine/containers/run/): mount e privilegi richiesti dal builder dedicato.
+- [Artefatti GitHub Actions](https://github.com/actions/upload-artifact): upload dei file, compressione e durata degli artefatti.
 - `build-tools/installer/README.md`: confini e prove dell'installer offline.
 - `system/README.md`, `system/RECOVERY.md`: profili energetici, misure reali e recupero dei dati.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Configure a disposable Aether RC3 Live image, as real root in a chroot.
+"""Configure a disposable Aether Live image, as real root in a chroot.
 
 This does not operate on the running guest root. remaster-chroot.sh validates the image marker, isolates runtime mounts and
 chroots here. The input directory contains the six packages and a signed Debian
@@ -8,8 +8,8 @@ mirror; production APT sources and the existing public Aether trust remain intac
 from pathlib import Path
 import datetime, hashlib, json, os, re, shutil, stat, subprocess, sys
 INPUT = Path('/run/aether-remaster-input')
-OUT = Path('/usr/share/aether/build/rc3-remaster')
-VERSION = '1.0.0~rc3'
+OUT = Path('/usr/share/aether/build/image-remaster')
+VERSION = None
 NAMES = ['aether-control','aether-desktop','aether-power','aether-release','aether-runtime','aether-update']
 KEY = '1206944B41278832B3DF6568BA712D1AD1ABBC23'
 URL = 'https://vitowolf.github.io/AetherOS'
@@ -50,6 +50,10 @@ assert (OUT/'provenance.json').is_file(), 'This is not the prepared disposable i
 assert Path('/usr/sbin/policy-rc.d').read_text()=='#!/bin/sh\nexit 101\n'
 assert not Path('/run/systemd/system').exists(),'Host systemd runtime must not be shared with image'
 assert len(list((INPUT/'bundle/packages').glob('*.deb')))==6
+provenance = json.loads((OUT/'provenance.json').read_text())
+release = provenance['release']
+assert re.fullmatch(r'[0-9][A-Za-z0-9.+~\-]{0,63}', release)
+VERSION = release.replace('-rc.', '~rc')
 assert (OUT/'component-SHA256SUMS').read_bytes()==(INPUT/'bundle/packages/SHA256SUMS').read_bytes(), 'Image component provenance differs from frozen package bundle'
 before=package_versions()
 pre_metadata=critical_metadata()
@@ -102,7 +106,7 @@ assert 'not found' not in ldd,ldd
 (OUT/'native-libraries.txt').write_text(ldd)
 post_metadata=critical_metadata()
 post_users=assert_clean_identity()
-assert 'VERSION_ID="1.0.0-rc.3"' in Path('/usr/lib/os-release').read_text()
+assert ('VERSION_ID="' + release + '"') in Path('/usr/lib/os-release').read_text()
 assert json.loads(Path('/etc/aether-update/remote.json').read_text())=={'url':URL,'channel':'preview','fingerprint':KEY}
 expected_source='Types: deb\nURIs: '+URL+'\nSuites: preview\nComponents: main\nArchitectures: amd64\nSigned-By: /usr/share/keyrings/aether-release.gpg\n'
 assert Path('/etc/apt/sources.list.d/aether-release.sources').read_text()==expected_source
@@ -113,7 +117,7 @@ assert not list(Path('/root/.gnupg/private-keys-v1.d').glob('*'))
 manifest=command(['/usr/bin/dpkg-query','-W','-f=${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n'],capture=True)
 (OUT/'package-manifest.tsv').write_text(manifest)
 Path('/usr/share/aether/package-manifest.tsv').write_text(manifest)
-report={'release':'1.0.0-rc.3','image_package_install':'PASS','dpkg_audit':'PASS','apt_dependency_check':'PASS',
+report={'release':release,'image_package_install':'PASS','dpkg_audit':'PASS','apt_dependency_check':'PASS',
         'native_libraries':'PASS','component_versions':{n:after[n] for n in NAMES},'changed_packages':changed,
         'critical_metadata_before':pre_metadata,'critical_metadata_after':post_metadata,
         'system_users_before':pre_users,'system_users_after':post_users,'human_accounts':[],
@@ -140,4 +144,4 @@ for p in Path('/var/log').rglob('*'):
     if p.is_file() and not p.is_symlink():p.write_bytes(b'')
 Path('/usr/sbin/policy-rc.d').unlink()
 assert_clean_identity()
-print('AETHER_RC3_IMAGE_CHROOT_PASS',flush=True)
+print('AETHER_IMAGE_CHROOT_PASS',flush=True)

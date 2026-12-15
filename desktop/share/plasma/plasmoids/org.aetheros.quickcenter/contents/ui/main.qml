@@ -39,10 +39,10 @@ PlasmoidItem {
     }
 
     fullRepresentation: Item {
-        implicitWidth: Kirigami.Units.gridUnit * 26
-        implicitHeight: Kirigami.Units.gridUnit * 28
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 23
-        Layout.minimumHeight: Kirigami.Units.gridUnit * 25
+        implicitWidth: 440
+        implicitHeight: 620
+        Layout.minimumWidth: 380
+        Layout.minimumHeight: 500
         Loader {
             id: popupLoader
             anchors.fill: parent

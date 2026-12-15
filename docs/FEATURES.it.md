@@ -1,6 +1,6 @@
 # Aether OS: funzioni effettive e limiti
 
-**Versione: 1.0.0-rc.3.** Aether è una distribuzione derivata da Debian 13 per
+**Versione: 1.0.0-rc.4.** Aether è una distribuzione derivata da Debian 13 per
 PC x86-64, con un desktop personalizzato, un centro di controllo nativo e
 strumenti energetici originali. Questa versione è un rilascio candidato: la
 parola «Stable» non viene usata per anticipare il risultato del collaudo.
@@ -21,9 +21,11 @@ qualificata su ogni PC.
 | Dock | Pannello Plasma centrato, flottante, con icone delle applicazioni e gestione delle finestre aperte |
 | Vetro | Superfici SVG originali, trasparenze, bordi e sfocatura KWin; ripiego opaco quando gli effetti sono disattivati |
 | Temi | Chiaro, scuro e OLED, con tavolozze Aether coordinate |
-| Sfondo | Opera vettoriale originale Stillwater, statica; selezione di immagini locali da Aether Control |
+| Sfondo | Opera vettoriale originale Prism, statica; selezione di immagini locali da Aether Control |
 | Colore dinamico | Accento estratto dallo sfondo tramite Plasma; scelta alternativa dell'accento della tavolozza |
-| Controlli delle finestre | Controlli a sinistra; decorazione Breeze nativa, con ulteriori temi Aurorae originali disponibili per il collaudo |
+| Controlli delle finestre | Decorazioni Aurorae Aether con semafori; Breeze come fallback quando il rendering è software; chrome nativo nelle app Aether |
+| Launchpad | Catalogo e ricerca delle applicazioni reali, preferiti, scorciatoie Aether e comandi di sessione |
+| Accesso | Tema SDDM Prism originale; autenticazione e selezione delle sessioni gestite da SDDM |
 | Ricerca | KRunner su Meta+Spazio e Alt+Spazio: applicazioni, calcoli e ricerca locale |
 | Indicizzazione | Baloo con indicizzazione iniziale dei nomi; estrazione del contenuto dei documenti disabilitata |
 | Panoramica | KWin Overview, quattro desktop virtuali e gesture native Wayland sui trackpad compatibili |
@@ -59,9 +61,9 @@ seguenti.
 | Energia | Quattro profili, dati della batteria, capacità, salute, scarica in watt, stima dell'autonomia e capacità di sospensione |
 | Monitor | CPU e RAM da `/proc`, grafici degli ultimi 60 campioni, processi ordinati per uso della CPU e memoria residente |
 | Archiviazione | Volumi montati, spazio disponibile, file, NAS/SMB, accesso alla gestione partizioni, backup delle cartelle e capacità degli snapshot |
-| Aggiornamenti | Versioni installate, preflight di spazio/batteria, aggiornamento APT, cronologia, indicazioni di riavvio e accesso ad Aether Update |
-| Ripristino | Snapshot Btrfs, rimozione verificata con conferma, pulizia della cache APT, cronologia e guida al recupero |
-| Gaming e compatibilità | Stato dei componenti e installazione su richiesta di Steam, Mesa 32 bit, VMware Tools e Flatpak |
+| Aggiornamenti | Versioni installate, APT Debian esplicito, OTA Aether protetto, automazione opzionale, cronologia e indicazioni di riavvio |
+| Ripristino | Recupero dei pacchetti Aether precedenti, snapshot Btrfs, rimozione verificata con conferma, pulizia della cache e guida |
+| Gaming e compatibilità | Inventario passivo hardware/driver; stato dei componenti e installazione su richiesta di Steam, Mesa 32 bit, VMware Tools e Flatpak |
 | Applicazioni | Catalogo dei programmi nativi presenti; i programmi non inclusi sono indicati e non hanno un pulsante di avvio attivo |
 | Aspetto | Tema chiaro/scuro/OLED, sfondo locale, accento dallo sfondo e preferenze degli effetti |
 | Sicurezza | Account corrente, preferenze di blocco salvate, stato Secure Boot se leggibile, protezione del kernel se esposta, accesso a utenti/password e blocco schermo |
@@ -141,14 +143,14 @@ effettivo dipende dallo schermo e dal driver.
 
 ## Applicazioni: cosa è originale e cosa è integrato
 
-Le denominazioni proposte inizialmente come Aether Files, Gallery, Terminal,
-Store e Monitor non vengono usate per attribuire ad Aether applicazioni KDE
-riscritte da zero. Le funzionalità sono integrate conservando l'identità dei
-programmi che le forniscono.
+Aether Control, File e Benvenuto sono applicazioni originali native Qt/C++/QML.
+Gli altri programmi mantengono identità e licenza dei rispettivi progetti.
 
 | Esigenza | Componente |
 |---|---|
-| File, dischi e cartelle NAS | Dolphin con KIO Extras / SMB |
+| File locali | Aether File: griglia/lista, filtri, anteprime raster, copia file, spostamento locale, rinomina e cestino |
+| Cartelle NAS e operazioni avanzate | Dolphin con KIO Extras / SMB; anche per copie ricorsive e spostamenti fra filesystem |
+| Introduzione al sistema | Benvenuto in Aether con scelta effettiva di aspetto e profilo |
 | Foto e immagini | Gwenview |
 | Terminale e SSH | Konsole e strumenti di sistema |
 | Editor di testo e codice | Kate |
@@ -195,8 +197,13 @@ online» aggiorna quell'indice. L'utente avvia l'installazione dei pacchetti e
 non viene richiesto un riavvio automatico. L'aggiornamento permanente è
 disabilitato nella sessione Live temporanea.
 
+Le modalità automatiche sono facoltative e inizialmente disattivate. Il timer
+non sveglia il PC né lo riavvia; alimentazione, rete, inattività e preflight
+limitano le attività automatiche. Sono esclusi da questo automatismo gli
+aggiornamenti generali Debian, che conservano un pulsante esplicito.
+
 Il repository pubblico Aether è disponibile su GitHub Pages con indici APT
-firmati. Il canale Preview distribuisce i componenti originali; RC3 coordina
+firmati. Il canale Preview distribuisce i componenti originali; RC4 coordina
 sei pacchetti con versioni esatte e aggiunge le dipendenze necessarie. La chiave
 di fiducia esistente viene conservata. La pubblicazione di una nuova release
 richiede la firma del manutentore: avere compilato il bundle non lo rende già
@@ -222,9 +229,12 @@ su un sistema installato compatibile. Le partizioni EFI/boot, altri filesystem
 e sottovolumi separati non diventano automaticamente parte di quella copia.
 La funzione è disattivata quando si usa ext4 o la sessione Live.
 
-**Il rollback automatico avviabile di una release non è implementato.** Le
-istruzioni di recupero spiegano il perimetro degli snapshot e non presentano
-un pulsante di ripristino privo di collaudo.
+La RC4 conserva i sei pacchetti Aether precedenti prima delle transazioni
+protette. Un fallimento attiva un ripristino compensativo; una transazione
+interrotta viene verificata al boot o al ritorno dell’alimentazione. La pagina
+Ripristino permette di richiamare l’ultima transazione verificata. Non è un
+sistema A/B del disco e non ripristina automaticamente kernel, bootloader o
+file personali. I limiti sono documentati in [AUTOMATION](../system/AUTOMATION.it.md).
 
 ## Verifiche del centro di controllo
 
@@ -235,7 +245,8 @@ Sono stati eseguiti sul runtime Debian 13 / Qt 6.8.2:
   processi, comprese assenze, contatori incoerenti e nomi con parentesi;
 - prova effettiva dello stop/ripresa dei timer del monitor e dei limiti dei
   comandi amministrativi;
-- caricamento di tutte le dieci pagine QML, senza errori o avvisi QML di layout;
+- caricamento di tutte le dodici pagine QML di Control, delle viste File e dei tre passaggi Benvenuto nei tre temi, senza errori QML;
+- operazioni file senza sovrascrittura, cancellazione delle copie parziali, anteprime limitate e rifiuto di FIFO/symlink;
 - cattura di schermate dal rendering Qt effettivo.
 
 Le schermate del centro di controllo renderizzate nell'ambiente di compilazione

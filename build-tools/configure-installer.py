@@ -193,7 +193,7 @@ def configure(root):
                     "bootloaderEntryName": "Aether OS", "productUrl": "https://www.debian.org/",
                     "supportUrl": "", "knownIssuesUrl": "", "releaseNotesUrl": "", "donateUrl": ""},
         "images": {"productLogo": "aether.svg", "productIcon": "aether.svg", "productWelcome": "welcome.svg"},
-        "style": {"SidebarBackground": "#131e32", "SidebarText": "#aebfda", "SidebarTextCurrent": "#f3f6ff", "SidebarBackgroundCurrent": "#334b78"},
+        "style": {"SidebarBackground": "#e9edf5", "SidebarText": "#50586b", "SidebarTextCurrent": "#171a25", "SidebarBackgroundCurrent": "#d8e8fd"},
         "slideshow": "show.qml", "slideshowAPI": 2, "uploadServer": {"type": "none"},
     }
     config(root, "branding/aether/branding.desc", branding)

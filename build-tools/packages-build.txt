@@ -9,3 +9,5 @@ xvfb
 xauth
 squashfs-tools
 xorriso
+nodejs
+python3-pil

@@ -22,7 +22,7 @@ import tempfile
 import time
 from typing import Any
 
-VERSION = "1.0.0-rc.3"
+VERSION = "1.0.0-rc.4"
 PROFILES = ("ultra", "efficiency", "balanced", "performance")
 DEFAULT_PROFILE = "efficiency"
 SAFE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C"}
@@ -372,6 +372,65 @@ class Telemetry:
                            "runtime_status": read_text(path / "device/power/runtime_status")})
         return result
 
+    def hardware(self) -> dict[str, Any]:
+        """On-demand compatibility evidence without waking disks or probing GPUs.
+
+        PCI driver bindings and passive runtime-power attributes are observations,
+        not a claim that suspend, video decoding or external displays were tested.
+        No serial number, MAC address, SSID or device firmware dump is read.
+        """
+        categories = {0x02: "network", 0x03: "graphics", 0x04: "audio"}
+        devices = []
+        for path in sorted((self.sys / "bus/pci/devices").glob("*")):
+            try:
+                category = categories.get((int(read_text(path / "class", ""), 16) >> 16) & 0xFF)
+            except (TypeError, ValueError):
+                continue
+            if not category:
+                continue
+            driver_path = path / "driver"
+            driver = driver_path.resolve().name if driver_path.is_symlink() else None
+            devices.append({"category": category, "vendor_id": read_text(path / "vendor"),
+                            "device_id": read_text(path / "device"), "driver": driver,
+                            "driver_bound": driver is not None,
+                            "runtime_status": read_text(path / "power/runtime_status"),
+                            "runtime_policy": read_text(path / "power/control")})
+            if len(devices) >= 64:
+                break
+        vendor = read_text(self.sys / "class/dmi/id/sys_vendor")
+        model = read_text(self.sys / "class/dmi/id/product_name")
+        identity = ((vendor or "") + " " + (model or "")).lower()
+        virtual = ("vmware" if "vmware" in identity else "virtualbox" if "virtualbox" in identity else
+                   "kvm" if "kvm" in identity or "qemu" in identity else "hyper-v" if "virtual machine" in identity and "microsoft" in identity else
+                   "unknown")
+        unbound = [item for item in devices if not item["driver_bound"]]
+        cpu = self.cpu()
+        sleep = self.sleep()
+        checks = [
+            {"id": "pci-drivers", "state": "attention" if unbound else "observed" if devices else "unknown",
+             "message": (str(len(unbound)) + " graphics/network/audio devices have no bound kernel driver" if unbound else
+                         "Detected graphics, network and audio PCI devices have kernel drivers" if devices else
+                         "No relevant PCI devices are exposed by this environment")},
+            {"id": "cpu-policy", "state": "observed" if cpu["driver"] else "unknown",
+             "message": "Kernel CPU power driver: " + cpu["driver"] if cpu["driver"] else
+                        "CPU power policy is not exposed; common inside a virtual machine"},
+            {"id": "sleep", "state": "requires-physical-test",
+             "message": "Suspend mode " + str(sleep["current_mode"] or "unavailable") + "; successful wake-up must be tested on this computer"},
+            {"id": "firmware", "state": "requires-physical-test",
+             "message": "Debian firmware packages are supplied; a bound driver alone does not certify every device function"},
+        ]
+        if virtual == "vmware":
+            checks.append({"id": "vmware-tools", "state": "recommended",
+                           "message": "VMware integration is available from Gaming and compatibility; it does not measure physical battery life"})
+        return {"schema_version": 1, "version": VERSION, "vendor": vendor, "model": model,
+                "virtualization": virtual, "devices": devices, "checks": checks,
+                "cpu_idle_driver": read_text(self.sys / "devices/system/cpu/cpuidle/current_driver"),
+                "cpu_idle_governor": read_text(self.sys / "devices/system/cpu/cpuidle/current_governor_ro") or
+                                     read_text(self.sys / "devices/system/cpu/cpuidle/current_governor"),
+                "driver_binding_verified": bool(devices) and not unbound,
+                "physical_compatibility_verified": False,
+                "source": "Passive kernel sysfs attributes; no writes, driver installation or background scan"}
+
     def status(self, external: bool = True) -> dict[str, Any]:
         batteries = self.batteries()
         source = self.power_source(batteries)
@@ -622,9 +681,10 @@ def doctor(telemetry: Telemetry) -> dict[str, Any]:
     checks = [
         {"id": "tlp", "ok": state["backend"]["available"],
          "message": "TLP is installed" if state["backend"]["available"] else "TLP is missing"},
-        {"id": "power-manager-conflict", "ok": not state["backend"]["conflicts"],
-         "message": "One kernel power policy owner" if not state["backend"]["conflicts"] else
-                    "Conflicting services: " + ", ".join(state["backend"]["conflicts"])},
+        {"id": "power-manager-conflict", "ok": state["backend"]["conflict_check_available"] is True and not state["backend"]["conflicts"],
+         "message": "Conflicting services: " + ", ".join(state["backend"]["conflicts"]) if state["backend"]["conflicts"] else
+                    "One kernel power policy owner" if state["backend"]["conflict_check_available"] is True else
+                    "Active power managers could not be verified in this environment"},
         {"id": "battery-telemetry", "ok": state["battery"]["power_w"] is not None,
          "message": "Discharge measured" if state["battery"]["power_w"] is not None else
                     "Discharge watts are not available (normal without a battery or while charging)"},
@@ -633,7 +693,8 @@ def doctor(telemetry: Telemetry) -> dict[str, Any]:
         {"id": "hardware-validation", "ok": False,
          "message": "A VM or software check cannot certify Wi-Fi, display, battery, thermals or suspend/resume on your PC"},
     ]
-    return {"schema_version": 1, "version": VERSION, "checks": checks, "status": state}
+    return {"schema_version": 1, "version": VERSION, "checks": checks, "status": state,
+            "hardware": telemetry.hardware()}
 
 
 def write_user_report(path: Path, data: str) -> None:
@@ -649,7 +710,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Aether Power — event-driven policies and real telemetry")
     parser.add_argument("--version", action="version", version=VERSION)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("status", "doctor"):
+    for name in ("status", "doctor", "hardware"):
         sub.add_parser(name).add_argument("--json", action="store_true", help="JSON output (also the default)")
     apply = sub.add_parser("apply")
     apply.add_argument("profile", choices=PROFILES)
@@ -667,6 +728,8 @@ def main(argv: list[str] | None = None) -> int:
             result = telemetry.status()
         elif args.command == "doctor":
             result = doctor(telemetry)
+        elif args.command == "hardware":
+            result = telemetry.hardware()
         elif args.command == "apply":
             result = apply_profile(args.profile, telemetry)
         elif args.command == "reconcile":

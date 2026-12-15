@@ -47,6 +47,8 @@ def parse_args(argv=None):
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--seconds', type=int, default=1200)
     parser.add_argument('--disk', type=Path)
+    parser.add_argument('--share', type=Path,
+                        help='Optional read-only QA share, visible as virtio-9p tag aether-qa')
     parser.add_argument('--cpus', type=positive_int, default=2,
                         help='number of virtual CPUs (default: 2)')
     parser.add_argument('--memory', type=positive_int, default=4096,
@@ -64,6 +66,8 @@ def parse_args(argv=None):
         parser.error('--boot-installed requires a disposable --disk')
     if args.iso and not args.iso.is_file():
         parser.error('--iso must name an existing file')
+    if args.share and (not args.share.is_dir() or args.share.is_symlink()):
+        parser.error('--share must name a real existing directory')
     if args.firmware_vars:
         if args.mode != 'uefi':
             parser.error('--firmware-vars requires --mode uefi')
@@ -105,6 +109,9 @@ def main(argv=None):
         shutil.copyfile(variables_source, variables)
         options += ['-drive', f'if=pflash,format=raw,readonly=on,file={firmware / "OVMF_CODE_4M.fd"}',
                     '-drive', f'if=pflash,format=raw,file={variables.resolve()}']
+    if args.share:
+        options += ['-fsdev', 'local,id=aether-qa,path=' + str(args.share.resolve()) + ',security_model=none,readonly=on',
+                    '-device', 'virtio-9p-pci,fsdev=aether-qa,mount_tag=aether-qa']
     if args.disk:
         options += ['-drive', f'if=virtio,format=qcow2,file={args.disk.resolve()}']
     if args.iso:
@@ -160,7 +167,7 @@ def main(argv=None):
                     time.sleep(.2)
             if serial is None:
                 raise SystemExit('QEMU serial endpoint did not start')
-            serial.settimeout(1)
+            serial.settimeout(.1)
             # Leave QMP free for interactive inspection while serial is logged.
             stage = 'qmp_initialization'
             client = QMP(qmp_port)
@@ -188,7 +195,14 @@ def main(argv=None):
                             control = QMP(qmp_port)
                             try:
                                 for operation in operations:
-                                    response.append(control.call(operation['execute'], operation.get('arguments')))
+                                    if operation.get('execute') == 'aether-qa-delay':
+                                        delay = float(operation.get('arguments', {}).get('seconds', 0))
+                                        if not 0 <= delay <= 2:
+                                            raise ValueError('QA input delay must be between zero and two seconds')
+                                        time.sleep(delay)
+                                        response.append({'delay_seconds': delay})
+                                    else:
+                                        response.append(control.call(operation['execute'], operation.get('arguments')))
                             finally:
                                 control.close()
                             result_path.write_text(json.dumps({'return': response}))

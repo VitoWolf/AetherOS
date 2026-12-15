@@ -10,6 +10,7 @@ import argparse
 import contextlib
 import datetime as dt
 import fcntl
+import importlib.util
 import json
 import math
 import os
@@ -24,9 +25,10 @@ import tempfile
 import time
 import uuid
 from typing import Any
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 
-VERSION = "1.0.0-rc.3"
+VERSION = "1.0.0-rc.4"
 SAFE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C",
             "DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_MODE": "l"}
 SNAPSHOT_DIR = Path("/.aether-snapshots")
@@ -49,10 +51,32 @@ COMPONENTS = ("aether-release", "aether-runtime", "aether-desktop", "aether-cont
 RELEASE_FILE = Path("/usr/share/aether/release.json")
 APT_CACHE = Path("/var/cache/apt/archives")
 RUNTIME_DIR = Path("/run/aether-system")
+_AUTOMATION_MODULE = None
 
 
 class SystemError(Exception):
     pass
+
+
+def automation_module():
+    """Use a fixed package path under isolated Python, never PYTHONPATH/cwd."""
+    global _AUTOMATION_MODULE
+    if _AUTOMATION_MODULE is None:
+        source = (Path("/usr/lib/aether-system/aether_automation.py") if Path(__file__).parent == Path("/usr/bin")
+                  else Path(__file__).with_name("aether_automation.py"))
+        specification = importlib.util.spec_from_file_location("aether_automation", source)
+        _AUTOMATION_MODULE = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(_AUTOMATION_MODULE)
+    return _AUTOMATION_MODULE
+
+
+def automation_status():
+    return automation_module().status(core_context())
+
+
+def core_context():
+    # importlib fixture loaders need not insert their module into sys.modules.
+    return sys.modules.get(__name__) or SimpleNamespace(**globals())
 
 
 def read(path: Path, default: str = "") -> str:
@@ -522,9 +546,11 @@ def status() -> dict[str, Any]:
     records = history()
     readiness = preflight(storage)
     remote = remote_repository()
+    automation = automation_status()
     return {
         "schema_version": 1, "version": VERSION, "storage": storage,
         "release": release_status(), "restart": restart_status(records),
+        "automation": automation, "recovery": automation["recovery"],
         "history": dict(records, items=records["items"][:8], limit=8), "preflight": readiness,
         "snapshots": {"supported": supported, "reason": reason, "count": len(entries),
                       "items": entries, "rollback_available": False,
@@ -986,8 +1012,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Aether system maintenance")
     parser.add_argument("--version", action="version", version=VERSION)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("status", "storage", "snapshots", "check-updates", "refresh", "upgrade", "snapshot", "history", "preflight", "clean-cache"):
+    for name in ("status", "storage", "snapshots", "check-updates", "refresh", "upgrade", "snapshot", "history", "preflight", "clean-cache",
+                 "automation", "automation-run", "upgrade-aether", "rollback-aether"):
         sub.add_parser(name).add_argument("--json", action="store_true", help="JSON output (also the default)")
+    auto = sub.add_parser("set-automation")
+    auto.add_argument("mode", choices=("off", "check", "download", "install"))
+    auto.add_argument("--json", action="store_true")
     for name in ("remove-snapshot", "recovery-plan"):
         command = sub.add_parser(name)
         command.add_argument("identifier")
@@ -997,6 +1027,11 @@ def main(argv: list[str] | None = None) -> int:
         operations = {"status": status, "storage": storage_status, "snapshots": snapshots,
                       "check-updates": check_updates, "refresh": refresh,
                       "upgrade": upgrade, "snapshot": snapshot, "history": history,
+                      "automation": automation_status,
+                      "set-automation": lambda: automation_module().set_mode(core_context(), args.mode),
+                      "automation-run": lambda: automation_module().automatic_run(core_context()),
+                      "upgrade-aether": lambda: automation_module().upgrade(core_context()),
+                      "rollback-aether": lambda: automation_module().rollback(core_context()),
                       "preflight": lambda: preflight(audit=True), "clean-cache": clean_cache,
                       "remove-snapshot": lambda: remove_snapshot(args.identifier),
                       "recovery-plan": lambda: recovery_plan(args.identifier)}
@@ -1005,7 +1040,7 @@ def main(argv: list[str] | None = None) -> int:
             value = {"items": value, "rollback_available": False}
         print(json.dumps(value, indent=2, allow_nan=False))
         return 0
-    except (SystemError, OSError, ValueError) as exc:
+    except (SystemError, OSError, ValueError, RuntimeError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, allow_nan=False))
         return 1
     except KeyboardInterrupt:

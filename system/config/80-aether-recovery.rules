@@ -1,0 +1,3 @@
+# Resume a pending package recovery when mains power returns. This only asks
+# systemd to start the fixed, receipt-gated oneshot; no long task runs in udev.
+ACTION=="change", SUBSYSTEM=="power_supply", ENV{POWER_SUPPLY_ONLINE}=="1", RUN+="/usr/bin/systemctl --no-block start aether-update-recover.service"

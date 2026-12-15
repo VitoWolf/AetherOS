@@ -1,6 +1,6 @@
 # Aether Power and maintenance
 
-Native Linux power integration for Aether OS `1.0.0-rc.3`, targeting Debian 13
+Native Linux power integration for Aether OS `1.0.0-rc.4`, targeting Debian 13
 with TLP 1.8. The implementation uses standard-library Python for short-lived
 control operations and telemetry. It does not run a resident Python service.
 The desktop itself is Qt/Plasma; these utilities are a command backend.
@@ -29,7 +29,14 @@ The desktop itself is Qt/Plasma; these utilities are a command backend.
 - Privacy-conscious local diagnostics and on-demand power benchmark reports.
 - Explicit APT-cache cleanup and guarded removal of selected owned snapshots.
 - AC-only index maintenance/trim/indexer service overrides. Automatic package
-  installation is disabled; the user initiates upgrades.
+  installation is off by default. Optional check/download/install modes are
+  available for signed Aether component releases, with AC/unmetered/idle gates.
+- Verified prior/new Aether archive sets, protected six-package installation,
+  automatic compensating recovery after a failed/interrupted transaction, and
+  user-requested rollback. Whole-system/kernel rollback is a separate manual path.
+- On-demand PCI graphics/network/audio driver-binding and runtime-power reports,
+  CPU idle-driver/governor observations and VM hints. Unknown capability remains
+  unknown; no extra hardware scanning daemon is installed.
 
 ## Profiles
 

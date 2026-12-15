@@ -18,20 +18,20 @@ Column {
             Layout.fillWidth: true; Layout.preferredWidth: 1; implicitHeight: 228
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 22; spacing: 10
-                RowLayout { Text { text: "CPU"; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: backend.systemInfo.cores + " CPU logiche"; color: page.c.tertiary; font.pixelSize: 10 } }
+                RowLayout { Text { text: "CPU"; color: page.c.secondary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: backend.systemInfo.cores + " CPU logiche"; color: page.c.tertiary; font.pixelSize: 11 } }
                 Text { text: F.number(page.monitor.cpuPercent, 1, "%"); color: page.c.accent; font.pixelSize: 35; font.weight: Font.DemiBold }
                 Sparkline { Layout.fillWidth: true; Layout.fillHeight: true; values: page.monitor.cpuHistory || []; lineColor: page.c.accent }
-                Text { text: "Ultimi 60 campioni · capacità totale del sistema"; color: page.c.tertiary; font.pixelSize: 10 }
+                Text { text: "Ultimi 60 campioni · capacità totale del sistema"; color: page.c.tertiary; font.pixelSize: 11 }
             }
         }
         GlassCard {
             Layout.fillWidth: true; Layout.preferredWidth: 1; implicitHeight: 228
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 22; spacing: 10
-                RowLayout { Text { text: "MEMORIA"; color: page.c.secondary; font.pixelSize: 12; Layout.fillWidth: true } Text { text: "Totale " + F.gib(page.monitor.totalMiB); color: page.c.tertiary; font.pixelSize: 10 } }
+                RowLayout { Text { text: "MEMORIA"; color: page.c.secondary; font.pixelSize: 13; Layout.fillWidth: true } Text { text: "Totale " + F.gib(page.monitor.totalMiB); color: page.c.tertiary; font.pixelSize: 11 } }
                 Text { text: F.gib(page.monitor.usedMiB); color: page.c.green; font.pixelSize: 35; font.weight: Font.DemiBold }
                 Sparkline { Layout.fillWidth: true; Layout.fillHeight: true; values: page.monitor.ramHistory || []; lineColor: page.c.green }
-                Text { text: "Memoria totale meno memoria disponibile"; color: page.c.tertiary; font.pixelSize: 10 }
+                Text { text: "Memoria totale meno memoria disponibile"; color: page.c.tertiary; font.pixelSize: 11 }
             }
         }
     }
@@ -46,13 +46,13 @@ Column {
             RowLayout {
                 Text { text: "Processi più attivi"; color: page.c.text; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 Rectangle { width: 6; height: 6; radius: 3; color: backend.sampling ? page.c.green : page.c.tertiary }
-                Text { text: backend.sampling ? "In tempo reale" : "In pausa"; color: page.c.secondary; font.pixelSize: 11 }
+                Text { text: backend.sampling ? "In tempo reale" : "In pausa"; color: page.c.secondary; font.pixelSize: 12 }
             }
             RowLayout {
-                Text { text: "APPLICAZIONE"; color: page.c.tertiary; font.pixelSize: 9; font.letterSpacing: 1; Layout.fillWidth: true }
-                Text { text: "PID"; color: page.c.tertiary; font.pixelSize: 9; Layout.preferredWidth: 58; horizontalAlignment: Text.AlignRight }
-                Text { text: "CPU TOTALE"; color: page.c.tertiary; font.pixelSize: 9; Layout.preferredWidth: 90; horizontalAlignment: Text.AlignRight }
-                Text { text: "RAM RESIDENTE"; color: page.c.tertiary; font.pixelSize: 9; Layout.preferredWidth: 108; horizontalAlignment: Text.AlignRight }
+                Text { text: "APPLICAZIONE"; color: page.c.tertiary; font.pixelSize: 10; font.letterSpacing: 1; Layout.fillWidth: true }
+                Text { text: "PID"; color: page.c.tertiary; font.pixelSize: 10; Layout.preferredWidth: 58; horizontalAlignment: Text.AlignRight }
+                Text { text: "CPU TOTALE"; color: page.c.tertiary; font.pixelSize: 10; Layout.preferredWidth: 90; horizontalAlignment: Text.AlignRight }
+                Text { text: "RAM RESIDENTE"; color: page.c.tertiary; font.pixelSize: 10; Layout.preferredWidth: 108; horizontalAlignment: Text.AlignRight }
             }
             Divider { Layout.fillWidth: true }
             Repeater {
@@ -61,16 +61,16 @@ Column {
                     required property var modelData
                     Layout.fillWidth: true
                     spacing: 16
-                    Text { text: modelData.name; color: page.c.text; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
-                    Text { text: String(modelData.pid); color: page.c.tertiary; font.pixelSize: 11; Layout.preferredWidth: 58; horizontalAlignment: Text.AlignRight }
-                    Text { text: F.number(modelData.cpu, 1, "%"); color: F.known(modelData.cpu) && modelData.cpu > 5 ? page.c.accent : page.c.secondary; font.pixelSize: 12; Layout.preferredWidth: 90; horizontalAlignment: Text.AlignRight }
-                    Text { text: F.number(modelData.memoryMiB, 0, "MB"); color: page.c.secondary; font.pixelSize: 12; Layout.preferredWidth: 108; horizontalAlignment: Text.AlignRight }
+                    Text { text: modelData.name; color: page.c.text; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
+                    Text { text: String(modelData.pid); color: page.c.tertiary; font.pixelSize: 12; Layout.preferredWidth: 58; horizontalAlignment: Text.AlignRight }
+                    Text { text: F.number(modelData.cpu, 1, "%"); color: F.known(modelData.cpu) && modelData.cpu > 5 ? page.c.accent : page.c.secondary; font.pixelSize: 13; Layout.preferredWidth: 90; horizontalAlignment: Text.AlignRight }
+                    Text { text: F.number(modelData.memoryMiB, 0, "MB"); color: page.c.secondary; font.pixelSize: 13; Layout.preferredWidth: 108; horizontalAlignment: Text.AlignRight }
                 }
             }
-            Text { visible: !page.monitor.processes || page.monitor.processes.length === 0; text: "Raccolta dei processi…"; color: page.c.secondary; font.pixelSize: 12 }
+            Text { visible: !page.monitor.processes || page.monitor.processes.length === 0; text: "Raccolta dei processi…"; color: page.c.secondary; font.pixelSize: 13 }
             Divider { Layout.fillWidth: true }
             RowLayout {
-                Text { text: (page.monitor.processCount || 0) + " processi · CPU normalizzata su tutti i core"; color: page.c.tertiary; font.pixelSize: 10; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                Text { text: (page.monitor.processCount || 0) + " processi · CPU normalizzata su tutti i core"; color: page.c.tertiary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                 AButton { text: "Monitor completo"; enabled: backend.actions.monitor; onClicked: backend.openAction("monitor") }
             }
         }

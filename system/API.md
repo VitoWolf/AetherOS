@@ -246,3 +246,45 @@ exported history. The local GUI can still inspect the maintenance outcomes.
 
 GUI polling should be active only while a relevant window is visible. The
 utilities have no persistent background loop.
+
+## RC4 optional automation and package recovery
+
+The `aether-system status` response adds `automation` and `recovery`. The same
+read-only automation object is returned by `aether-system automation --json`.
+
+| Field | Values / meaning |
+| --- | --- |
+| `mode` | `off`, `check`, `download`, `install`; default `off` |
+| `enabled`, `available`, `reason` | Stored opt-in and installed-system/repository capability |
+| `scope` | `aether-components`; Debian/kernel maintenance remains explicit |
+| `automatic_restart` | Always `false` |
+| `conditions` | `ac_only:true`, `unmetered_only:true`, `idle_minutes:15` |
+| `last_run` | `status`, `reason`, UTC timestamp, installed/candidate versions when checked |
+| `recovery.state` | `none`, `prepared`, `installing`, `succeeded`, `restoring`, `restored`, `failed`, `unavailable` |
+| `recovery.available` | Explicit rollback can be attempted; archives are reverified on action |
+| `recovery.automatic_available` | A pending transaction has the required retained package set |
+| `recovery.from_version`, `to_version` | Exact Debian package versions for the retained transaction |
+| `recovery.full_system_rollback` | Always `false`; this is Aether package recovery |
+
+New administrator actions use fixed executable/argument-one Polkit rules:
+
+| Command | Behavior |
+| --- | --- |
+| `set-automation MODE` | Save an allowed mode and enable/disable its systemd timer; restore prior preference on timer failure |
+| `upgrade-aether` | Check the pinned signed release, retain old/new packages, simulate an exact six-component update, install and verify |
+| `rollback-aether` | Restore the previous retained six-package set after explicit user confirmation |
+| `automation-run` | Internal root timer action; no separate GUI Polkit annotation |
+
+Progress uses the existing `AETHER_PROGRESS` stderr protocol, including the
+`recovery` phase. Public status does not contain signing keys, passphrases or
+full APT output. The root-owned recovery receipt is readable by the normal
+user so native UI does not need elevation to display it. Root-owned archives
+are public package payloads; the detailed recovery log is mode0600.
+
+`aether-power hardware --json` is an additional read-only, on-demand command.
+It returns `vendor`, `model`, `virtualization`, relevant PCI `devices`
+(`category`, `vendor_id`, `device_id`, `driver`, `driver_bound`,
+`runtime_status`, `runtime_policy`), `checks`, CPU idle driver/governor,
+`driver_binding_verified` and `physical_compatibility_verified:false`.
+No device serials, MAC addresses, SSIDs, GPU temperature or disk probes are
+performed. `aether-power doctor` includes this hardware object.

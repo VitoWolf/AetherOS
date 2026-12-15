@@ -31,8 +31,8 @@ Placement=Centered
 TitlebarDoubleClickCommand=Maximize
 
 [org.kde.kdecoration2]
-library=org.kde.breeze
-theme=Breeze
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__AetherLight
 BorderSize=None
 ButtonsOnLeft=XIA
 ButtonsOnRight=

@@ -14,7 +14,13 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 BASE = Path(__file__).resolve().parent / "share"
-VERSION = "1.0.0-rc.3"
+PROJECT = BASE.parents[1]
+VERSION = (PROJECT / "VERSION").read_text(encoding="utf-8").strip()
+VDS = json.loads((PROJECT / "design/vds-aether.json").read_text(encoding="utf-8"))
+
+
+def channels(value: str) -> tuple[int, int, int]:
+    return tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
 
 
 def write(path: str, data: str) -> None:
@@ -59,6 +65,19 @@ PALETTES = {
              "accent": (123, 186, 255), "selection": (123, 186, 255),
              "selected": (16, 17, 22)},
 }
+
+# The versioned semantic token file is shared with the native applications.
+# Header/alternate surfaces below are native Qt adaptations, not a second VDS
+# palette that can drift independently from Control and Files.
+for _key, _palette in PALETTES.items():
+    _tokens = VDS["palettes"][_key.lower()]
+    _palette.update({"base": channels(_tokens["background"]),
+                     "window": channels(_tokens["surface"]),
+                     "header": channels(_tokens["surface"]),
+                     "text": channels(_tokens["text"]),
+                     "muted": channels(_tokens["muted"]),
+                     "accent": channels(VDS["accent_action_light"] if _key == "Light" else VDS["accent"]),
+                     "selection": channels(VDS["accent_action_light"] if _key == "Light" else VDS["accent"])})
 
 
 def rgb(value: tuple[int, int, int]) -> str:
@@ -126,8 +145,8 @@ STYLE = """<defs>
 </defs>"""
 
 
-def frame(prefix: str = "", opacity: float = .88, mask: bool = False,
-          offset: int = 0, radius: int = 16) -> str:
+def frame(prefix: str = "", opacity: float = .78, mask: bool = False,
+          offset: int = 0, radius: int = 20) -> str:
     # All geometry is local to the same 64px frame. KSVG extracts named pieces.
     p = prefix + "-" if prefix else ""
     background = 'fill="#000000"' if mask else 'class="ColorScheme-Background" fill="currentColor"'
@@ -162,7 +181,7 @@ def frame(prefix: str = "", opacity: float = .88, mask: bool = False,
     for key, shape in shapes.items():
         border = ""
         if not mask and key in borders:
-            edge_opacity = .23 if key.startswith("top") else .10
+            edge_opacity = .18 if key.startswith("top") else .08
             border = (f'<g class="ColorScheme-Text" fill="currentColor" '
                       f'opacity="{edge_opacity}">{borders[key]}</g>')
         out.append(f'<g id="{p}{key}" transform="translate({offset},0)">'
@@ -202,8 +221,8 @@ def shadows() -> str:
 
 def make_glass() -> None:
     root = "plasma/desktoptheme/aether-glass"
-    metadata(f"{root}/metadata.json", "aether-glass", "Aether Glass",
-             "Glass surfaces with native compositor blur and static highlights",
+    metadata(f"{root}/metadata.json", "aether-glass", "Aether · Crystal",
+             "VITO DESIGN SYSTEM glass, native blur and an opaque low-power fallback",
              "Plasma/Theme")
     write(f"{root}/plasmarc", """[Settings]
 FallbackTheme=default
@@ -218,101 +237,101 @@ enabled=true
         svg = ('<?xml version="1.0" encoding="UTF-8"?>\n'
                '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="150" viewBox="0 0 520 150">\n'
                '<!-- Aether OS original nine-slice artwork. GPL-3.0-or-later. -->\n' + STYLE + "\n"
-               + frame(opacity=1 if opaque else .88) + "\n"
+               + frame(opacity=1 if opaque else .78) + "\n"
                + frame("mask", mask=True, offset=100) + "\n"
-               + frame("floating", opacity=1 if opaque else .88, offset=200) + "\n"
+               + frame("floating", opacity=1 if opaque else .78, offset=200) + "\n"
                + shadows() + '\n<rect id="hint-stretch-borders" x="500" y="0" width="1" height="1"/>\n</svg>')
         prefixes = ("opaque/", "solid/") if opaque else ("",)
         for prefix in prefixes:
             for path in ("widgets/panel-background.svg", "widgets/background.svg",
                          "dialogs/background.svg", "widgets/tooltip.svg"):
                 write(f"{root}/{prefix}{path}", svg)
+    solid = "plasma/desktoptheme/aether-solid"
+    metadata(f"{solid}/metadata.json", "aether-solid", "Aether · Crystal Solid",
+             "Opaque VITO DESIGN SYSTEM surfaces for reduced transparency and Ultra Endurance", "Plasma/Theme")
+    write(f"{solid}/plasmarc", "[Settings]\nFallbackTheme=default\n\n[BlurBehindEffect]\nenabled=false\n\n[ContrastEffect]\nenabled=false\n")
+    for path in ("widgets/panel-background.svg", "widgets/background.svg", "dialogs/background.svg", "widgets/tooltip.svg"):
+        write(f"{solid}/{path}", (BASE / root / "opaque" / path).read_text(encoding="utf-8"))
 
 
 def make_wallpaper() -> None:
-    metadata("wallpapers/Aether/metadata.json", "Aether", "Aether — Stillwater",
-             "Original static abstract wallpaper; no animation, timer or network activity",
+    metadata("wallpapers/Aether/metadata.json", "Aether", "Aether — Prism",
+             "Original static prism landscape. Resolution independent; no animated background.",
              "Wallpaper/Images", "preferences-desktop-wallpaper")
-    write("wallpapers/Aether/contents/images/3840x2160.svg", """<?xml version="1.0" encoding="UTF-8"?>
+    write("wallpapers/Aether/contents/images/3840x2160.svg", '''<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
-<!-- Stillwater. Original Aether OS artwork. GPL-3.0-or-later. -->
+<!-- Prism. Original Aether / VITO DESIGN SYSTEM artwork. GPL-3.0-or-later. -->
 <defs>
- <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-  <stop stop-color="#091222"/><stop offset=".45" stop-color="#11243c"/>
-  <stop offset="1" stop-color="#170f2b"/>
- </linearGradient>
- <radialGradient id="glow" cx=".3" cy=".24" r=".77">
-  <stop stop-color="#4d7896" stop-opacity=".65"/><stop offset=".6" stop-color="#234367" stop-opacity=".15"/>
-  <stop offset="1" stop-color="#0c1424" stop-opacity="0"/>
- </radialGradient>
- <linearGradient id="ribbon-back" x1=".2" y1="0" x2=".8" y2="1">
-  <stop stop-color="#91aebc"/><stop offset=".25" stop-color="#5e8a9e"/>
-  <stop offset=".58" stop-color="#254b67"/><stop offset="1" stop-color="#141b33"/>
- </linearGradient>
- <linearGradient id="ribbon-front" x1=".22" y1=".08" x2=".8" y2=".96">
-  <stop stop-color="#b5c3c6"/><stop offset=".25" stop-color="#8d9fbb"/>
-  <stop offset=".52" stop-color="#706a9e"/><stop offset=".76" stop-color="#393252"/>
-  <stop offset="1" stop-color="#191a30"/>
- </linearGradient>
- <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
-  <stop stop-color="#dcefff" stop-opacity=".7"/><stop offset=".48" stop-color="#b4cdf3" stop-opacity=".32"/>
-  <stop offset="1" stop-color="#7e75a3" stop-opacity="0"/>
- </linearGradient>
- <linearGradient id="silk" x1="0" y1="0" x2="1" y2="1">
-  <stop stop-color="#526b8b" stop-opacity="0"/><stop offset=".48" stop-color="#c6d6e0" stop-opacity=".32"/>
-  <stop offset="1" stop-color="#1c263f" stop-opacity="0"/>
- </linearGradient>
- <radialGradient id="shade" cx=".52" cy=".42" r=".77">
-  <stop offset=".35" stop-color="#02040b" stop-opacity="0"/>
-  <stop offset="1" stop-color="#02040b" stop-opacity=".58"/>
- </radialGradient>
+ <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b6c8ed"/><stop offset=".42" stop-color="#ebdcec"/><stop offset="1" stop-color="#d5e8ff"/></linearGradient>
+ <radialGradient id="horizon" cx=".77" cy=".07" r=".77"><stop stop-color="#fff5da"/><stop offset=".45" stop-color="#f9decf" stop-opacity=".5"/><stop offset="1" stop-color="#e4daf5" stop-opacity="0"/></radialGradient>
+ <linearGradient id="violet" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#f5d1f6"/><stop offset=".16" stop-color="#bcb1ef"/><stop offset=".52" stop-color="#6c7ad9"/><stop offset="1" stop-color="#303f9b"/></linearGradient>
+ <linearGradient id="blue" x1=".1" y1="0" x2=".9" y2="1"><stop stop-color="#d0e9fb"/><stop offset=".17" stop-color="#83b7e9"/><stop offset=".52" stop-color="#337bcc"/><stop offset="1" stop-color="#163e88"/></linearGradient>
+ <linearGradient id="ice" x1="0" y1=".2" x2="1" y2=".7"><stop stop-color="#e1f4ff"/><stop offset=".22" stop-color="#c6e1f4"/><stop offset=".57" stop-color="#88badd"/><stop offset="1" stop-color="#3376b8"/></linearGradient>
+ <linearGradient id="pearl" x1="0" y1="0" x2=".9" y2=".9"><stop stop-color="#ffebd4"/><stop offset=".27" stop-color="#efdaf5"/><stop offset=".56" stop-color="#c5bfef"/><stop offset="1" stop-color="#859bda"/></linearGradient>
+ <linearGradient id="pearl-edge" x1=".15" y1="0" x2=".8" y2="1"><stop stop-color="#fffaf3" stop-opacity=".95"/><stop offset=".6" stop-color="#e0e9ff" stop-opacity=".4"/><stop offset="1" stop-color="#d6e5ff" stop-opacity=".05"/></linearGradient>
+ <linearGradient id="peach" x1=".2" y1="0" x2=".7" y2="1"><stop stop-color="#fff1dc"/><stop offset=".28" stop-color="#f6cfca"/><stop offset=".58" stop-color="#d994b8"/><stop offset="1" stop-color="#826ab1"/></linearGradient>
+ <radialGradient id="bloom" cx=".9" cy=".08" r=".75"><stop stop-color="#fff8e9" stop-opacity=".7"/><stop offset=".55" stop-color="#fff8f4" stop-opacity=".04"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
 </defs>
 <rect width="3840" height="2160" fill="url(#sky)"/>
-<rect width="3840" height="2160" fill="url(#glow)"/>
-<path d="M -300,1720 C 480,1940 260,530 1310,355 C 1970,245 1770,1620 2650,1520 C 3310,1440 3260,620 4160,560 L 4160,2300 L -300,2300 Z" fill="#050d1c" opacity=".4"/>
-<path d="M -160,1650 C 510,1930 310,450 1300,300 C 1960,200 1840,1580 2710,1445 C 3310,1350 3260,490 4080,495 L 4080,2160 L -160,2160 Z" fill="url(#ribbon-back)"/>
-<path d="M -160,1650 C 510,1930 310,450 1300,300 C 1960,200 1840,1580 2710,1445 C 3310,1350 3260,490 4080,495" fill="none" stroke="url(#edge)" stroke-width="3"/>
-<path d="M -150,2100 C 630,2265 1200,820 2065,705 C 2780,610 2450,1800 3260,1700 C 3540,1665 3785,1515 4020,1510 L 4020,2260 L -150,2260 Z" fill="#12192b" opacity=".6"/>
-<path d="M -150,2020 C 610,2220 1190,720 2035,640 C 2720,575 2500,1680 3260,1610 C 3540,1585 3785,1395 4020,1440 L 4020,2260 L -150,2260 Z" fill="url(#ribbon-front)"/>
-<path d="M -150,2020 C 610,2220 1190,720 2035,640 C 2720,575 2500,1680 3260,1610 C 3540,1585 3785,1395 4020,1440" fill="none" stroke="url(#edge)" stroke-width="3"/>
-<path d="M 400,2160 C 1175,1640 1470,710 2090,660 C 1880,770 1610,1370 1750,1790 C 1810,1970 1940,2080 2200,2160 Z" fill="url(#silk)"/>
-<rect width="3840" height="2160" fill="url(#shade)"/>
-</svg>
-""")
+<rect width="3840" height="2160" fill="url(#horizon)"/>
+<path d="M -300,1680 C 300,1550 360,1370 820,600 C 1040,230 1340,120 1610,430 C 1930,800 1760,1090 2170,1500 C 2470,1800 3260,1810 4100,1450 L 4100,2300 H -300 Z" fill="url(#violet)"/>
+<path d="M -300,1680 C 300,1550 360,1370 820,600 C 1040,230 1340,120 1610,430 C 1930,800 1760,1090 2170,1500" fill="none" stroke="url(#pearl-edge)" stroke-width="3"/>
+<path d="M -200,1970 C 660,2070 1060,1790 1620,1010 C 2120,310 2430,90 2960,370 C 3470,640 3330,1180 4060,1350 L 4060,2300 H -200 Z" fill="#344c9e" opacity=".1"/>
+<path d="M -200,1900 C 660,2000 1060,1720 1620,940 C 2120,240 2430,20 2960,300 C 3470,570 3330,1110 4060,1280 L 4060,2300 H -200 Z" fill="url(#ice)"/>
+<path d="M -200,1900 C 660,2000 1060,1720 1620,940 C 2120,240 2430,20 2960,300 C 3470,570 3330,1110 4060,1280" fill="none" stroke="url(#pearl-edge)" stroke-width="4"/>
+<path d="M 400,2300 C 1160,1740 1330,1890 2060,1460 C 2510,1200 2700,430 3170,340 C 3420,290 3780,480 4060,550 L 4060,2300 Z" fill="url(#blue)"/>
+<path d="M 400,2300 C 1160,1740 1330,1890 2060,1460 C 2510,1200 2700,430 3170,340 C 3420,290 3780,480 4060,550" fill="none" stroke="url(#pearl-edge)" stroke-width="3"/>
+<path d="M -120,2200 C 870,2120 1330,1660 1830,990 C 2110,620 2330,470 2610,570 C 2900,680 2810,1200 3320,1560 C 3510,1695 3810,1730 4060,1680 L 4060,2300 Z" fill="url(#pearl)"/>
+<path d="M -120,2200 C 870,2120 1330,1660 1830,990 C 2110,620 2330,470 2610,570 C 2900,680 2810,1200 3320,1560 C 3510,1695 3810,1730 4060,1680" fill="none" stroke="url(#pearl-edge)" stroke-width="4"/>
+<path d="M 1320,2300 C 1620,1920 1950,1900 2400,1560 C 2750,1300 2930,970 3280,1030 C 3580,1085 3710,1400 4060,1470 L 4060,2300 Z" fill="url(#peach)"/>
+<path d="M 1320,2300 C 1620,1920 1950,1900 2400,1560 C 2750,1300 2930,970 3280,1030 C 3580,1085 3710,1400 4060,1470" fill="none" stroke="url(#pearl-edge)" stroke-width="4"/>
+<rect width="3840" height="2160" fill="url(#bloom)"/>
+</svg>''')
 
 
 def icon(name: str, color_a: str, color_b: str, glyph: str) -> None:
     write(f"icons/hicolor/scalable/apps/{name}.svg", f'''<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
- <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="{color_a}"/><stop offset="1" stop-color="{color_b}"/></linearGradient>
- <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity=".36"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>
- <rect x="8" y="10" width="112" height="112" rx="27" fill="#050b16" opacity=".22"/>
- <rect x="8" y="6" width="112" height="112" rx="27" fill="url(#g)"/>
- <rect x="9" y="7" width="110" height="110" rx="26" fill="none" stroke="url(#s)" stroke-width="2"/>
- <g fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">{glyph}</g>
+ <defs><linearGradient id="g" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="{color_a}"/><stop offset="1" stop-color="{color_b}"/></linearGradient>
+ <linearGradient id="s" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#ffffff" stop-opacity=".85"/><stop offset=".48" stop-color="#ffffff" stop-opacity=".13"/><stop offset="1" stop-color="#ffffff" stop-opacity=".28"/></linearGradient>
+ <radialGradient id="light" cx=".25" cy="0" r=".92"><stop stop-color="#ffffff" stop-opacity=".42"/><stop offset=".55" stop-color="#ffffff" stop-opacity=".02"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
+ <rect x="9" y="12" width="110" height="110" rx="28" fill="#17223e" opacity=".12"/>
+ <rect x="9" y="8" width="110" height="110" rx="28" fill="url(#g)"/>
+ <rect x="9" y="8" width="110" height="110" rx="28" fill="url(#light)"/>
+ <rect x="10" y="9" width="108" height="108" rx="27" fill="none" stroke="url(#s)" stroke-width="1.5"/>
+ <g fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">{glyph}</g>
 </svg>''')
 
 
 def make_icons() -> None:
-    icon("aether", "#7bbaff", "#4968b2",
-         '<path d="M 31,88 63,33 96,88 M 44,71 H 83"/><path d="M 52,88 H 75" stroke-opacity=".5"/>')
-    icon("aether-control", "#90bce9", "#416b9a",
-         '<path d="M 34,40 H 94 M 34,64 H 94 M 34,88 H 94" stroke-opacity=".55"/>'
-         '<circle cx="53" cy="40" r="9" fill="#8bb6e3"/><circle cx="78" cy="64" r="9" fill="#6b96c5"/>'
-         '<circle cx="47" cy="88" r="9" fill="#5b86b5"/>')
-    icon("aether-power", "#57b99a", "#207064",
+    icon("aether", "#a5d7ff", "#4a68dc",
+         '<path d="M 29,91 58,35 Q 64,24 70,35 L 99,91 H 82 L 64,54 45,91 Z" fill="#ffffff" stroke="none"/>'
+         '<path d="M 56,78 H 73 L 80,91 H 49 Z" fill="#ffffff" fill-opacity=".55" stroke="none"/>')
+    icon("aether-control", "#d8e2f2", "#788eac",
+         '<rect x="29" y="34" width="70" height="12" rx="6" fill="#405673" stroke="none"/>'
+         '<rect x="29" y="58" width="70" height="12" rx="6" fill="#405673" stroke="none"/>'
+         '<rect x="29" y="82" width="70" height="12" rx="6" fill="#405673" stroke="none"/>'
+         '<circle cx="52" cy="40" r="11" fill="#f3f8ff" stroke-width="1"/>'
+         '<circle cx="79" cy="64" r="11" fill="#f3f8ff" stroke-width="1"/>'
+         '<circle cx="48" cy="88" r="11" fill="#f3f8ff" stroke-width="1"/>')
+    icon("aether-power", "#8ee0bb", "#1c9a7c",
          '<rect x="29" y="43" width="65" height="42" rx="11"/><path d="M 102,56 V 72"/>'
          '<path d="M 65,48 52,66 H 67 L 59,81" stroke-width="5"/>')
-    icon("aether-files", "#6db9ed", "#3c71bd",
-         '<path d="M 29,50 V 42 Q 29,36 36,36 H 53 L 64,47 H 94 Q 100,47 100,55 V 86 Q 100,93 93,93 H 35 Q 28,93 28,86 V 56 Q 28,50 34,50 H 94"/>')
-    icon("aether-monitor", "#78bcba", "#3b738d",
+    icon("aether-files", "#9bddff", "#2d7ddd",
+         '<path d="M 28,46 V 39 Q 28,33 35,33 H 53 L 64,44 H 95 Q 101,44 101,51 V 86 Q 101,94 93,94 H 35 Q 27,94 27,86 Z" fill="#f6fbff" stroke="none" fill-opacity=".95"/>'
+         '<rect x="27" y="50" width="74" height="44" rx="8" fill="#b9e8ff" stroke="none"/>'
+         '<path d="M 37,59 H 92" stroke="#ffffff" stroke-opacity=".65" stroke-width="2"/>'
+         '<path d="M 55,75 H 73" stroke="#5d9bd0" stroke-width="4"/>')
+    icon("aether-monitor", "#8ce9d3", "#3296a7",
          '<rect x="25" y="30" width="78" height="60" rx="10"/><path d="M 40,65 H 50 L 59,48 69,74 78,59 H 88" stroke-width="5"/><path d="M 64,92 V 102 M 48,103 H 80"/>')
-    icon("aether-store", "#948bcf", "#555a9b",
+    icon("aether-store", "#a6bdff", "#655cce",
          '<path d="M 32,48 H 96 L 91,98 H 37 Z"/><path d="M 48,49 V 38 Q 48,22 64,22 Q 80,22 80,38 V 49"/><path d="M 51,71 62,82 79,63" stroke-width="5"/>')
-    icon("aether-terminal", "#65717f", "#212c3c",
+    icon("aether-terminal", "#7c8b9b", "#26364d",
          '<path d="M 35,42 55,62 35,82 M 64,84 H 93"/>')
-    icon("aether-gallery", "#d594bc", "#8d568c",
-         '<rect x="28" y="29" width="72" height="70" rx="11"/><path d="M 30,87 52,65 66,78 80,61 98,80" stroke-width="5"/><circle cx="52" cy="48" r="7" fill="white" stroke="none"/>')
+    icon("aether-gallery", "#f7b8d7", "#b36bb2",
+         '<rect x="27" y="31" width="74" height="65" rx="10" fill="#fcf3fc" stroke="none"/>'
+         '<path d="M 29,87 50,64 Q 53,61 56,65 L 68,78 82,61 Q 85,58 89,63 L 99,77 V 86 Q 99,94 91,94 H 36 Q 29,94 29,87 Z" fill="#8d64ad" stroke="none"/>'
+         '<circle cx="49" cy="49" r="7" fill="#e9bb75" stroke="none"/>')
     icon("aether-storage", "#9baac0", "#586a85",
          '<rect x="29" y="29" width="70" height="73" rx="12"/><circle cx="64" cy="57" r="17"/><path d="M 64,57 81,70 M 44,89 H 65 M 84,89 H 85" stroke-width="5"/>')
     icon("aether-search", "#80bacb", "#52699f",
@@ -327,11 +346,15 @@ def make_icons() -> None:
     icon("aether-gaming", "#a796ed", "#6265a9",
          '<path d="M 44,44 H 84 Q 94,44 98,58 L 105,84 Q 109,101 94,92 L 79,81 H 49 L 34,92 Q 19,101 23,84 L 30,58 Q 34,44 44,44 Z" stroke-width="5"/>'
          '<path d="M 43,55 V 74 M 34,64 H 52" stroke-width="5"/><circle cx="83" cy="58" r="3" fill="white"/><circle cx="92" cy="69" r="3" fill="white"/>')
+    icon("aether-launchpad", "#edf1ff", "#aebbd7",
+         ''.join(f'<rect x="{x}" y="{y}" width="18" height="18" rx="5" fill="{color}" stroke="none"/>'
+                 for x, y, color in [(31,31,'#598ce3'),(55,31,'#84bcdb'),(79,31,'#7ebd9c'),
+                                     (31,55,'#ac91db'),(55,55,'#dc9ec8'),(79,55,'#e2b38b'),
+                                     (31,79,'#75a4c4'),(55,79,'#8294c9'),(79,79,'#88bdaf')]))
 
 
 def make_aurorae() -> None:
-    # An optional small native SVG decoration. Breeze remains the initial
-    # decoration until the build's graphical smoke test enables this variant.
+    # Lightweight native SVG window chrome; no script or animation loop.
     for variant, palette in PALETTES.items():
         name = f"Aether{variant}"
         folder = f"aurorae/themes/{name}"
@@ -445,6 +468,19 @@ Context=Applications
             write(f"icons/Aether/scalable/apps/{name}.svg", artwork)
 
 
+def make_greeter_tokens() -> None:
+    light = VDS["palettes"]["light"]
+    write("sddm/themes/aether/VdsColors.qml", """/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Generated from design/vds-aether.json; no duplicate editable palette.
+ */
+import QtQuick
+QtObject {
+""" + "\n".join(f'    readonly property color {name}: "{color}"'
+                       for name, color in {"background": light["background"], "surface": light["surface"],
+                                           "text": light["text"], "muted": light["muted"],
+                                           "accent": VDS["accent_action_light"]}.items()) + "\n}\n")
+
+
 def main() -> None:
     make_color_schemes()
     make_glass()
@@ -452,6 +488,7 @@ def main() -> None:
     make_icons()
     make_icon_theme()
     make_aurorae()
+    make_greeter_tokens()
 
 
 if __name__ == "__main__":

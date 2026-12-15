@@ -38,7 +38,7 @@ Q_DECLARE_METATYPE(BluezInterfaces)
 Q_DECLARE_METATYPE(BluezObjects)
 
 #ifndef AETHER_CONTROL_VERSION
-#define AETHER_CONTROL_VERSION "1.0.0-rc.3"
+#define AETHER_CONTROL_VERSION "1.0.0-rc.4"
 #endif
 
 namespace {
@@ -54,6 +54,11 @@ const QString brightnessInterface = QStringLiteral("org.kde.Solid.PowerManagemen
 
 QString configRoot() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+}
+QString appearanceStateRoot() {
+    const auto fallback=QDir::homePath()+"/.local/state";
+    const auto configured=qEnvironmentVariable("XDG_STATE_HOME",fallback);
+    return QDir::isAbsolutePath(configured)?QDir::cleanPath(configured):fallback;
 }
 QString textFile(const QString &path) {
     return QString::fromStdString(aether::readText(path.toStdString())).trimmed();
@@ -76,12 +81,14 @@ const QMap<QString, Action> &launchers() {
         {"lock-settings", {"/usr/bin/systemsettings", {"kcm_screenlocker"}}},
         {"users", {"/usr/bin/systemsettings", {"kcm_users"}}},
         {"licenses", {"/usr/bin/dolphin", {"/usr/share/doc"}}},
-        {"files", {"/usr/bin/dolphin", {}}},
+        {"files", {QCoreApplication::applicationFilePath(), {"--app", "files"}}},
+        {"welcome", {QCoreApplication::applicationFilePath(), {"--app", "welcome"}}},
         {"nas", {"/usr/bin/dolphin", {"smb://"}}},
+        {"trash", {"/usr/bin/dolphin", {"trash:/"}}},
         {"gallery", {"/usr/bin/gwenview", {}}},
         {"terminal", {"/usr/bin/konsole", {}}},
         {"store", {"/usr/bin/plasma-discover", {}}},
-        {"aether-update", {"/usr/bin/aether-update", {}}},
+        {"aether-update", {"/usr/bin/aether-update", {"--advanced"}}},
         {"discover-updates", {"/usr/bin/plasma-discover", {"--mode", "Update"}}},
         {"monitor", {"/usr/bin/plasma-systemmonitor", {}}},
         {"partitions", {"/usr/bin/partitionmanager", {}}},
@@ -104,7 +111,8 @@ QProcessEnvironment processEnvironment() {
 }
 }
 
-Backend::Backend(QObject *parent) : QObject(parent) {
+Backend::Backend(QObject *parent, const QString &applicationMode) : QObject(parent), m_applicationMode(applicationMode) {
+    if(applicationMode == "files" || applicationMode == "welcome") m_page=applicationMode;
     qDBusRegisterMetaType<BluezInterfaces>();
     qDBusRegisterMetaType<BluezObjects>();
     initializeSystem();
@@ -116,7 +124,12 @@ Backend::Backend(QObject *parent) : QObject(parent) {
     m_powerTimer.setTimerType(Qt::VeryCoarseTimer);
     connect(&m_monitorTimer, &QTimer::timeout, this, &Backend::readMonitor);
     connect(&m_powerTimer, &QTimer::timeout, this, &Backend::readPower);
-    const auto appearanceChanged = [this](const QString &) { readAppearance(); };
+    const auto appearanceChanged = [this](const QString &path) {
+        if(path.startsWith("/var/lib/aether-power")) {
+            readPower();
+            if(QFileInfo::exists("/var/lib/aether-power/profile")&&!m_settingsWatch.files().contains("/var/lib/aether-power/profile"))m_settingsWatch.addPath("/var/lib/aether-power/profile");
+        } else readAppearance();
+    };
     connect(&m_settingsWatch, &QFileSystemWatcher::fileChanged, this, appearanceChanged);
     connect(&m_settingsWatch, &QFileSystemWatcher::directoryChanged, this, appearanceChanged);
     QDBusConnection::systemBus().connect(networkService, networkPath,
@@ -125,9 +138,22 @@ Backend::Backend(QObject *parent) : QObject(parent) {
     QDBusConnection::systemBus().connect("org.bluez", QString(),
         "org.freedesktop.DBus.Properties", "PropertiesChanged",
         this, SLOT(bluetoothPropertiesChanged(QString,QVariantMap,QStringList)));
+    for(const QString path:{"/var/lib/aether-power","/var/lib/aether-power/profile"}) if(QFileInfo::exists(path))m_settingsWatch.addPath(path);
     readAppearance();
-    readMonitor();
+    if(m_applicationMode=="control") readMonitor();
+    if(m_applicationMode!="control") readPower();
     QTimer::singleShot(0, this, &Backend::refresh);
+}
+
+Backend::~Backend() {
+    m_stopping=true;
+    if(m_appearanceReadProcess) {
+        disconnect(m_appearanceReadProcess,nullptr,this,nullptr);
+        if(m_appearanceReadProcess->state()!=QProcess::NotRunning) {
+            m_appearanceReadProcess->kill();
+            m_appearanceReadProcess->waitForFinished(250);
+        }
+    }
 }
 
 void Backend::initializeSystem() {
@@ -173,7 +199,7 @@ void Backend::initializeSystem() {
 }
 
 bool Backend::glassEnabled() const {
-    return m_compositorBlurAvailable && m_theme != "oled" && m_effects != "off" &&
+    return m_compositorBlurAvailable && m_effectiveBlurAllowed && m_theme != "oled" && m_effects != "off" &&
         m_effects != "reduced" && m_power.value("profile").toString() != "ultra";
 }
 
@@ -183,33 +209,50 @@ void Backend::setCompositorBlurAvailable(bool available) {
     emit themeChanged();
 }
 
+QVariantMap Backend::designSystem() const {
+    static const QVariantMap tokens=[] {
+        QFile file(":/design/vds-aether.json");
+        if(file.open(QIODevice::ReadOnly))return jsonObject(file.readAll());
+        // Tests can link the policy backend without the QML resource archive.
+        return QVariantMap{};
+    }();
+    return tokens;
+}
+
 QVariantMap Backend::colors() const {
-    const bool light = m_theme == "light";
-    const bool oled = m_theme == "oled";
-    const bool glass = glassEnabled();
-    const auto accent = m_customAccent.isEmpty() ? (light ? "#2868cf" : "#7bbaff") : m_customAccent;
+    const bool light=m_theme=="light", oled=m_theme=="oled", glass=glassEnabled();
+    const auto tokens=designSystem();
+    const auto palette=tokens.value("palettes").toMap().value(m_theme).toMap();
+    const auto token=[&palette](const QString &name,const QString &fallback){return palette.value(name,fallback).toString();};
+    const QString accent=m_customAccent.isEmpty()?tokens.value(light?"accent_action_light":"accent",light?"#2467c9":"#7bbaff").toString():m_customAccent;
+    const auto alpha=[](const QString &color,int opacity){QColor c(color);c.setAlpha(opacity);return c.name(QColor::HexArgb);};
+    const auto bg=token("background",light?"#f0f2f7":oled?"#000000":"#101116");
+    const auto surface=token("surface",light?"#ffffff":oled?"#0c0d12":"#191b23");
     return {
-        {"background", light ? (glass ? "#e8f0f2f7" : "#f0f2f7") : oled ? "#000000" : (glass ? "#e6101116" : "#101116")},
-        {"sidebar", light ? (glass ? "#ccf5f7fb" : "#e8ecf3") : oled ? "#090a0d" : (glass ? "#d01d202b" : "#191b23")},
-        {"surface", light ? (glass ? "#c8ffffff" : "#ffffff") : oled ? "#101115" : (glass ? "#b5232935" : "#191b23")},
-        {"surfaceRaised", light ? "#ffffff" : oled ? "#17191f" : "#272c3b"},
-        {"border", light ? "#d0d5df" : "#353844"},
-        {"text", light ? "#171a25" : "#f5f6fa"},
-        {"secondary", light ? "#50586b" : "#a8adbf"},
-        {"tertiary", light ? "#747d8e" : "#7c859c"},
-        {"accent", accent}, {"accentBg", light ? "#e0eaff" : "#21344e"},
-        {"green", light ? "#14775b" : "#83d7bd"},
-        {"greenBg", light ? "#def3eb" : "#1c352f"},
-        {"amber", light ? "#9b6818" : "#f1cb85"},
-        {"red", light ? "#b7344c" : "#ff99ad"},
-        {"violet", light ? "#7b54cc" : "#b9a2ef"},
-        {"cyan", light ? "#087d92" : "#7dcdd9"},
-        {"highlight", light ? "#baffffff" : "#24ffffff"},
-        {"light", light}, {"oled", oled}, {"glass", glass}
+        {"background",glass?alpha(bg,241):bg},
+        {"sidebar",light?(glass?"#bcebf0f8":"#e8edf5"):oled?"#08090d":(glass?"#bd1c2433":"#1b202c")},
+        {"surface",glass?alpha(surface,222):surface},
+        {"surfaceRaised",light?"#ffffff":oled?"#191b22":"#2b3141"},
+        {"border",token("line",light?"#d0d5df":"#353844")},
+        {"text",token("text",light?"#171a25":"#f5f6fa")},
+        {"secondary",token("muted",light?"#50586b":"#a8adbf")},
+        {"tertiary",light?"#747e90":"#828da4"},
+        {"accent",accent},{"accentBg",light?"#e3edff":"#23364f"},
+        {"selection",light?"#cfdff3":"#33445d"},
+        {"search",light?"#abffffff":oled?"#121319":"#b71a202c"},
+        {"hover",light?"#7cffffff":"#50374458"},
+        {"row",light?"#80ffffff":"#381e2635"},
+        {"inspector",light?"#e9edf4":oled?"#08090d":"#1b2130"},
+        {"green",light?"#18825f":"#83d7bd"},{"greenBg",light?"#e0f3ea":"#1c352f"},
+        {"amber",light?"#9b6818":"#f1cb85"},{"red",light?"#bd3653":"#ff99ad"},
+        {"violet",light?"#7b54cc":"#b9a2ef"},{"cyan",light?"#087d92":"#7dcdd9"},
+        {"highlight",light?"#dfffffff":"#24ffffff"},
+        {"radius",tokens.value("radius",20)},{"light",light},{"oled",oled},{"glass",glass}
     };
 }
 
 void Backend::setPage(const QString &page) {
+    if(m_applicationMode!="control")return;
     static const QSet<QString> pages = {"overview", "control", "power", "monitor", "storage", "updates", "apps", "appearance", "security", "about", "gaming", "recovery"};
     if (!pages.contains(page) || m_page == page) return;
     m_page = page;
@@ -219,6 +262,7 @@ void Backend::setPage(const QString &page) {
 }
 
 void Backend::setWindowActive(bool active) {
+    if(m_applicationMode!="control")return;
     if (m_windowActive == active) return;
     m_windowActive = active;
     updateTimers();
@@ -240,6 +284,7 @@ void Backend::updateTimers() {
 }
 
 void Backend::refresh() {
+    if(m_applicationMode!="control")return;
     if (m_page == "overview" || m_page == "power" || m_page == "control") readPower();
     if (m_page == "monitor" || m_page == "overview") readMonitor();
     if (m_page == "control") readControls();
@@ -248,11 +293,11 @@ void Backend::refresh() {
     if (m_page == "appearance") readAppearance();
     if (m_page == "security") readSecurity();
     if (m_page == "overview" || m_page == "updates" || m_page == "recovery" || m_page == "about") readMaintenance();
-    if (m_page == "gaming") { readCompatibility(); readPower(); }
+    if (m_page == "gaming") { readCompatibility(); readPower(); readHardware(); }
 }
 
-void Backend::runRead(const QString &key, const QString &program, const QStringList &args, Completion done) {
-    if (m_reads.contains(key)) return;
+QProcess *Backend::runRead(const QString &key, const QString &program, const QStringList &args, Completion done) {
+    if (m_reads.contains(key)) return nullptr;
     m_reads.insert(key);
     auto process = new QProcess(this);
     process->setProcessEnvironment(processEnvironment());
@@ -265,7 +310,8 @@ void Backend::runRead(const QString &key, const QString &program, const QStringL
         const auto output = process->readAllStandardOutput().left(1024 * 1024);
         QString error = QString::fromLocal8Bit(process->readAllStandardError()).trimmed().left(2000);
         if (process->property("timed-out").toBool()) error = "Il servizio non ha risposto entro 10 secondi.";
-        if (exitCode != 0 && error.isEmpty()) error = process->errorString();
+        if (process->error() == QProcess::FailedToStart) error = "Il componente richiesto non è disponibile. Verifica l'installazione di Aether.";
+        else if (exitCode != 0 && error.isEmpty()) error = process->errorString();
         m_reads.remove(key);
         done(exitCode == 0, output, error);
         process->deleteLater();
@@ -281,6 +327,7 @@ void Backend::runRead(const QString &key, const QString &program, const QStringL
     });
     timeout->start(10000);
     process->start(program, args);
+    return process;
 }
 
 void Backend::readPower() {
@@ -532,6 +579,13 @@ void Backend::readMaintenance() {
     });
 }
 
+void Backend::readHardware() {
+    runRead("hardware",powerCommand,{"hardware","--json"},[this](bool ok,const QByteArray &data,const QString &error) {
+        m_hardware=ok?jsonObject(data):QVariantMap{{"error",error}};
+        m_hardware["available"]=ok;emit hardwareChanged();
+    });
+}
+
 void Backend::readCompatibility() {
     if (m_reads.contains("compatibility")) return;
     QVariantList components;
@@ -644,14 +698,34 @@ void Backend::setBluetooth(bool enabled) {
 }
 
 void Backend::readAppearance() {
+    const auto state=appearanceStateRoot();
+    // Watch the nearest existing container as well: the desktop may create its
+    // session-scoped renderer cache after a native application has opened.
+    auto stateContainer=state+"/aether";
+    while(!QFileInfo::exists(stateContainer)&&stateContainer!="/")stateContainer=QFileInfo(stateContainer).path();
+    if(!m_rendererParentWatch.isEmpty()&&m_rendererParentWatch!=stateContainer&&m_rendererParentWatch!="/var/lib/aether-power")
+        m_settingsWatch.removePath(m_rendererParentWatch);
+    m_rendererParentWatch=stateContainer;
     const QStringList watchPaths = {configRoot(), configRoot() + "/aether",
-        configRoot() + "/aether/appearance.json", configRoot() + "/kdeglobals"};
+        configRoot() + "/aether/appearance.json", configRoot() + "/kdeglobals",
+        stateContainer,state+"/aether/renderer.json"};
     for (const auto &path : watchPaths)
         if (QFileInfo::exists(path) && !m_settingsWatch.files().contains(path) && !m_settingsWatch.directories().contains(path))
             m_settingsWatch.addPath(path);
     auto preferences = jsonObject(textFile(configRoot() + "/aether/appearance.json").toUtf8());
     const auto scheme = preferences.value("scheme").toString();
     if (scheme == "dark" || scheme == "light" || scheme == "oled") m_theme = scheme;
+    else {
+        // Respect an existing KDE appearance when migrating a user who has not
+        // written Aether's own preferences. Light is only a fresh-default choice.
+        QSettings desktop(configRoot()+"/kdeglobals",QSettings::IniFormat);
+        // QSettings maps the INI [General] group to its root key space; KDE's
+        // KConfig does not. Accept the escaped-group form as a migration fallback.
+        const auto colorScheme=desktop.value("ColorScheme",desktop.value("General/ColorScheme")).toString();
+        if(colorScheme.contains("OLED",Qt::CaseInsensitive))m_theme="oled";
+        else if(colorScheme.contains("Dark",Qt::CaseInsensitive))m_theme="dark";
+        else m_theme="light";
+    }
     const auto effects = preferences.value("effects").toString();
     if (effects == "auto" || effects == "full" || effects == "reduced" || effects == "off") m_effects = effects;
     m_accent = preferences.value("accent", "scheme").toString();
@@ -659,7 +733,7 @@ void Backend::readAppearance() {
     m_customAccent.clear();
     if (m_accent == "wallpaper") {
         QSettings settings(configRoot() + "/kdeglobals", QSettings::IniFormat);
-        auto components = settings.value("General/AccentColor").toStringList();
+        auto components = settings.value("AccentColor",settings.value("General/AccentColor")).toStringList();
         if (components.size() == 1) components = components.first().split(',');
         if (components.size() >= 3) {
             QColor accent(components[0].toInt(), components[1].toInt(), components[2].toInt());
@@ -672,6 +746,32 @@ void Backend::readAppearance() {
         }
     }
     emit themeChanged();
+    readAppearancePolicy();
+}
+
+void Backend::readAppearancePolicy() {
+    if(m_stopping)return;
+    // KWin's effect availability alone does not establish hardware rendering.
+    // Stay opaque until the shared desktop policy confirms that blur is allowed.
+    if(m_effectiveBlurAllowed){m_effectiveBlurAllowed=false;emit themeChanged();}
+    if(m_reads.contains("appearance-policy")){m_appearanceReadPending=true;return;}
+    m_appearanceReadPending=false;
+    m_appearanceReadProcess=runRead("appearance-policy",m_appearanceStatusProgram,{"--status"},
+        [this](bool ok,const QByteArray &data,const QString &) {
+            m_appearanceReadProcess=nullptr;
+            if(m_stopping)return;
+            if(m_appearanceReadPending) {
+                m_appearanceReadPending=false;
+                QTimer::singleShot(0,this,&Backend::readAppearancePolicy);
+                return; // A cache/configuration change made this result stale.
+            }
+            const auto policy=jsonObject(data);
+            const auto blur=policy.value("blurEnabled"),fallback=policy.value("rendererFallback");
+            const auto renderer=policy.value("renderer");
+            const bool knownRenderer=renderer.metaType().id()==QMetaType::QString&&!renderer.toString().trimmed().isEmpty()&&renderer.toString()!="unknown";
+            const bool allowed=ok&&knownRenderer&&blur.metaType().id()==QMetaType::Bool&&fallback.metaType().id()==QMetaType::Bool&&blur.toBool()&&!fallback.toBool();
+            if(m_effectiveBlurAllowed!=allowed){m_effectiveBlurAllowed=allowed;emit themeChanged();}
+        });
 }
 
 void Backend::readSecurity() {
@@ -740,6 +840,19 @@ void Backend::openAction(const QString &action) {
     if (!QProcess::startDetached(command.program, command.args)) notify("Impossibile avviare l'applicazione.", true);
 }
 
+void Backend::openControl(const QString &page) {
+    static const QSet<QString> pages={"overview","control","power","monitor","storage","updates","apps","appearance","security","about","gaming","recovery"};
+    if(!pages.contains(page))return;
+    if(m_applicationMode=="control"){setPage(page);return;}
+    if(!QProcess::startDetached(QCoreApplication::applicationFilePath(),{"--page",page}))notify("Impossibile aprire Aether Control.",true);
+}
+
+void Backend::setAutomation(const QString &mode) {
+    static const QSet<QString> modes={"off","check","download","install"};
+    if(!modes.contains(mode))return;
+    runOperation("Preferenze degli aggiornamenti automatici", "/usr/bin/pkexec",{systemCommand,"set-automation",mode});
+}
+
 void Backend::setProfile(const QString &profile) {
     static const QSet<QString> profiles = {"ultra", "efficiency", "balanced", "performance"};
     if (!profiles.contains(profile)) return;
@@ -772,7 +885,9 @@ void Backend::sessionAction(const QString &action) {
 void Backend::systemAction(const QString &action) {
     static const QMap<QString, QString> titles = {
         {"refresh", "Aggiornamento dell'indice dei pacchetti"},
-        {"upgrade", "Installazione degli aggiornamenti"},
+        {"upgrade", "Installazione degli aggiornamenti del sistema"},
+        {"upgrade-aether", "Aggiornamento protetto di Aether"},
+        {"rollback-aether", "Ripristino dei componenti Aether"},
         {"snapshot", "Creazione dello snapshot"},
         {"clean-cache", "Pulizia dei pacchetti scaricati"}
     };

@@ -1,0 +1,13 @@
+[SddmGreeterTheme]
+Name=Aether · Prism
+Description=Original Aether sign-in screen with native SDDM authentication
+Author=Aether OS contributors
+License=GPL-3.0-or-later
+Type=sddm-theme
+Version=1.0.0-rc.4
+Website=https://github.com/VitoWolf/AetherOS
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=aether
+Theme-API=2.0
+QtVersion=6

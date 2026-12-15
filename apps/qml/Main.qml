@@ -7,196 +7,175 @@ import "Format.js" as F
 ApplicationWindow {
     id: window
     objectName: "aetherWindow"
-    width: 1200
-    height: 820
+    width: 1240
+    height: 840
     minimumWidth: 820
     minimumHeight: 640
     visible: true
     color: "transparent"
     flags: Qt.Window | Qt.FramelessWindowHint
     title: "Aether Control"
-    font.family: "Inter"
-    font.pixelSize: 13
+    font.family: (backend.designSystem.typography || {}).family || "Inter"
+    font.pixelSize: 14
+    palette.text: c.text
+    palette.windowText: c.text
+    palette.buttonText: c.text
+    palette.highlight: c.accent
+    palette.highlightedText: c.light ? "#ffffff" : "#101116"
+    palette.window: c.background
+    palette.base: c.surface
+    palette.button: c.surface
+    palette.mid: c.border
+    palette.placeholderText: c.tertiary
     readonly property var c: backend.colors
-    readonly property bool compact: width < 1040
-    readonly property int sidebarWidth: compact ? 78 : 218
+    readonly property bool compact: width < 960
+    readonly property int sidebarWidth: compact ? 76 : 230
     readonly property var pages: ({overview:"Overview", control:"Control", power:"Power", monitor:"Monitor", storage:"Storage", updates:"Updates", apps:"Apps", appearance:"Appearance", security:"Security", about:"About", recovery:"Recovery", gaming:"Gaming"})
     readonly property var navigation: [
-        {key:"overview", name:"Panoramica", icon:"view-grid", category:"IL TUO AETHER"},
-        {key:"control", name:"Centro di controllo", icon:"preferences-system", category:""},
-        {key:"power", name:"Energia e batteria", icon:"battery", category:""},
-        {key:"monitor", name:"Monitor", icon:"utilities-system-monitor", category:""},
-        {key:"apps", name:"Applicazioni", icon:"applications-all", category:"PERSONALIZZA"},
-        {key:"gaming", name:"Gaming e compatibilità", icon:"input-gaming", category:""},
-        {key:"appearance", name:"Aspetto", icon:"preferences-desktop-theme", category:""},
-        {key:"storage", name:"Archiviazione", icon:"drive-harddisk", category:"SISTEMA"},
-        {key:"updates", name:"Aggiornamenti", icon:"system-software-update", category:""},
-        {key:"recovery", name:"Ripristino", icon:"document-revert", category:""},
-        {key:"security", name:"Sicurezza", icon:"security-high", category:""},
-        {key:"about", name:"Informazioni", icon:"help-about", category:""}
+        {key:"overview", name:"Panoramica", icon:"view-grid", accent:"#6676dc", category:""},
+        {key:"control", name:"Centro di controllo", icon:"preferences-system", accent:"#5a91b9", category:""},
+        {key:"appearance", name:"Aspetto", icon:"preferences-desktop-theme", accent:"#b170d7", category:"PERSONALIZZA"},
+        {key:"apps", name:"Applicazioni", icon:"applications-all", accent:"#518be0", category:""},
+        {key:"gaming", name:"Gaming e hardware", icon:"input-gaming", accent:"#a57bd4", category:""},
+        {key:"power", name:"Energia e batteria", icon:"battery", accent:"#39a880", category:"IL TUO COMPUTER"},
+        {key:"monitor", name:"Monitor attività", icon:"utilities-system-monitor", accent:"#35a0a9", category:""},
+        {key:"storage", name:"Archiviazione", icon:"drive-harddisk", accent:"#7f8da4", category:""},
+        {key:"updates", name:"Aggiornamenti", icon:"system-software-update", accent:"#5b87d6", category:"SISTEMA"},
+        {key:"recovery", name:"Ripristino", icon:"document-revert", accent:"#5ea7b8", category:""},
+        {key:"security", name:"Privacy e sicurezza", icon:"security-high", accent:"#6881a3", category:""},
+        {key:"about", name:"Informazioni", icon:"help-about", accent:"#8790a3", category:""}
     ]
+    readonly property string currentTitle: { for (var i=0;i<navigation.length;i++) if(navigation[i].key===backend.page) return navigation[i].name; return "Aether Control"; }
     function searchResults(query) {
         var all = navigation.slice();
         var apps = [
-            {key:"files", name:"Apri File", icon:"system-file-manager", app:true},
+            {key:"files", name:"Apri Aether File", icon:"system-file-manager", app:true},
+            {key:"welcome", name:"Benvenuto in Aether", icon:"help-about", app:true},
             {key:"browser", name:"Apri Browser", icon:"firefox-esr", app:true},
             {key:"terminal", name:"Apri Terminale", icon:"utilities-terminal", app:true},
-            {key:"settings", name:"Impostazioni del desktop", icon:"preferences-system", app:true},
-            {key:"aether-update", name:"Aether Update", icon:"system-software-update", app:true}
+            {key:"settings", name:"Impostazioni avanzate", icon:"preferences-system", app:true},
+            {key:"aether-update", name:"Repository Aether avanzato", icon:"system-software-update", app:true}
         ];
-        for (var i = 0; i < apps.length; ++i) if (backend.actions[apps[i].key]) all.push(apps[i]);
-        var needle = query.trim().toLocaleLowerCase();
-        return all.filter(function(item) { return item.name.toLocaleLowerCase().indexOf(needle) >= 0; });
+        for (var i=0;i<apps.length;i++) if(backend.actions[apps[i].key]) all.push(apps[i]);
+        var needle=query.trim().toLocaleLowerCase();
+        return all.filter(function(item){return item.name.toLocaleLowerCase().indexOf(needle)>=0;});
     }
     function activateSearch() {
-        var result = commandList.model[commandList.currentIndex];
-        if (!result) return;
+        var result=commandList.model[commandList.currentIndex];
+        if(!result)return;
         commandPalette.close();
-        if (result.app) backend.openAction(result.key); else backend.page = result.key;
+        if(result.app)backend.openAction(result.key);else backend.page=result.key;
     }
-    onActiveChanged: backend.setWindowActive(active && visible && visibility !== Window.Minimized)
-    onVisibleChanged: backend.setWindowActive(active && visible && visibility !== Window.Minimized)
-    onVisibilityChanged: backend.setWindowActive(active && visible && visibility !== Window.Minimized)
-    onClosing: function(event) { if (backend.busy) { event.accepted = false; busyClose.open(); } }
-    Shortcut { sequence: "Ctrl+K"; onActivated: commandPalette.open() }
-    Shortcut { sequence: "Ctrl+R"; onActivated: backend.refresh() }
+    onActiveChanged: backend.setWindowActive(active&&visible&&visibility!==Window.Minimized)
+    onVisibleChanged: backend.setWindowActive(active&&visible&&visibility!==Window.Minimized)
+    onVisibilityChanged: backend.setWindowActive(active&&visible&&visibility!==Window.Minimized)
+    onClosing: function(event){if(backend.busy){event.accepted=false;busyClose.open();}}
+    Shortcut { sequence:"Ctrl+K"; onActivated:commandPalette.open() }
+    Shortcut { sequence:"Ctrl+R"; onActivated:backend.refresh() }
 
     Rectangle {
-        id: shell
-        anchors.fill: parent
-        radius: window.visibility === Window.Maximized ? 0 : 26
-        color: window.c.background
-        border.width: 1
-        border.color: window.c.border
-        antialiasing: true
+        id:shell
+        anchors.fill:parent
+        radius:window.visibility===Window.Maximized?0:22
+        color:window.c.background
+        border.width:1
+        border.color:window.c.border
+        antialiasing:true
         Rectangle {
-            id: sidebar
-            width: window.sidebarWidth
-            height: parent.height
-            radius: shell.radius
-            color: window.c.sidebar
-            Rectangle { x: parent.width - 26; width: 26; height: parent.height; color: parent.color }
-            Rectangle { anchors.right: parent.right; y: 1; width: 1; height: parent.height - 2; color: window.c.border; opacity: 0.6 }
-            Row {
-                x: window.compact ? 11 : 25; y: 25; spacing: 8
-                Repeater {
-                    model: [{color:"#ff6c70", symbol:"×", action:"close", label:"Chiudi"}, {color:"#eec46b", symbol:"−", action:"minimize", label:"Riduci a icona"}, {color:"#68cba5", symbol:"+", action:"maximize", label:"Ingrandisci"}]
-                    delegate: Button {
-                        id: traffic
-                        required property var modelData
-                        width: 13; height: 13; padding: 0; hoverEnabled: true
-                        Accessible.name: modelData.label
-                        background: Rectangle { radius: 7; color: traffic.modelData.color; border.width: traffic.activeFocus ? 1 : 0; border.color: window.c.text }
-                        contentItem: Text { text: traffic.modelData.symbol; visible: traffic.hovered || traffic.activeFocus; font.pixelSize: 11; font.weight: Font.Bold; color: "#422f36"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                        onClicked: {
-                            if (modelData.action === "close") window.close();
-                            else if (modelData.action === "minimize") window.showMinimized();
-                            else if (window.visibility === Window.Maximized) window.showNormal();
-                            else window.showMaximized();
-                        }
-                    }
+            id:sidebar
+            width:window.sidebarWidth; height:parent.height
+            radius:shell.radius; color:window.c.sidebar
+            Rectangle { x:parent.width-22; width:22; height:parent.height; color:parent.color }
+            Rectangle { anchors.right:parent.right; y:1; width:1; height:parent.height-2; color:window.c.border; opacity:.65 }
+            MouseArea { x:0;y:0;width:parent.width;height:66; onPressed:window.startSystemMove(); onDoubleClicked:window.visibility===Window.Maximized?window.showNormal():window.showMaximized() }
+            WindowButtons { x:window.compact?10:21; y:23; targetWindow:window }
+            RowLayout {
+                x:window.compact?19:20; y:77; spacing:12
+                Image { source:"qrc:/data/aether.svg"; Layout.preferredWidth:window.compact?38:47; Layout.preferredHeight:window.compact?38:47; sourceSize.width:94; sourceSize.height:94 }
+                Column {
+                    visible:!window.compact; spacing:4
+                    Text { text:"Aether OS"; color:window.c.text; font.pixelSize:19; font.weight:Font.DemiBold; font.letterSpacing:-.6 }
+                    Text { text:"Il tuo spazio personale"; color:window.c.secondary; font.pixelSize:11 }
                 }
             }
-            RowLayout {
-                x: window.compact ? 20 : 24; y: 73; spacing: 13
-                Image { source: "qrc:/data/aether.svg"; Layout.preferredWidth: 37; Layout.preferredHeight: 37; sourceSize.width: 74; sourceSize.height: 74 }
-                Column {
-                    visible: !window.compact; spacing: 1
-                    Text { text: "Aether"; color: window.c.text; font.pixelSize: 25; font.weight: Font.DemiBold; font.letterSpacing: -1 }
-                    Text { text: "CONTROL"; color: window.c.tertiary; font.pixelSize: 9; font.letterSpacing: 2.8 }
+            Button {
+                id:sidebarSearch
+                x:14;y:143;width:parent.width-28;height:33;padding:8;hoverEnabled:true
+                Accessible.name:"Cerca in Aether, Control K"
+                onClicked:commandPalette.open()
+                background:Rectangle { radius:8; color:window.c.search; border.width:sidebarSearch.activeFocus?2:1; border.color:sidebarSearch.activeFocus?window.c.accent:window.c.border }
+                contentItem:RowLayout {
+                    spacing:7
+                    Icon { name:"edit-find"; tint:window.c.tertiary; Layout.preferredWidth:14; Layout.preferredHeight:14 }
+                    Text { visible:!window.compact; text:"Cerca"; color:window.c.tertiary; font.pixelSize:12; Layout.fillWidth:true }
+                    Text { visible:!window.compact; text:"⌃ K"; color:window.c.tertiary; font.pixelSize:11 }
                 }
             }
             Flickable {
-                x: 12; y: 135; width: parent.width - 24; height: parent.height - 218
-                contentHeight: navColumn.height; clip: true; boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                x:10;y:194;width:parent.width-20;height:parent.height-275
+                contentHeight:navColumn.height;clip:true;boundsBehavior:Flickable.StopAtBounds
+                ScrollBar.vertical:ScrollBar {policy:ScrollBar.AsNeeded}
                 Column {
-                    id: navColumn
-                    width: parent.width
-                    spacing: 3
+                    id:navColumn;width:parent.width;spacing:2
                     Repeater {
-                        model: window.navigation
-                        delegate: Column {
+                        model:window.navigation
+                        delegate:Column {
                             required property var modelData
-                            width: navColumn.width
-                            spacing: 5
+                            width:navColumn.width;spacing:4
                             Item {
-                                visible: !window.compact && modelData.category !== ""
-                                height: visible ? 25 : 0
-                                width: parent.width
-                                Text { x: 13; anchors.bottom: parent.bottom; text: modelData.category; color: window.c.tertiary; font.pixelSize: 8; font.letterSpacing: 1.4; font.weight: Font.DemiBold }
+                                visible:!window.compact&&modelData.category!==""
+                                height:visible?29:0;width:parent.width
+                                Text { x:10;anchors.bottom:parent.bottom;anchors.bottomMargin:4;text:modelData.category;color:window.c.tertiary;font.pixelSize:10;font.weight:Font.Medium;font.letterSpacing:.8 }
                             }
                             Button {
-                                id: nav
-                                width: parent.width; height: 40; hoverEnabled: true; padding: 0
-                                readonly property bool selected: backend.page === modelData.key
-                                Accessible.name: modelData.name
-                                ToolTip.visible: window.compact && hovered
-                                ToolTip.text: modelData.name
-                                ToolTip.delay: 450
-                                onClicked: backend.page = modelData.key
-                                background: Rectangle { radius: 13; color: nav.selected ? window.c.accentBg : nav.hovered ? window.c.surfaceRaised : "transparent"; border.width: nav.activeFocus ? 1 : 0; border.color: window.c.accent }
-                                contentItem: RowLayout {
-                                    spacing: 10
-                                    Item { Layout.preferredWidth: window.compact ? 4 : 9 }
-                                    Icon { name: modelData.icon; tint: nav.selected ? window.c.accent : window.c.secondary; Layout.preferredWidth: 20; Layout.preferredHeight: 20 }
-                                    Text { visible: !window.compact; text: modelData.name; color: nav.selected ? window.c.accent : window.c.secondary; font.pixelSize: 11; font.weight: nav.selected ? Font.DemiBold : Font.Normal; Layout.fillWidth: true; elide: Text.ElideRight }
-                                    Item { visible: window.compact; Layout.fillWidth: true }
+                                id:nav;width:parent.width;height:37;hoverEnabled:true;padding:0
+                                readonly property bool selected:backend.page===modelData.key
+                                Accessible.name:modelData.name
+                                ToolTip.visible:window.compact&&hovered;ToolTip.text:modelData.name;ToolTip.delay:450
+                                onClicked:backend.page=modelData.key
+                                background:Rectangle { radius:9;color:nav.selected?window.c.selection:nav.hovered?window.c.hover:"transparent";border.width:nav.activeFocus?1:0;border.color:window.c.accent }
+                                contentItem:RowLayout {
+                                    spacing:9
+                                    Item {Layout.preferredWidth:window.compact?6:8}
+                                    IconBadge {name:modelData.icon;accent:modelData.accent;filled:true;Layout.preferredWidth:25;Layout.preferredHeight:25;iconSize:16}
+                                    Text { visible:!window.compact;text:modelData.name;color:nav.selected?window.c.text:window.c.secondary;font.pixelSize:13;font.weight:nav.selected?Font.DemiBold:Font.Normal;Layout.fillWidth:true;elide:Text.ElideRight }
+                                    Item {Layout.preferredWidth:4;visible:!window.compact}
+                                    Item {visible:window.compact;Layout.fillWidth:true}
                                 }
                             }
                         }
                     }
                 }
             }
-            Rectangle {
-                x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 18
-                width: parent.width - 28; height: 49; radius: 15; color: window.c.surface
-                Icon { x: 13; anchors.verticalCenter: parent.verticalCenter; name: backend.systemInfo.live ? "computer" : "battery"; tint: window.c.green; width: 21; height: 21 }
+            Rectangle { x:18;anchors.bottom:parent.bottom;anchors.bottomMargin:68;width:parent.width-36;height:1;color:window.c.border;opacity:.65 }
+            RowLayout {
+                x:window.compact?24:22;anchors.bottom:parent.bottom;anchors.bottomMargin:24;spacing:10
+                Icon { name:backend.systemInfo.live?"computer":"battery";tint:window.c.green;Layout.preferredWidth:22;Layout.preferredHeight:22 }
                 Column {
-                    x: 44; anchors.verticalCenter: parent.verticalCenter; visible: !window.compact; spacing: 4
-                    Text { text: backend.systemInfo.live ? "Sessione Live" : F.profile(backend.power.profile); color: window.c.text; font.pixelSize: 10; font.weight: Font.Medium }
-                    Text { text: "Control " + backend.systemInfo.controlVersion; color: window.c.tertiary; font.pixelSize: 9 }
+                    visible:!window.compact;spacing:4
+                    Text {text:backend.systemInfo.live?"Sessione Live":F.profile(backend.power.profile);color:window.c.text;font.pixelSize:12;font.weight:Font.Medium}
+                    Text {text:"Aether " + backend.systemInfo.controlVersion;color:window.c.tertiary;font.pixelSize:10}
                 }
             }
         }
-        MouseArea {
-            x: window.sidebarWidth; y: 1; width: parent.width - window.sidebarWidth - 1; height: 72
-            onPressed: function(mouse) { if (mouse.button === Qt.LeftButton) window.startSystemMove(); }
-            onDoubleClicked: window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized()
-        }
+        MouseArea { x:window.sidebarWidth;y:1;width:parent.width-window.sidebarWidth-1;height:65;onPressed:window.startSystemMove();onDoubleClicked:window.visibility===Window.Maximized?window.showNormal():window.showMaximized() }
         RowLayout {
-            x: window.sidebarWidth + 30; y: 20; width: parent.width - window.sidebarWidth - 60; height: 36; spacing: 10
-            Button {
-                id: searchButton
-                Layout.preferredWidth: window.compact ? 250 : 285; Layout.fillHeight: true; padding: 10; hoverEnabled: true
-                Accessible.name: "Cerca nelle sezioni e nelle applicazioni, Control K"
-                onClicked: commandPalette.open()
-                background: Rectangle { radius: 12; color: searchButton.hovered ? window.c.surfaceRaised : window.c.surface; border.width: 1; border.color: searchButton.activeFocus ? window.c.accent : window.c.border }
-                contentItem: RowLayout {
-                    spacing: 8
-                    Icon { name: "edit-find"; tint: window.c.tertiary; Layout.preferredWidth: 16; Layout.preferredHeight: 16 }
-                    Text { text: "Cerca in Aether"; color: window.c.tertiary; font.pixelSize: 11; Layout.fillWidth: true }
-                    Text { text: "Ctrl K"; color: window.c.tertiary; font.pixelSize: 10 }
-                }
-            }
-            Item { Layout.fillWidth: true }
-            AButton { visible: backend.operationTitle !== ""; text: backend.busy ? "In corso…" : "Attività"; onClicked: operationDialog.open(); implicitHeight: 34 }
-            AButton { text: ""; iconName: "view-refresh"; implicitWidth: 36; implicitHeight: 34; Accessible.name: "Aggiorna i dati, Control R"; onClicked: backend.refresh() }
+            x:window.sidebarWidth+29;y:17;width:parent.width-window.sidebarWidth-56;height:32;spacing:8
+            Text {text:window.currentTitle;color:window.c.text;font.pixelSize:14;font.weight:Font.DemiBold;Layout.fillWidth:true}
+            AButton {visible:backend.operationTitle!=="";text:backend.busy?"In corso…":"Attività";iconName:"document-revert";quiet:true;implicitHeight:32;onClicked:operationDialog.open()}
+            AButton {text:"";iconName:"edit-find";quiet:true;implicitWidth:32;implicitHeight:32;Accessible.name:"Cerca, Control K";onClicked:commandPalette.open()}
+            AButton {text:"";iconName:"view-refresh";quiet:true;implicitWidth:32;implicitHeight:32;Accessible.name:"Aggiorna i dati, Control R";onClicked:backend.refresh()}
         }
+        Rectangle {x:window.sidebarWidth+1;y:64;width:parent.width-window.sidebarWidth-2;height:1;color:window.c.border;opacity:.65}
         Flickable {
-            id: contentFlick
-            objectName: "pageScroll"
-            x: window.sidebarWidth + 30; y: 91
-            width: parent.width - window.sidebarWidth - 56; height: parent.height - 111
-            clip: true; contentWidth: width; contentHeight: pageLoader.height + 24
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            id:contentFlick;objectName:"pageScroll"
+            x:window.sidebarWidth+30;y:89;width:parent.width-window.sidebarWidth-54;height:parent.height-110
+            clip:true;contentWidth:width;contentHeight:pageLoader.height+24;boundsBehavior:Flickable.StopAtBounds
+            ScrollBar.vertical:ScrollBar {policy:ScrollBar.AsNeeded}
             Loader {
-                id: pageLoader
-                objectName: "pageLoader"
-                width: contentFlick.width - 8
-                height: item ? item.implicitHeight : 0
-                source: "pages/" + (window.pages[backend.page] || "Overview") + ".qml"
+                id:pageLoader;objectName:"pageLoader"
+                width:contentFlick.width-8;height:item?item.implicitHeight:0
+                source:"pages/"+(window.pages[backend.page]||"Overview")+".qml"
             }
         }
     }
@@ -212,7 +191,7 @@ ApplicationWindow {
         height: toastText.implicitHeight + 34; radius: 17; color: window.c.surfaceRaised
         border.color: backend.notificationError ? window.c.red : window.c.border; border.width: 1
         visible: backend.notification !== ""
-        Text { id: toastText; anchors.left: parent.left; anchors.right: closeToast.left; anchors.verticalCenter: parent.verticalCenter; anchors.leftMargin: 17; anchors.rightMargin: 10; text: backend.notification; color: window.c.text; font.pixelSize: 12; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
+        Text { id: toastText; anchors.left: parent.left; anchors.right: closeToast.left; anchors.verticalCenter: parent.verticalCenter; anchors.leftMargin: 17; anchors.rightMargin: 10; text: backend.notification; color: window.c.text; font.pixelSize: 13; wrapMode: Text.WordWrap; textFormat: Text.PlainText }
         AButton { id: closeToast; anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; iconName: "window-close"; implicitWidth: 32; implicitHeight: 32; onClicked: backend.clearNotification(); Accessible.name: "Chiudi messaggio" }
     }
     Timer { id: toastTimeout; interval: 12000; onTriggered: backend.clearNotification() }
@@ -254,13 +233,13 @@ ApplicationWindow {
                     contentItem: RowLayout {
                         spacing: 13
                         Icon { name: result.modelData.icon; tint: window.c.accent; Layout.preferredWidth: 20; Layout.preferredHeight: 20 }
-                        Text { text: result.modelData.name; color: window.c.text; font.pixelSize: 13; Layout.fillWidth: true }
-                        Text { text: result.modelData.app ? "Apri" : "Sezione"; color: window.c.tertiary; font.pixelSize: 10 }
+                        Text { text: result.modelData.name; color: window.c.text; font.pixelSize: 14; Layout.fillWidth: true }
+                        Text { text: result.modelData.app ? "Apri" : "Sezione"; color: window.c.tertiary; font.pixelSize: 11 }
                     }
                 }
-                Text { anchors.centerIn: parent; visible: commandList.count === 0; text: "Nessun risultato. Prova un altro nome."; color: window.c.secondary; font.pixelSize: 12 }
+                Text { anchors.centerIn: parent; visible: commandList.count === 0; text: "Nessun risultato. Prova un altro nome."; color: window.c.secondary; font.pixelSize: 13 }
             }
-            Text { text: "↑ ↓ per scegliere   ·   Invio per aprire   ·   Esc per chiudere"; color: window.c.tertiary; font.pixelSize: 10; Layout.alignment: Qt.AlignHCenter }
+            Text { text: "↑ ↓ per scegliere   ·   Invio per aprire   ·   Esc per chiudere"; color: window.c.tertiary; font.pixelSize: 11; Layout.alignment: Qt.AlignHCenter }
         }
     }
     Dialog {
@@ -280,7 +259,7 @@ ApplicationWindow {
             ScrollView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                TextArea { text: backend.operationLog || (backend.busy ? "In attesa dell'autorizzazione o del servizio…" : "Nessuna operazione eseguita."); readOnly: true; color: window.c.secondary; font.family: "monospace"; font.pixelSize: 11; wrapMode: TextEdit.Wrap; background: Rectangle { color: window.c.background; radius: 10 } selectByMouse: true }
+                TextArea { text: backend.operationLog || (backend.busy ? "In attesa dell'autorizzazione o del servizio…" : "Nessuna operazione eseguita."); readOnly: true; color: window.c.secondary; font.family: "monospace"; font.pixelSize: 12; wrapMode: TextEdit.Wrap; background: Rectangle { color: window.c.background; radius: 10 } selectByMouse: true }
             }
             RowLayout {
                 Item { Layout.fillWidth: true }
@@ -301,7 +280,7 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             spacing: 18
             Text { text: "Operazione in corso"; color: window.c.text; font.pixelSize: 21; font.weight: Font.DemiBold }
-            Text { text: "Attendi la conclusione prima di chiudere Aether Control. Puoi continuare a usare il computer."; color: window.c.secondary; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+            Text { text: "Attendi la conclusione prima di chiudere Aether Control. Puoi continuare a usare il computer."; color: window.c.secondary; font.pixelSize: 14; wrapMode: Text.WordWrap; Layout.fillWidth: true }
             RowLayout {
                 Item { Layout.fillWidth: true }
                 AButton { text: "Dettagli"; onClicked: { busyClose.close(); operationDialog.open(); } }
@@ -310,24 +289,5 @@ ApplicationWindow {
         }
     }
 
-    Repeater {
-        model: [
-            {x:0,y:8,w:6,h:window.height-16,e:Qt.LeftEdge,c:Qt.SizeHorCursor},
-            {x:window.width-6,y:8,w:6,h:window.height-16,e:Qt.RightEdge,c:Qt.SizeHorCursor},
-            {x:8,y:0,w:window.width-16,h:6,e:Qt.TopEdge,c:Qt.SizeVerCursor},
-            {x:8,y:window.height-6,w:window.width-16,h:6,e:Qt.BottomEdge,c:Qt.SizeVerCursor},
-            {x:0,y:0,w:10,h:10,e:Qt.TopEdge|Qt.LeftEdge,c:Qt.SizeFDiagCursor},
-            {x:window.width-10,y:0,w:10,h:10,e:Qt.TopEdge|Qt.RightEdge,c:Qt.SizeBDiagCursor},
-            {x:0,y:window.height-10,w:10,h:10,e:Qt.BottomEdge|Qt.LeftEdge,c:Qt.SizeBDiagCursor},
-            {x:window.width-10,y:window.height-10,w:10,h:10,e:Qt.BottomEdge|Qt.RightEdge,c:Qt.SizeFDiagCursor}
-        ]
-        delegate: MouseArea {
-            required property var modelData
-            z: 50
-            x: modelData.x; y: modelData.y; width: modelData.w; height: modelData.h
-            enabled: window.visibility !== Window.Maximized
-            cursorShape: modelData.c
-            onPressed: window.startSystemResize(modelData.e)
-        }
-    }
+    WindowResize { targetWindow: window }
 }

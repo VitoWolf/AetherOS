@@ -1,0 +1,13 @@
+[Unit]
+Description=Optional Aether signed update check
+
+[Timer]
+OnCalendar=*-*-* 09,19:00:00
+RandomizedDelaySec=45m
+AccuracySec=15m
+Persistent=true
+WakeSystem=false
+Unit=aether-auto-update.service
+
+[Install]
+WantedBy=timers.target

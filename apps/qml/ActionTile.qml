@@ -20,7 +20,7 @@ Button {
             Item { Layout.fillWidth: true }
             Icon { name: "go-next"; tint: backend.colors.tertiary; Layout.preferredWidth: 14; Layout.preferredHeight: 14 }
         }
-        Text { text: tile.text; color: backend.colors.text; font.pixelSize: 13; font.weight: Font.DemiBold; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight }
-        Text { text: tile.subtitle; visible: text !== ""; color: backend.colors.secondary; font.pixelSize: 11; textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        Text { text: tile.text; color: backend.colors.text; font.pixelSize: 14; font.weight: Font.DemiBold; textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight }
+        Text { text: tile.subtitle; visible: text !== ""; color: backend.colors.secondary; font.pixelSize: 12; textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap }
     }
 }

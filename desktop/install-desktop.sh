@@ -20,6 +20,7 @@ cp -R "$base/share/." "$root/usr/share/"
 cp -R "$base/skel/." "$root/etc/skel/"
 install -m 0755 "$base/bin/aether-appearance" "$root/usr/bin/aether-appearance"
 install -m 0755 "$base/bin/aether-desktop-migrate" "$root/usr/bin/aether-desktop-migrate"
+install -m 0755 "$base/bin/aether-desktop-recovery-session" "$root/usr/libexec/aether-desktop-recovery-session"
 install -m 0755 "$base/bin/aether-session-start" "$root/usr/libexec/aether-session-start"
 install -m 0644 "$base/systemd/aether-appearance.path" "$root/usr/lib/systemd/user/"
 install -m 0644 "$base/systemd/aether-appearance.service" "$root/usr/lib/systemd/user/"
@@ -37,9 +38,9 @@ import sys
 source, target = map(pathlib.Path, sys.argv[1:])
 config = configparser.ConfigParser(interpolation=None)
 config.optionxform = str
-config.read(source / 'share/color-schemes/AetherDark.colors', encoding='utf-8')
-config['General']['ColorScheme'] = 'AetherDark'
-config['General']['AccentColorFromWallpaper'] = 'true'
+config.read(source / 'share/color-schemes/AetherLight.colors', encoding='utf-8')
+config['General']['ColorScheme'] = 'AetherLight'
+config['General']['AccentColorFromWallpaper'] = 'false'
 config['General']['font'] = 'Inter,10,-1,5,50,0,0,0,0,0'
 config['General']['smallestReadableFont'] = 'Inter,9,-1,5,50,0,0,0,0,0'
 config['General']['menuFont'] = 'Inter,10,-1,5,50,0,0,0,0,0'
@@ -57,7 +58,7 @@ with destination.open('w', encoding='utf-8') as stream:
     config.write(stream, space_around_delimiters=False)
 prefs = target / 'etc/skel/.config/aether/appearance.json'
 prefs.parent.mkdir(parents=True, exist_ok=True)
-prefs.write_text(json.dumps({'scheme':'dark', 'effects':'auto', 'accent':'wallpaper', 'wallpaper':''}, indent=2) + '\n', encoding='utf-8')
+prefs.write_text(json.dumps({'scheme':'light', 'effects':'auto', 'accent':'scheme', 'wallpaper':''}, indent=2) + '\n', encoding='utf-8')
 PY
 
 # These launchers are aliases to established native applications. Branding is
@@ -69,7 +70,6 @@ import pathlib
 import sys
 target = pathlib.Path(sys.argv[1]) / 'usr/share/applications'
 entries = (
- ('Files', 'File', 'aether-files', 'dolphin %U', 'dolphin', 'System;FileTools;FileManager;', 'Dolphin, il gestore file nativo di Aether'),
  ('Gallery', 'Galleria', 'aether-gallery', 'gwenview %U', 'gwenview', 'Graphics;Viewer;', 'Gwenview, il visualizzatore immagini nativo di Aether'),
  ('Terminal', 'Terminale', 'aether-terminal', 'konsole', 'konsole', 'System;TerminalEmulator;', 'Konsole, il terminale nativo di Aether'),
  ('Store', 'Applicazioni', 'aether-store', 'plasma-discover', 'plasma-discover', 'System;PackageManager;', 'Discover, installazione e aggiornamento di applicazioni'),

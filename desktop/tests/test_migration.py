@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Protect real user settings when applying the optional RC3 shell update.
+"""Protect real user settings when applying the selective RC4 shell update.
 SPDX-License-Identifier: GPL-3.0-or-later
 """
 import hashlib
@@ -34,8 +34,8 @@ class MigrationTests(unittest.TestCase):
         (self.config / 'kdeglobals').write_text('[General]\nColorScheme=AetherOLED\n[Icons]\nTheme=breeze\n')
         self.layout = b'[Containments][9][Applets][12][Configuration][General]\nlaunchers=personal.desktop\n'
         (self.config / 'plasma-org.kde.plasma.desktop-appletsrc').write_bytes(self.layout)
-        self.before = {'recognized': [{'id': 2, 'hasQuickCenter': False}], 'changed': [], 'otherPanels': 2}
-        self.after = {'recognized': [{'id': 2, 'hasQuickCenter': True}], 'changed': [2], 'otherPanels': 2}
+        self.before = {'recognized': [{'id': 2, 'role': 'menu', 'layoutVersion': 3, 'hasQuickCenter': False, 'hasLaunchpad': False}], 'changed': [], 'otherPanels': 2}
+        self.after = {'recognized': [{'id': 2, 'role': 'menu', 'layoutVersion': 4, 'hasQuickCenter': True, 'hasLaunchpad': True}], 'changed': [2], 'otherPanels': 2}
 
     def migrate(self, layouts=None, command=None, login=False):
         with mock.patch.object(migration.os, 'geteuid', return_value=1000), \
@@ -85,7 +85,7 @@ class MigrationTests(unittest.TestCase):
         self.assertFalse((self.state / 'desktop-backups').exists())
 
     def test_repeat_apply_is_a_noop(self):
-        migration.write_json(self.state / 'desktop-v3.json', {'version': migration.VERSION})
+        migration.write_json(self.state / 'desktop-v4.json', {'version': migration.VERSION})
         commands = []
         result = self.migrate(layouts=[self.after], command=lambda args: commands.append(args) or '')
         self.assertTrue(result['ok'])
@@ -111,13 +111,13 @@ class MigrationTests(unittest.TestCase):
         result = self.migrate(command=fail)
         self.assertFalse(result['ok'])
         self.assertTrue(Path(result['backup']).is_dir())
-        self.assertFalse((self.state / 'desktop-v3.json').exists())
+        self.assertFalse((self.state / 'desktop-v4.json').exists())
 
     def test_success_requires_live_widget_verification(self):
         result = self.migrate(layouts=[self.before, self.after, self.before])
         self.assertFalse(result['ok'])
         self.assertTrue(Path(result['backup']).is_dir())
-        self.assertFalse((self.state / 'desktop-v3.json').exists())
+        self.assertFalse((self.state / 'desktop-v4.json').exists())
 
     def test_root_cannot_modify_a_desktop_profile(self):
         with mock.patch.object(migration.os, 'geteuid', return_value=0):
@@ -125,7 +125,7 @@ class MigrationTests(unittest.TestCase):
                 migration.migrate(self.config, self.state, '/usr/bin/qdbus6')
         self.assertFalse(self.state.exists())
 
-    def test_login_recognizes_new_rc3_layout_without_rewriting_preferences(self):
+    def test_login_recognizes_new_rc4_layout_without_rewriting_preferences(self):
         commands = []
         result = self.migrate(layouts=[self.after], login=True,
                               command=lambda args: commands.append(args) or '')
@@ -144,7 +144,7 @@ class MigrationTests(unittest.TestCase):
         self.assertFalse((self.state / 'desktop-backups').exists())
 
     def test_completed_login_does_not_contact_plasma_again(self):
-        migration.write_json(self.state / 'aether/desktop-v3.json', {'version': migration.VERSION})
+        migration.write_json(self.state / 'aether/desktop-v4.json', {'version': migration.VERSION})
         with mock.patch.object(migration, 'xdg_path', return_value=self.state), \
              mock.patch.object(migration, 'dbus_tool', side_effect=AssertionError('unexpected D-Bus work')), \
              mock.patch('sys.stdout', new_callable=io.StringIO) as output:
@@ -153,8 +153,8 @@ class MigrationTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'), 'Node is only needed for the isolated Plasma script model')
     def test_actual_migration_script_preserves_custom_panels_and_is_idempotent(self):
-        subprocess.run(['node', str(BASE / 'tests/layout-migration-test.js'),
-                        str(BASE / 'share/aether/desktop/rc3-layout.js')], check=True,
+        subprocess.run(['node', str(BASE / 'tests/layout-migration-rc4-test.js'),
+                        str(BASE / 'share/aether/desktop/rc4-layout.js')], check=True,
                        stdout=subprocess.DEVNULL)
 
 

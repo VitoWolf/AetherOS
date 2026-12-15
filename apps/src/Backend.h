@@ -3,6 +3,7 @@
 #include "Metrics.h"
 #include <QObject>
 #include <QProcess>
+#include <QPointer>
 #include <QFileSystemWatcher>
 #include <QSet>
 #include <QTimer>
@@ -13,6 +14,8 @@
 
 class Backend final : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString applicationMode READ applicationMode CONSTANT)
+    Q_PROPERTY(QVariantMap designSystem READ designSystem CONSTANT)
     Q_PROPERTY(QString page READ page WRITE setPage NOTIFY pageChanged)
     Q_PROPERTY(QString theme READ theme NOTIFY themeChanged)
     Q_PROPERTY(QString effects READ effects NOTIFY themeChanged)
@@ -27,6 +30,7 @@ class Backend final : public QObject {
     Q_PROPERTY(QVariantMap updates READ updates NOTIFY updatesChanged)
     Q_PROPERTY(QVariantMap security READ security NOTIFY securityChanged)
     Q_PROPERTY(QVariantMap maintenance READ maintenance NOTIFY maintenanceChanged)
+    Q_PROPERTY(QVariantMap hardware READ hardware NOTIFY hardwareChanged)
     Q_PROPERTY(QVariantMap compatibility READ compatibility NOTIFY compatibilityChanged)
     Q_PROPERTY(bool glassEnabled READ glassEnabled NOTIFY themeChanged)
     Q_PROPERTY(QVariantMap actions READ actions NOTIFY actionsChanged)
@@ -39,7 +43,10 @@ class Backend final : public QObject {
     Q_PROPERTY(bool sampling READ sampling NOTIFY samplingChanged)
 
 public:
-    explicit Backend(QObject *parent = nullptr);
+    explicit Backend(QObject *parent = nullptr, const QString &applicationMode = "control");
+    ~Backend() override;
+    QString applicationMode() const { return m_applicationMode; }
+    QVariantMap designSystem() const;
     QString page() const { return m_page; }
     QString theme() const { return m_theme; }
     QString effects() const { return m_effects; }
@@ -54,6 +61,7 @@ public:
     QVariantMap updates() const { return m_updates; }
     QVariantMap security() const { return m_security; }
     QVariantMap maintenance() const { return m_maintenance; }
+    QVariantMap hardware() const { return m_hardware; }
     QVariantMap compatibility() const { return m_compatibility; }
     bool glassEnabled() const;
     void setCompositorBlurAvailable(bool available);
@@ -69,6 +77,8 @@ public:
     Q_INVOKABLE void setPage(const QString &page);
     Q_INVOKABLE void setWindowActive(bool active);
     Q_INVOKABLE void refresh();
+    Q_INVOKABLE void openControl(const QString &page);
+    Q_INVOKABLE void setAutomation(const QString &mode);
     Q_INVOKABLE void openAction(const QString &action);
     Q_INVOKABLE void setProfile(const QString &profile);
     Q_INVOKABLE void setTheme(const QString &scheme);
@@ -101,6 +111,7 @@ signals:
     void securityChanged();
     void maintenanceChanged();
     void compatibilityChanged();
+    void hardwareChanged();
     void actionsChanged();
     void operationChanged();
     void notificationChanged();
@@ -111,8 +122,9 @@ private slots:
     void bluetoothPropertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
 
 private:
+    friend class BackendPolicyTestAccess;
     using Completion = std::function<void(bool, const QByteArray &, const QString &)>;
-    void runRead(const QString &key, const QString &program, const QStringList &args, Completion done);
+    QProcess *runRead(const QString &key, const QString &program, const QStringList &args, Completion done);
     void runOperation(const QString &title, const QString &program, const QStringList &args, bool cancellable = false);
     void notify(const QString &text, bool error = false);
     void updateTimers();
@@ -123,25 +135,34 @@ private:
     void readUpdates();
     void readMaintenance();
     void readCompatibility();
+    void readHardware();
     void readBluetooth();
     void readAppearance();
+    void readAppearancePolicy();
     void readSecurity();
     void applyAppearance(const QString &argument);
     void initializeSystem();
     void readBrightness();
     void readVolume();
 
+    QString m_applicationMode;
     QString m_page = QStringLiteral("overview");
-    QString m_theme = QStringLiteral("dark");
+    QString m_theme = QStringLiteral("light");
     QString m_effects = QStringLiteral("auto");
     QString m_accent = QStringLiteral("scheme");
     QString m_wallpaper;
     QString m_customAccent;
     bool m_windowActive = false;
     bool m_compositorBlurAvailable = false;
+    bool m_effectiveBlurAllowed = false;
+    bool m_appearanceReadPending = false;
+    bool m_stopping = false;
+    QString m_appearanceStatusProgram = QStringLiteral("/usr/bin/aether-appearance");
+    QString m_rendererParentWatch;
+    QPointer<QProcess> m_appearanceReadProcess;
     QString m_bluetoothAdapter;
     QVariantMap m_system, m_power, m_monitor, m_controls, m_storage, m_updates, m_security, m_actions;
-    QVariantMap m_maintenance, m_compatibility;
+    QVariantMap m_maintenance, m_compatibility, m_hardware;
     QTimer m_monitorTimer, m_powerTimer;
     QFileSystemWatcher m_settingsWatch;
     QSet<QString> m_reads;

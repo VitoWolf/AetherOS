@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
- <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#65717f"/><stop offset="1" stop-color="#212c3c"/></linearGradient>
- <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity=".36"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>
- <rect x="8" y="10" width="112" height="112" rx="27" fill="#050b16" opacity=".22"/>
- <rect x="8" y="6" width="112" height="112" rx="27" fill="url(#g)"/>
- <rect x="9" y="7" width="110" height="110" rx="26" fill="none" stroke="url(#s)" stroke-width="2"/>
- <g fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M 35,42 55,62 35,82 M 64,84 H 93"/></g>
+ <defs><linearGradient id="g" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#7c8b9b"/><stop offset="1" stop-color="#26364d"/></linearGradient>
+ <linearGradient id="s" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#ffffff" stop-opacity=".85"/><stop offset=".48" stop-color="#ffffff" stop-opacity=".13"/><stop offset="1" stop-color="#ffffff" stop-opacity=".28"/></linearGradient>
+ <radialGradient id="light" cx=".25" cy="0" r=".92"><stop stop-color="#ffffff" stop-opacity=".42"/><stop offset=".55" stop-color="#ffffff" stop-opacity=".02"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
+ <rect x="9" y="12" width="110" height="110" rx="28" fill="#17223e" opacity=".12"/>
+ <rect x="9" y="8" width="110" height="110" rx="28" fill="url(#g)"/>
+ <rect x="9" y="8" width="110" height="110" rx="28" fill="url(#light)"/>
+ <rect x="10" y="9" width="108" height="108" rx="27" fill="none" stroke="url(#s)" stroke-width="1.5"/>
+ <g fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M 35,42 55,62 35,82 M 64,84 H 93"/></g>
 </svg>

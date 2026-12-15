@@ -5,63 +5,102 @@ import ".."
 import "../Format.js" as F
 
 Column {
-    id: page
-    property var c: backend.colors
-    property var battery: backend.power.battery || ({})
-    property var restart: backend.maintenance.restart || ({})
-    property var release: backend.maintenance.release || ({})
-    spacing: 20
-    PageHeading { width: parent.width; eyebrow: "IL TUO AETHER"; title: "Ogni cosa, al suo posto."; subtitle: "Uno spazio personale. Il controllo del tuo computer." }
-    GlassCard {
-        width: parent.width
-        implicitHeight: 208
-        clip: true
-        gradient: Gradient { GradientStop { position: 0; color: page.c.light ? "#e4edf9" : "#1c2a40" } GradientStop { position: 1; color: page.c.light ? "#f6f7fc" : "#1b202e" } }
-        Rectangle { x: parent.width - 233; y: -86; width: 290; height: 290; radius: 145; color: "transparent"; border.width: 1; border.color: page.c.light ? "#ceddee" : "#334966" }
-        Rectangle { x: parent.width - 211; y: -61; width: 244; height: 244; radius: 122; color: "transparent"; border.width: 1; border.color: page.c.light ? "#d2dfee" : "#2c3d56" }
-        Rectangle { x: parent.width - 162; y: 58; width: 92; height: 92; radius: 28; rotation: -12; color: page.c.light ? "#d1e4ff" : "#273e5e"; border.width: 1; border.color: page.c.light ? "#bbd2f3" : "#4a6384" }
-        Icon { x: parent.width - 141; y: 79; width: 50; height: 50; name: "computer"; tint: page.c.accent }
+    id:page
+    property var c:backend.colors
+    property var battery:backend.power.battery||({})
+    property var restart:backend.maintenance.restart||({})
+    property var release:backend.maintenance.release||({})
+    property var automation:backend.maintenance.automation||({})
+    spacing:22
+    Rectangle {
+        width:parent.width;height:230;radius:22;clip:true;color:page.c.light?"#e6edfb":"#20283d"
+        PrismArt { anchors.fill:parent;opacity:page.c.light?1:.42 }
+        Rectangle { anchors.fill:parent;radius:22;color:"transparent";border.width:1;border.color:page.c.light?"#d0ddee":"#424960" }
         ColumnLayout {
-            x: 27; y: 24; width: parent.width - 215; spacing: 12
-            Text { text: backend.systemInfo.live ? "PRONTO DA ESPLORARE" : "BENVENUTO" + (backend.systemInfo.displayName ? ", " + backend.systemInfo.displayName.toLocaleUpperCase() : ""); color: page.c.accent; font.pixelSize: 9; font.letterSpacing: 1.5; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
-            Text { text: backend.systemInfo.device || "Il tuo computer"; color: page.c.text; font.pixelSize: 26; font.weight: Font.DemiBold; font.letterSpacing: -0.8; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
-            Text { text: "Più spazio alle tue idee. Energia e sistema, a portata di mano."; color: page.c.secondary; font.pixelSize: 12; lineHeight: 1.3; Layout.fillWidth: true; wrapMode: Text.WordWrap }
-            RowLayout {
-                spacing: 8
-                AButton { text: "Personalizza"; primary: true; onClicked: backend.page = "appearance" }
-                AButton { text: "Controlli"; onClicked: backend.page = "control" }
+            x:27;y:28;width:Math.max(300,parent.width*.67);spacing:12
+            Text {text:backend.systemInfo.live?"BENVENUTO IN AETHER":"IL TUO AETHER · PRISM";color:page.c.light?"#4d658a":"#becff0";font.pixelSize:11;font.weight:Font.Medium;font.letterSpacing:1.6}
+            Text {text:"Un nuovo spazio.\nTutto tuo.";color:page.c.light?"#273853":"#f1f5ff";font.pixelSize:37;font.weight:Font.DemiBold;font.letterSpacing:-1.7;lineHeight:.96;Layout.fillWidth:true}
+            Text {text:"Più semplice da vivere. Più bello da usare.";color:page.c.light?"#506280":"#c4cce1";font.pixelSize:13;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            RowLayout {spacing:8
+                AButton {text:"Personalizza";iconName:"preferences-desktop-theme";primary:true;onClicked:backend.page="appearance"}
+                AButton {text:"Scopri Aether";quiet:true;enabled:!!backend.actions.welcome;onClicked:backend.openAction("welcome")}
             }
         }
     }
-    RowLayout {
-        width: parent.width; spacing: 14
-        MetricCard { Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Batteria"; value: page.battery.present ? F.number(page.battery.percent, 0, "%") : "—"; subtitle: page.battery.present ? F.batteryState(page.battery.status) : "Nessuna batteria rilevata"; iconName: "battery"; valueColor: page.c.green }
-        MetricCard { Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Assorbimento"; value: F.number(page.battery.power_w, 1, "W"); subtitle: F.known(page.battery.power_w) ? "Lettura della batteria" : "Disponibile durante la scarica"; iconName: "preferences-system-power-management" }
-        MetricCard { Layout.fillWidth: true; Layout.preferredWidth: 1; label: "Memoria in uso"; value: F.gib(backend.monitor.usedMiB); subtitle: "Su " + F.gib(backend.monitor.totalMiB) + " di memoria"; iconName: "media-flash-sd-mmc" }
+    GlassCard {
+        width:parent.width;implicitHeight:device.implicitHeight+38
+        ColumnLayout {
+            id:device;x:21;y:19;width:parent.width-42;spacing:18
+            RowLayout {spacing:13
+                IconBadge {name:"computer";accent:page.c.accent;Layout.preferredWidth:44;Layout.preferredHeight:44}
+                ColumnLayout {Layout.fillWidth:true;spacing:5
+                    Text {text:backend.systemInfo.device||"Il tuo computer";color:page.c.text;font.pixelSize:17;font.weight:Font.DemiBold;font.letterSpacing:-.4;Layout.fillWidth:true;elide:Text.ElideRight;textFormat:Text.PlainText}
+                    Text {text:backend.systemInfo.live?"Sessione Live · prova prima di installare":"Aether OS · "+backend.systemInfo.controlVersion;color:page.c.secondary;font.pixelSize:12;Layout.fillWidth:true;elide:Text.ElideRight}
+                }
+                AButton {text:"Dettagli";quiet:true;onClicked:backend.page="about"}
+            }
+            Divider {Layout.fillWidth:true}
+            RowLayout {Layout.fillWidth:true;spacing:16
+                ColumnLayout {Layout.fillWidth:true;Layout.preferredWidth:1;spacing:7
+                    RowLayout {Icon {name:"battery";tint:page.c.green;width:16;height:16} Text {text:page.battery.present?"Batteria":"Alimentazione";color:page.c.secondary;font.pixelSize:12}}
+                    Text {text:page.battery.present?F.number(page.battery.percent,0,"%"):(backend.power.profile?F.profile(backend.power.profile):"—");color:page.c.text;font.pixelSize:page.battery.present?27:18;font.weight:Font.DemiBold;font.letterSpacing:-.7;Layout.fillWidth:true;elide:Text.ElideRight}
+                    Text {text:page.battery.present?F.batteryState(page.battery.status):"Profilo energetico attivo";color:page.c.tertiary;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
+                }
+                Rectangle {Layout.preferredWidth:1;Layout.preferredHeight:52;color:page.c.border;opacity:.7}
+                ColumnLayout {Layout.fillWidth:true;Layout.preferredWidth:1;spacing:7
+                    RowLayout {Icon {name:"preferences-system-power-management";tint:page.c.amber;width:16;height:16} Text {text:"Assorbimento";color:page.c.secondary;font.pixelSize:12}}
+                    Text {text:F.number(page.battery.power_w,1,"W");color:page.c.text;font.pixelSize:27;font.weight:Font.DemiBold;font.letterSpacing:-.7}
+                    Text {text:F.known(page.battery.power_w)?"Misurato dalla batteria":"Disponibile durante la scarica";color:page.c.tertiary;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
+                }
+                Rectangle {Layout.preferredWidth:1;Layout.preferredHeight:52;color:page.c.border;opacity:.7}
+                ColumnLayout {Layout.fillWidth:true;Layout.preferredWidth:1;spacing:7
+                    RowLayout {Icon {name:"media-flash-sd-mmc";tint:page.c.violet;width:16;height:16} Text {text:"Memoria in uso";color:page.c.secondary;font.pixelSize:12}}
+                    Text {text:F.gib(backend.monitor.usedMiB);color:page.c.text;font.pixelSize:27;font.weight:Font.DemiBold;font.letterSpacing:-.7}
+                    Text {text:"Di "+F.gib(backend.monitor.totalMiB);color:page.c.tertiary;font.pixelSize:11}
+                }
+            }
+        }
     }
+    SectionHeader {width:parent.width;text:"A portata di mano";detail:"Il tuo spazio, connesso"}
     GridLayout {
-        width: parent.width; columns: 4; columnSpacing: 12; rowSpacing: 12
-        ActionTile { text: "I tuoi file"; iconName: "system-file-manager"; Layout.fillWidth: true; Layout.preferredWidth: 1; enabled: !!backend.actions.files; onClicked: backend.openAction("files") }
-        ActionTile { text: "Applicazioni"; iconName: "applications-all"; accent: page.c.violet; Layout.fillWidth: true; Layout.preferredWidth: 1; onClicked: backend.page = "apps" }
-        ActionTile { text: "Energia"; iconName: "battery"; accent: page.c.green; Layout.fillWidth: true; Layout.preferredWidth: 1; onClicked: backend.page = "power" }
-        ActionTile { text: "Ripristino"; iconName: "document-revert"; accent: page.c.cyan; Layout.fillWidth: true; Layout.preferredWidth: 1; onClicked: backend.page = "recovery" }
+        width:parent.width;columns:2;columnSpacing:12;rowSpacing:12
+        Repeater {
+            model:[{title:"File",detail:"Le tue cartelle, in un nuovo spazio",icon:"system-file-manager",color:page.c.accent,target:"files",app:true},
+                {title:"Centro di controllo",detail:"Rete, suono e luminosità",icon:"preferences-system",color:page.c.violet,target:"control"},
+                {title:"Energia e batteria",detail:"Scegli il tuo equilibrio",icon:"battery",color:page.c.green,target:"power"},
+                {title:"Applicazioni",detail:"Strumenti per ogni giorno",icon:"applications-all",color:page.c.cyan,target:"apps"}]
+            delegate:Button {
+                id:quick;required property var modelData
+                Layout.fillWidth:true;Layout.preferredWidth:1;implicitHeight:83;padding:17;hoverEnabled:true
+                enabled:!modelData.app||!!backend.actions[modelData.target]
+                Accessible.name:modelData.title
+                onClicked:modelData.app?backend.openAction(modelData.target):backend.page=modelData.target
+                background:GlassCard {radius:17;color:quick.hovered?page.c.surfaceRaised:page.c.surface;highlighted:quick.activeFocus}
+                contentItem:RowLayout {spacing:13
+                    IconBadge {name:quick.modelData.icon;accent:quick.modelData.color;Layout.preferredWidth:39;Layout.preferredHeight:39}
+                    ColumnLayout {Layout.fillWidth:true;spacing:6
+                        Text {text:quick.modelData.title;color:page.c.text;font.pixelSize:14;font.weight:Font.DemiBold;Layout.fillWidth:true;elide:Text.ElideRight}
+                        Text {text:quick.modelData.detail;color:page.c.secondary;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
+                    }
+                    Icon {name:"go-next";tint:page.c.tertiary;Layout.preferredWidth:13;Layout.preferredHeight:13}
+                }
+            }
+        }
     }
     GlassCard {
-        width: parent.width; implicitHeight: systemStatus.implicitHeight + 44
+        width:parent.width;implicitHeight:systemStatus.implicitHeight+40
         ColumnLayout {
-            id: systemStatus
-            x: 22; y: 22; width: parent.width - 44; spacing: 16
+            id:systemStatus;x:20;y:20;width:parent.width-40;spacing:14
             RowLayout {
-                Icon { name: page.restart.required ? "system-reboot" : "system-software-update"; tint: page.restart.required ? page.c.amber : page.c.accent }
-                Text { text: "Il sistema, sotto controllo"; color: page.c.text; font.pixelSize: 16; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                AButton { text: "Apri"; implicitHeight: 34; onClicked: backend.page = "updates" }
+                IconBadge {name:page.restart.required?"system-reboot":"system-software-update";accent:page.restart.required?page.c.amber:page.c.accent;Layout.preferredWidth:37;Layout.preferredHeight:37}
+                ColumnLayout {Layout.fillWidth:true;spacing:5
+                    Text {text:page.restart.required?"Pronto quando lo sei tu":"Sempre più Aether";color:page.c.text;font.pixelSize:16;font.weight:Font.DemiBold}
+                    Text {text:page.restart.required?"Un riavvio completerà le modifiche.":page.automation.enabled?"Aggiornamenti Aether automatici attivi.":"Scegli come ricevere le prossime novità.";color:page.c.secondary;font.pixelSize:12;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+                }
+                AButton {text:"Aggiornamenti";quiet:true;onClicked:backend.page="updates"}
             }
-            InfoRow { Layout.fillWidth: true; label: "Sistema installato"; value: (page.release.os || {}).name || backend.systemInfo.base }
-            InfoRow { Layout.fillWidth: true; label: "Profilo energetico"; value: F.profile(backend.power.profile); valueColor: page.c.green }
-            InfoRow { Layout.fillWidth: true; label: "Dopo gli aggiornamenti"; value: F.restart(page.restart.level); valueColor: page.restart.required ? page.c.amber : page.c.secondary }
-            Divider { Layout.fillWidth: true }
-            Text { text: backend.systemInfo.live ? "Questa è una sessione Live. Prova rete, audio, grafica e sospensione prima di installare il sistema." : "L'indice dei pacchetti e le verifiche di manutenzione si aggiornano quando li richiedi. Nessun riavvio automatico."; color: page.c.tertiary; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.3 }
-            AButton { visible: !!backend.systemInfo.live; text: "Installa Aether OS"; primary: true; enabled: !!backend.actions.installer; onClicked: backend.openAction("installer") }
+            Text {text:backend.systemInfo.live?"Prova rete, audio, schermo e sospensione su questo computer prima di installare.":"Gli aggiornamenti verificati preservano file e preferenze. Il riavvio rimane una tua scelta.";color:page.c.tertiary;font.pixelSize:12;Layout.fillWidth:true;wrapMode:Text.WordWrap;lineHeight:1.3}
+            AButton {visible:!!backend.systemInfo.live;text:"Installa Aether OS";primary:true;enabled:!!backend.actions.installer;onClicked:backend.openAction("installer")}
         }
     }
 }

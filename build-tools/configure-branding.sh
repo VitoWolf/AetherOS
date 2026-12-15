@@ -60,7 +60,7 @@ LIVE_TIMEZONE="Europe/Rome"
 EOF
 cat >/etc/sddm.conf.d/10-aether.conf <<'EOF'
 [Theme]
-Current=breeze
+Current=aether
 CursorTheme=breeze_cursors
 [General]
 Numlock=none

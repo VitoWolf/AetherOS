@@ -1,9 +1,73 @@
-# Recovery scope for Aether OS 1.0.0-rc.3
+# Recovery scope for Aether OS 1.0.0-rc.4
 
-This build creates read-only Btrfs root snapshots when installed on Btrfs.
-It does **not** provide a tested automatic boot-menu rollback, an immutable
-two-slot updater, or a full backup of every partition. The control application
-must not display those features as available.
+RC4 provides protected **Aether component package** updates and retains the
+previous signed six-package set. It also creates read-only Btrfs root snapshots
+when installed on Btrfs. These are separate recovery mechanisms.
+
+| Mechanism | Scope | Behavior |
+| --- | --- | --- |
+| Protected Aether update | The six coordinated Aether packages | Verify old/new signed archives; restore previous packages after a failed or interrupted installation |
+| User-requested Aether rollback | The latest retained protected transaction | Reinstall the exact previous package versions and preserve personal files |
+| Btrfs snapshot | Files inside the root subvolume | Read-only checkpoint; manual restoration from Live media |
+| Kernel, bootloader, firmware, partitions or complete root | Whole-system recovery | No automatic boot-menu/root rollback is claimed |
+
+The package operation is **compensating recovery**, not an atomic two-slot
+filesystem update. It needs a bootable system, a usable package database and
+the retained verified archives. It never restores `/home` from a snapshot.
+
+## Protected package recovery
+
+`pkexec /usr/bin/aether-system upgrade-aether` checks the enrolled HTTPS Aether
+repository. It verifies the pinned signing fingerprint with gpgv, the signed
+index hash and validity period, and each old/new archive's SHA256, size, name,
+architecture and exact coordinated dependency version. All six currently
+installed versions must still be present in the signed repository.
+
+APT's simulation must change only the six Aether packages. New external
+dependencies, removals, mixed component versions, unsafe recovery configuration
+or missing previous packages block this protected path. Use the explicit
+system-update workflow to resolve Debian dependencies first, then retry.
+
+Before changing packages the updater saves a root-owned receipt and all twelve
+archives in `/var/lib/aether-system/recovery`, together with a self-contained
+recovery guard. The guard survives an older aether-power package being restored.
+During installation the regular sleep/shutdown inhibitor is held. An installation
+error triggers a verified, offline APT reinstall of the previous six archives.
+The program then checks every resulting dpkg version/status and `dpkg --audit`.
+The failed update and recovery outcome remain visible; an error is not relabeled
+as a successful upgrade.
+
+An interrupted receipt is reconciled by `aether-update-recover.service` on the
+next boot, before the display manager but after `multi-user.target`. This order
+allows Debian maintainer scripts to restart Aether's power service. If all new
+versions were fully installed before the receipt write was interrupted, they
+are verified and retained. Otherwise the previous package set is restored.
+Recovery waits for mains power; reconnecting AC requests the same fixed oneshot
+through a udev event. There is no recovery polling daemon or automatic reboot.
+An unsuccessful recovery stops for administrator review, with at most two
+package-recovery attempts including an explicit retry. Automatic installation
+is switched off after a restore so the rejected release is not immediately
+installed again.
+
+`pkexec /usr/bin/aether-system rollback-aether` restores the latest eligible
+transaction after the user's confirmation. All hashes and dpkg identities are
+rechecked. If another tool has changed an Aether component to an unrelated
+version, the retained receipt cannot authorize a downgrade.
+
+The retained desktop helper runs as the signed-in user after a successful
+rollback. For RC4 to RC3 it converts only RC4's Aether Launchpad panel widgets
+to the RC3 launcher and preserves dock pins/favorites. Exact Aether-generated
+greeter and console-banner settings are reconciled; custom administrator
+settings remain unchanged. Log out and back in to load the restored desktop.
+
+The initial upgrade from an existing RC3 client does not retroactively receive
+these protections: the mechanism becomes available once RC4 is installed.
+Qualification can exercise RC3 to RC4 with the new helper in a disposable VM;
+this is distinct from the original RC3 updater's behavior.
+
+Only the current and preceding protected package cache directories are retained.
+Partially downloaded new caches are removed on failure; no user directory is
+part of this cleanup. `clean-cache` still applies only to APT's ordinary cache.
 
 ## First use the least disruptive recovery path
 
@@ -18,7 +82,7 @@ multiple package managers in parallel. Finishing the interrupted package
 operation is often sufficient; choosing to replace the root filesystem is a
 separate recovery action.
 
-RC3 records its maintenance outcomes in `/var/lib/aether-system/history.json`.
+RC4 records its maintenance outcomes in `/var/lib/aether-system/history.json`.
 Read `aether-system history --json` for the latest operation, phase, timestamps,
 package count and error. `aether-system preflight --json` performs a read-only
 package audit. A `failed`, `interrupted` or unfinished `running` record is not a
@@ -28,7 +92,7 @@ visible until another operation starts. Full APT output is in the administrator
 log `/var/log/aether/maintenance.log`.
 
 Updating files and loading them into the running session are separate events.
-RC3 reports application, session and reboot recommendations. It does not reboot
+RC4 reports application, session and reboot recommendations. It does not reboot
 automatically. `/run/reboot-required` is positive evidence when present; its
 absence alone does not certify that the running kernel and services are current.
 
