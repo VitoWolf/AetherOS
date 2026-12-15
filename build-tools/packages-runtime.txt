@@ -19,6 +19,7 @@ locales
 keyboard-configuration
 console-setup
 ca-certificates
+gpgv
 curl
 less
 nano
