@@ -69,15 +69,15 @@ jobs:
           FIRMWARE: ${{ matrix.firmware }}
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, subprocess, time
+          import base64, json, os, pathlib, re, subprocess, time
           mode = os.environ['FIRMWARE']
           out = pathlib.Path('qa/evidence') / mode
           out.mkdir()
-          cmd = ['python3','build-tools/test-vm.py','--iso','qa/iso/Aether-OS-1.0.0-rc.5-amd64.iso','--mode',mode,'--output',str(out),'--seconds','1150','--cpus','2','--memory','4096']
+          cmd = ['python3','build-tools/test-vm.py','--iso','qa/iso/Aether-OS-1.0.0-rc.5-amd64.iso','--mode',mode,'--output',str(out),'--seconds','1500','--cpus','2','--memory','4096']
           proc = subprocess.Popen(cmd)
           result = None
           try:
-              deadline = time.monotonic() + 1100
+              deadline = time.monotonic() + 1000
               while time.monotonic() < deadline:
                   if proc.poll() is not None: raise RuntimeError(f'VM stopped before valid diagnostics: {proc.returncode}')
                   serial = out/'serial.log'
@@ -94,8 +94,51 @@ jobs:
               assert result['mode'] == mode.upper()
               assert result['live'] is True and result['desktop_process'] is True
               assert result['aether_files_launcher'] is True
-              for name in ('NetworkManager','sddm','dbus','aether-power'):
+              for name in ('NetworkManager','sddm','dbus'):
                   assert result[name]['exit'] == 0 and result[name]['stdout'] == 'active', (name,result[name])
+              # The original smoke samples services before waiting for Plasma.
+              # Keep that result unchanged and collect an independent read-only
+              # late observation through the actual passwordless Live login.
+              def read_serial():
+                  text = (out/'serial.log').read_text(errors='replace')
+                  return re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', text)
+              def send(index, line):
+                  target = out/'serial-commands'/f'{index:02}.txt'
+                  temp = target.with_suffix('.tmp')
+                  temp.write_text(line+'\n')
+                  temp.rename(target)
+              def until(predicate, seconds):
+                  limit = time.monotonic() + seconds
+                  while time.monotonic() < limit:
+                      if proc.poll() is not None: raise RuntimeError('VM exited during late diagnostics')
+                      value = predicate(read_serial())
+                      if value: return value
+                      time.sleep(2)
+                  raise RuntimeError('Timed out waiting for the real Live serial login or late probe')
+              send(1, '')
+              until(lambda t: 'aether login:' in t, 90)
+              send(2, 'aether')
+              login = until(lambda t: re.search(r'aether@aether[^\r\n]*\$|Password:', t), 90)
+              if login.group() == 'Password:':
+                  send(3, '')
+                  until(lambda t: re.search(r'aether@aether[^\r\n]*\$', t), 60)
+              # No service restart, enable or privilege escalation is allowed.
+              # The marker is split so a shell echo cannot fabricate a result.
+              command = "for i in $(seq 1 30); do systemctl is-active --quiet aether-power && break; sleep 4; done; printf '\\nAETHER_%s ' SETTLED; { systemctl show aether-power.service tlp.service graphical.target multi-user.target plymouth-quit.service -p Id -p ActiveState -p SubState -p Result -p ExecMainStatus -p UnitFileState -p ConditionResult; systemctl list-jobs --no-pager; systemctl --failed --no-pager; } | base64 -w0; printf '\\n'"
+              send(4, command)
+              marker = until(lambda t: re.search(r'AETHER_SETTLED ([A-Za-z0-9+/=]+)[\r\n]',t), 200)
+              settled = base64.b64decode(marker.group(1), validate=True).decode()
+              (out/'late-service-state.txt').write_text(settled)
+              print(settled,flush=True)
+              def unit(name):
+                  for group in settled.split('\n\n'):
+                      props = dict(line.split('=',1) for line in group.splitlines() if '=' in line)
+                      if props.get('Id') == name: return props
+                  raise RuntimeError('Missing actual systemctl result for '+name)
+              power = unit('aether-power.service')
+              assert power.get('ActiveState') == 'active' and power.get('Result') == 'success' and power.get('ExecMainStatus') == '0', power
+              assert unit('tlp.service').get('ActiveState') == 'active', unit('tlp.service')
+              assert unit('graphical.target').get('ActiveState') == 'active', unit('graphical.target')
               assert result['dpkg_audit']['exit'] == 0 and not result['dpkg_audit']['stdout']
               for name in ('aether-control','aether-terminal','calamares','kwin_wayland','plasmashell'):
                   assert result['binary_'+name] is True, name
