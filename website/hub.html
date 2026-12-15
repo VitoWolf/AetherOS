@@ -1,0 +1,41 @@
+<section class="hub-section section-space" id="hub" aria-labelledby="hub-title">
+  <div class="wrap hub-entry">
+    <div class="hub-entry-copy">
+      <span class="eyebrow" data-it="Aether, da vicino" data-en="Get to know Aether">Aether, da vicino</span>
+      <h2 id="hub-title"><span data-it="La prossima mossa." data-en="Your next move.">La prossima mossa.</span><br><em data-it="Tutto parte da qui." data-en="It starts here.">Tutto parte da qui.</em></h2>
+      <p data-it="Una guida per iniziare, risposte da trovare e un progetto da costruire insieme. Entra nel centro risorse." data-en="A guide to get started, answers to discover, and a project to build together. Welcome to the resource center.">Una guida per iniziare, risposte da trovare e un progetto da costruire insieme. Entra nel centro risorse.</p>
+      <form class="hub-entry-search" id="hub-home-search" role="search" action="https://github.com/VitoWolf/AetherOS/search" method="get">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <label class="sr-only" for="hub-home-query" data-it="Cerca nelle guide Aether" data-en="Search Aether guides">Cerca nelle guide Aether</label>
+        <input id="hub-home-query" name="q" type="search" maxlength="160" autocomplete="off" placeholder="Aggiornamenti, USB, batteria…" data-hub-placeholder-it="Aggiornamenti, USB, batteria…" data-hub-placeholder-en="Updates, USB, battery…">
+        <button type="submit" aria-label="Cerca nelle guide" data-hub-label-it="Cerca nelle guide" data-hub-label-en="Search the guides"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
+      </form>
+      <div class="hub-quick-links"><button type="button" data-hub-open="install" data-it="Prima installazione" data-en="First installation">Prima installazione</button><button type="button" data-hub-open="hardware" data-it="Il mio hardware" data-en="My hardware">Il mio hardware</button><button type="button" data-hub-open="lab">Performance Lab</button></div>
+      <span class="hub-entry-note" data-it="Guide RC4 · Novità Aurora in anteprima" data-en="RC4 guides · Aurora development preview">Guide RC4 · Novità Aurora in anteprima</span>
+    </div>
+    <div class="hub-directory">
+      <button class="hub-directory-item" type="button" data-hub-open="install" aria-haspopup="dialog" aria-controls="aether-hub"><span><strong data-it="Il primo passo, insieme." data-en="Your first step, together.">Il primo passo, insieme.</strong><small data-it="Guida interattiva · Windows, Linux e Mac Intel" data-en="Interactive guide · Windows, Linux and Intel Mac">Guida interattiva · Windows, Linux e Mac Intel</small></span><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></button>
+      <button class="hub-directory-item" type="button" data-hub-open="help" aria-haspopup="dialog" aria-controls="aether-hub"><span><strong data-it="Le risposte che cerchi." data-en="The answers you need.">Le risposte che cerchi.</strong><small data-it="Help Center · Guide e documentazione" data-en="Help Center · Guides and documentation">Help Center · Guide e documentazione</small></span><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
+      <button class="hub-directory-item" type="button" data-hub-open="roadmap" aria-haspopup="dialog" aria-controls="aether-hub"><span><strong data-it="Un futuro, alla luce del sole." data-en="A future you can follow.">Un futuro, alla luce del sole.</strong><small data-it="Roadmap · Presente, verifiche e prossimi passi" data-en="Roadmap · Today, validation and what comes next">Roadmap · Presente, verifiche e prossimi passi</small></span><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></button>
+      <button class="hub-directory-item" type="button" data-hub-open="apps" aria-haspopup="dialog" aria-controls="aether-hub"><span><strong data-it="Un mondo di possibilità." data-en="A world of possibilities.">Un mondo di possibilità.</strong><small data-it="App native · Software Linux · Community" data-en="Native apps · Linux software · Community">App native · Software Linux · Community</small></span><svg class="icon" aria-hidden="true"><use href="#i-cube"/></svg></button>
+    </div>
+  </div>
+  <noscript><div class="wrap hub-noscript"><p>Le funzioni interattive richiedono JavaScript. / Interactive features require JavaScript.</p><a href="https://github.com/VitoWolf/AetherOS/blob/development/rc4-premium/docs/QUICKSTART.it.md">Guida Aether OS / Aether OS guide</a></div></noscript>
+</section>
+
+<dialog class="hub-dialog" id="aether-hub" aria-labelledby="hub-dialog-title">
+  <div class="hub-shell">
+    <header class="hub-dialog-header"><div class="hub-dialog-brand"><span class="hub-dialog-logo"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg></span><div><span class="hub-overline">AETHER OS</span><h2 id="hub-dialog-title" data-it="Centro risorse" data-en="Resource center">Centro risorse</h2></div></div><button class="hub-close" type="button" data-hub-close aria-label="Chiudi il centro risorse" data-hub-label-it="Chiudi il centro risorse" data-hub-label-en="Close the resource center"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <nav class="hub-navigation" aria-label="Sezioni del centro risorse" data-hub-label-it="Sezioni del centro risorse" data-hub-label-en="Resource center sections">
+      <button type="button" data-hub-tab="install" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span data-it="Per iniziare" data-en="Get started">Per iniziare</span></button>
+      <button type="button" data-hub-tab="help"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span>Help Center</span></button>
+      <button type="button" data-hub-tab="roadmap"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><span>Roadmap</span></button>
+      <button type="button" data-hub-tab="hardware"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>Hardware</span></button>
+      <button type="button" data-hub-tab="lab"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>Performance Lab</span></button>
+      <button type="button" data-hub-tab="apps"><svg class="icon" aria-hidden="true"><use href="#i-cube"/></svg><span data-it="App ed ecosistema" data-en="Apps & ecosystem">App ed ecosistema</span></button>
+      <button type="button" data-hub-tab="community"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg><span>Community</span></button>
+      <div class="hub-nav-footer"><span class="hub-status-dot" aria-hidden="true"></span><span data-it="RC4 + Aurora Preview" data-en="RC4 + Aurora Preview">RC4 + Aurora Preview</span></div>
+    </nav>
+    <div class="hub-content" id="hub-content" tabindex="-1"></div>
+  </div>
+</dialog>

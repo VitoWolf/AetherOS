@@ -1,0 +1,53 @@
+[
+  {
+    "file": "gallery-assets/control-light-appearance-render.png",
+    "app": "Aether Control",
+    "title": [
+      "A modo tuo.",
+      "Your way."
+    ],
+    "caption": [
+      "Temi, materiali e preferenze nell’applicazione nativa.",
+      "Themes, materials and preferences in the native application."
+    ],
+    "alt": [
+      "Rendering nativo di Aether Control, pagina Aspetto.",
+      "Native render of Aether Control, Appearance page."
+    ],
+    "source": "https://github.com/VitoWolf/AetherOS/tree/2db47f465648ad401562f63d143c62162b63ddc6/apps"
+  },
+  {
+    "file": "gallery-assets/files-light-render.png",
+    "app": "Aether File",
+    "title": [
+      "Spazio alle tue cose.",
+      "Room for your things."
+    ],
+    "caption": [
+      "Cartelle e documenti in una directory temporanea di collaudo.",
+      "Folders and documents in a temporary test directory."
+    ],
+    "alt": [
+      "Rendering nativo di Aether File con cartelle e documenti di prova.",
+      "Native render of Aether File with fixture folders and documents."
+    ],
+    "source": "https://github.com/VitoWolf/AetherOS/tree/2db47f465648ad401562f63d143c62162b63ddc6/apps"
+  },
+  {
+    "file": "gallery-assets/notes-light-render.png",
+    "app": "Aether Note",
+    "title": [
+      "Le idee, qui.",
+      "Ideas belong here."
+    ],
+    "caption": [
+      "La nuova app di scrittura locale, nell’anteprima Aurora.",
+      "The new local writing app, in the Aurora preview."
+    ],
+    "alt": [
+      "Rendering nativo di Aether Note con tre note dimostrative.",
+      "Native render of Aether Notes with three fixture notes."
+    ],
+    "source": "https://github.com/VitoWolf/AetherOS/tree/2db47f465648ad401562f63d143c62162b63ddc6/apps"
+  }
+]

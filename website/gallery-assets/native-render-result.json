@@ -1,0 +1,180 @@
+{
+  "tests": [
+    {
+      "case": "control-light-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "control-dark-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "control-oled-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "files-light-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "files-dark-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "files-oled-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "welcome-light-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "welcome-dark-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "welcome-oled-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "notes-light-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "notes-dark-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "notes-oled-smoke",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "control-light-overview-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "control-dark-overview-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "control-light-updates-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "control-light-appearance-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "control-light-power-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "control-light-health-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "control-light-assistant-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "files-light-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "files-dark-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "welcome-light-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "welcome-dark-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "notes-light-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    },
+    {
+      "case": "notes-dark-render",
+      "exit": 0,
+      "passed": true,
+      "qml_errors": [],
+      "scope": "Real native software test rendering, isolated preferences and disposable files/notes; any telemetry belongs to the test host, not a released OS session or performance claim"
+    }
+  ],
+  "passed": true
+}

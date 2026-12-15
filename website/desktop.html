@@ -1,0 +1,143 @@
+<div class="desktop-demo" id="desktop-demo" data-appearance="pearl" data-wallpaper="prism" data-profile="balanced" data-material="glass" data-motion="full" role="region" aria-label="Desktop Aether: demo interattiva">
+  <svg class="desk-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="desk-folder-back" x2="0" y2="1"><stop stop-color="#6eacfa"/><stop offset="1" stop-color="#3987eb"/></linearGradient>
+      <linearGradient id="desk-folder-front" x2=".2" y2="1"><stop stop-color="#a1d1ff"/><stop offset=".25" stop-color="#77b8fd"/><stop offset="1" stop-color="#599ded"/></linearGradient>
+      <linearGradient id="desk-icon-blue" x1="0" x2="1" y2="1"><stop stop-color="#9bd6fc"/><stop offset="1" stop-color="#457ae7"/></linearGradient>
+      <linearGradient id="desk-icon-violet" x1="0" x2="1" y2="1"><stop stop-color="#c5aafb"/><stop offset="1" stop-color="#7c62cb"/></linearGradient>
+      <linearGradient id="desk-icon-green" x1="0" x2="1" y2="1"><stop stop-color="#d0e7bb"/><stop offset="1" stop-color="#85b391"/></linearGradient>
+      <linearGradient id="desk-icon-peach" x1="0" x2="1" y2="1"><stop stop-color="#f8d3b6"/><stop offset="1" stop-color="#d39a9b"/></linearGradient>
+      <linearGradient id="desk-icon-slate" x1="0" x2="1" y2="1"><stop stop-color="#b2c4ed"/><stop offset="1" stop-color="#788fc0"/></linearGradient>
+      <symbol id="desk-mark" viewBox="0 0 24 24"><path d="M12 2.7 22 21h-5.3L12 11.6 7.3 21H2L12 2.7Z" fill="currentColor"/><path d="m8.2 18.9 3.8-2.2 3.8 2.2H8.2Z" fill="currentColor" opacity=".5"/></symbol>
+      <symbol id="desk-i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+      <symbol id="desk-i-folder" viewBox="0 0 24 24"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+      <symbol id="desk-i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m4 17 5-5 4 4 3-3 5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="15.5" cy="8" r="1.7" fill="currentColor"/></symbol>
+      <symbol id="desk-i-music" viewBox="0 0 24 24"><path d="M9 17V5l12-2v12M9 8l12-2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="5.8" cy="18.5" rx="3.3" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><ellipse cx="17.8" cy="16.5" rx="3.3" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+      <symbol id="desk-i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="desk-i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="desk-i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+      <symbol id="desk-i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3 6h.01M3 12h.01M3 18h.01" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+      <symbol id="desk-i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="desk-i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="desk-i-close" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="desk-i-minus" viewBox="0 0 16 16"><path d="M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="desk-i-expand" viewBox="0 0 16 16"><path d="M3 7V3h4m2 10h4V9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+      <symbol id="desk-i-leaf" viewBox="0 0 24 24"><path d="M20 3C10 2 4 7 5 13s9 9 12 3c2-3 2-7 3-13Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M3 21 15 9M6 17l-1-5m5 1h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/></symbol>
+      <symbol id="desk-i-balance" viewBox="0 0 24 24"><path d="M12 3v17M6 20h12M4 7h16M6 7l-4 8h8L6 7Zm12 0-4 8h8l-4-8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="desk-i-bolt" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-13h-7l1-7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="desk-i-wifi" viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0m-11 4a6 6 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="20" r="1.4" fill="currentColor"/></symbol>
+      <symbol id="desk-i-sliders" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="7" r="3" fill="var(--desk-bar,#fff)" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="17" r="3" fill="var(--desk-bar,#fff)" stroke="currentColor" stroke-width="1.7"/></symbol>
+      <symbol id="desk-i-document" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5V2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 2v6h5M8 12h8M8 16h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="desk-folder" viewBox="0 0 64 52"><path d="M3 11a5 5 0 0 1 5-5h15l6 6h27a5 5 0 0 1 5 5v27a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V11Z" fill="url(#desk-folder-back)"/><path d="M4 20a5 5 0 0 1 5-5h47a5 5 0 0 1 5 5l-2 23a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5l1-23Z" fill="url(#desk-folder-front)"/><path d="M9 16h47" stroke="#dcf0ff" stroke-opacity=".7" stroke-width="1.3"/><path d="M10 44h43" stroke="#d8ecff" stroke-opacity=".25"/></symbol>
+      <symbol id="desk-app-files" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#desk-icon-blue)"/><rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="#fff" stroke-opacity=".55"/><path d="M12 23a4 4 0 0 1 4-4h13l5 5h14a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V23Z" fill="#326fc1" opacity=".6"/><path d="M12 29a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4l-2 15a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V29Z" fill="#d2eaff"/><path d="M17 27h30" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></symbol>
+      <symbol id="desk-app-control" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#desk-icon-violet)"/><rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="#fff" stroke-opacity=".55"/><path d="M16 23h32M16 41h32" stroke="#624e96" stroke-width="4" stroke-linecap="round"/><path d="M16 22h32M16 40h32" stroke="#ece0ff" stroke-opacity=".8" stroke-width="3" stroke-linecap="round"/><circle cx="25" cy="23" r="6.5" fill="#58417c" opacity=".35"/><circle cx="25" cy="22" r="6" fill="#f3edff"/><circle cx="40" cy="41" r="6.5" fill="#58417c" opacity=".35"/><circle cx="40" cy="40" r="6" fill="#f3edff"/></symbol>
+      <symbol id="desk-app-power" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#desk-icon-green)"/><rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="#fff" stroke-opacity=".55"/><path d="M45 16C27 14 16 23 19 36s20 13 24 1c2-5 1-13 2-21Z" fill="#f1f8e9"/><path d="m18 48 19-24M25 39l-2-9m7 3h9" fill="none" stroke="#5b9270" stroke-width="2.5" stroke-linecap="round"/></symbol>
+      <symbol id="desk-app-welcome" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#desk-icon-peach)"/><rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="#fff" stroke-opacity=".6"/><path d="m32 14 20 36H41L32 32l-9 18H12l20-36Z" fill="#fff5ed"/><path d="m25 46 7-4 7 4H25Z" fill="#fff5ed" opacity=".6"/></symbol>
+      <symbol id="desk-app-search" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="15" fill="url(#desk-icon-slate)"/><rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="#fff" stroke-opacity=".55"/><circle cx="29" cy="28" r="13" fill="#dfeaff" fill-opacity=".5" stroke="#f0f3ff" stroke-width="4"/><path d="m39 39 11 11" stroke="#4e6297" stroke-width="6" stroke-linecap="round"/><path d="m39 38 10 10" stroke="#f0f3ff" stroke-width="4" stroke-linecap="round"/><path d="M22 25a7 7 0 0 1 6-5" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="desk-app-notes" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="15" fill="#dfc7a2"/><rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="#fff" stroke-opacity=".6"/><path d="M17 13h25l7 7v32H17Z" fill="#fff9e9"/><path d="M42 13v8h7" fill="#eadbb9"/><path d="M24 28h17M24 34h17M24 40h11" stroke="#bc9d65" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="desk-app-launcher" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="15" fill="#aea4c6"/><rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="#fff" stroke-opacity=".55"/><g fill="#f6f1ff"><rect x="15" y="15" width="9" height="9" rx="3"/><rect x="28" y="15" width="9" height="9" rx="3"/><rect x="41" y="15" width="9" height="9" rx="3"/><rect x="15" y="28" width="9" height="9" rx="3"/><rect x="28" y="28" width="9" height="9" rx="3"/><rect x="41" y="28" width="9" height="9" rx="3"/><rect x="15" y="41" width="9" height="9" rx="3"/><rect x="28" y="41" width="9" height="9" rx="3"/><rect x="41" y="41" width="9" height="9" rx="3"/></g></symbol>
+      <symbol id="desk-i-spaces" viewBox="0 0 24 24"><rect x="2" y="5" width="9" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+      <symbol id="desk-i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    </defs>
+  </svg>
+  <svg class="desk-wallpaper" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="desk-wall-base" x1="0" y1="0" x2="1" y2="1"><stop style="stop-color:var(--desk-wall-a)"/><stop offset=".5" style="stop-color:var(--desk-wall-b)"/><stop offset="1" style="stop-color:var(--desk-wall-c)"/></linearGradient>
+      <linearGradient id="desk-wall-silk" x1=".2" y1="0" x2=".8" y2="1"><stop style="stop-color:var(--desk-ribbon-a)"/><stop offset=".4" style="stop-color:var(--desk-ribbon-b)"/><stop offset=".73" style="stop-color:var(--desk-ribbon-a)"/><stop offset="1" style="stop-color:var(--desk-ribbon-c)"/></linearGradient>
+      <linearGradient id="desk-wall-silk-inner" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#ffffff" stop-opacity=".85"/><stop offset=".26" style="stop-color:var(--desk-ribbon-a)"/><stop offset=".64" style="stop-color:var(--desk-ribbon-b)"/><stop offset="1" stop-color="#e4edff" stop-opacity=".45"/></linearGradient>
+      <linearGradient id="desk-wall-edge" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#fff" stop-opacity=".95"/><stop offset=".4" stop-color="#d3d5ff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity=".65"/></linearGradient>
+      <radialGradient id="desk-wall-glow"><stop stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1600" height="1000" fill="url(#desk-wall-base)"/>
+    <ellipse cx="170" cy="75" rx="780" ry="650" fill="url(#desk-wall-glow)"/>
+    <g class="desk-ribbon">
+      <path d="M1760-220C1270-160 745 45 897 365s242 339-76 497S337 1080 395 1230L1770 1140Z" fill="url(#desk-wall-silk)"/>
+      <path d="M1755-130C1259-120 857 80 1016 362s162 291-115 455S500 1042 540 1180L1830 1190Z" fill="url(#desk-wall-silk-inner)"/>
+      <path d="M1711-210C1198-142 758 48 913 367s219 323-73 485S356 1094 413 1202" fill="none" stroke="url(#desk-wall-edge)" stroke-width="3"/>
+      <path d="M1735-130C1267-115 863 81 1017 361s167 291-113 455S507 1043 544 1176" fill="none" stroke="#faf5ff" stroke-opacity=".6" stroke-width="2"/>
+      <path d="M1800 57C1345 19 1057 151 1145 361s107 263-87 402-347 283-300 435L1830 1240Z" fill="url(#desk-wall-silk)" opacity=".8"/>
+      <path d="M1794 63C1344 22 1060 151 1146 361s106 264-86 400-350 284-300 436" fill="none" stroke="url(#desk-wall-edge)" stroke-width="2.5"/>
+    </g>
+  </svg>
+  <img class="desk-wallpaper-external" id="desk-wallpaper-image" alt="" aria-hidden="true" hidden>
+  <div class="desk-wallgrain"></div>
+  <div class="desk-menubar">
+    <button class="desk-menubar-brand" type="button" data-demo-app="welcome" aria-label="Apri Benvenuto"><svg aria-hidden="true"><use href="#desk-mark"/></svg>Aether</button>
+    <span class="desk-menubar-app" id="desk-menu-app">File</span>
+    <button type="button" class="desk-spaces-toggle" id="desk-spaces-toggle" data-desk-command="spaces" aria-label="Mostra Spazi"><svg aria-hidden="true"><use href="#desk-i-spaces"/></svg><span id="desk-space-indicator">Spazio 1</span></button>
+    <div class="desk-menubar-status">
+      <button type="button" data-demo-app="search" data-desk-label="searchLabel" aria-label="Cerca nella demo"><svg aria-hidden="true"><use href="#desk-i-search"/></svg></button>
+      <button type="button" data-demo-app="control" data-desk-label="controlLabel" aria-label="Apri Aether Control"><svg aria-hidden="true"><use href="#desk-i-sliders"/></svg></button>
+      <time id="desk-clock-menu">09:41</time>
+    </div>
+  </div>
+  <button type="button" class="desk-island" id="desk-island" data-desk-command="activity" aria-label="Attività della demo"><svg aria-hidden="true"><use href="#desk-mark"/></svg><span id="desk-island-text">Prism Playground</span><span class="desk-island-badge" id="desk-island-badge" hidden>0</span></button>
+  <div class="desk-widget" aria-hidden="true">
+    <span class="desk-widget-label">A little more human.</span>
+    <time class="desk-widget-time" id="desk-clock-large">09:41</time>
+    <span class="desk-widget-date" id="desk-clock-date">Martedì, 15 dicembre</span>
+    <div class="desk-widget-line"></div>
+    <p class="desk-widget-copy" data-desk-copy="widgetCopy">Un po’ più spazio.<br>Un po’ più tuo.</p>
+  </div>
+  <div class="desk-widget desk-profile-widget" aria-hidden="true">
+    <div class="desk-profile-widget-top"><span class="desk-profile-symbol"><svg><use href="#desk-i-leaf"/></svg></span><div><strong id="desk-profile-name">Bilanciato</strong><small data-desk-copy="demoProfile">Profilo dimostrativo</small></div></div>
+    <div class="desk-profile-tracks"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="desk-window" id="desk-window" data-maximized="false">
+    <div class="desk-windowbar" id="desk-windowbar" tabindex="0" aria-label="Barra della finestra: usa le frecce per spostarla">
+      <div class="desk-window-controls">
+        <button class="desk-window-control" id="desk-close" type="button" aria-label="Chiudi la finestra demo"><svg aria-hidden="true"><use href="#desk-i-close"/></svg></button>
+        <button class="desk-window-control" id="desk-minimize" type="button" aria-label="Riduci la finestra demo"><svg aria-hidden="true"><use href="#desk-i-minus"/></svg></button>
+        <button class="desk-window-control" id="desk-maximize" type="button" aria-label="Ingrandisci la finestra demo" aria-pressed="false"><svg aria-hidden="true"><use href="#desk-i-expand"/></svg></button>
+      </div>
+      <span class="desk-window-title" id="desk-window-title">Aether File</span>
+      <div class="desk-window-tools"><button type="button" data-demo-app="search" data-desk-label="searchLabel" aria-label="Cerca nella demo"><svg aria-hidden="true"><use href="#desk-i-search"/></svg></button></div>
+    </div>
+    <div class="desk-window-body" id="desk-window-body">
+      <div class="desk-files-layout">
+        <aside class="desk-sidebar" aria-label="Cartelle dimostrative">
+          <div class="desk-sidebar-caption">Preferiti</div>
+          <button type="button" data-desk-folder="home" aria-current="page"><svg aria-hidden="true"><use href="#desk-i-home"/></svg>Il mio spazio</button>
+          <button type="button" data-desk-folder="documents"><svg aria-hidden="true"><use href="#desk-i-document"/></svg>Documenti</button>
+          <button type="button" data-desk-folder="pictures"><svg aria-hidden="true"><use href="#desk-i-image"/></svg>Immagini</button>
+          <button type="button" data-desk-folder="music"><svg aria-hidden="true"><use href="#desk-i-music"/></svg>Musica</button>
+          <button type="button" data-desk-folder="downloads"><svg aria-hidden="true"><use href="#desk-i-download"/></svg>Download</button>
+          <div class="desk-sidebar-user"><span class="desk-avatar">A</span>Il tuo spazio personale</div>
+        </aside>
+        <div class="desk-files-main">
+          <div class="desk-files-topline"><div class="desk-breadcrumb"><svg aria-hidden="true"><use href="#desk-i-home"/></svg><span>Aether</span><svg aria-hidden="true"><use href="#desk-i-chevron"/></svg><span>Home</span></div><div class="desk-view-switch" aria-label="Visualizzazione dei file"><button type="button" data-desk-view="grid" aria-pressed="true" aria-label="Vista a icone"><svg aria-hidden="true"><use href="#desk-i-grid"/></svg></button><button type="button" data-desk-view="list" aria-pressed="false" aria-label="Vista a elenco"><svg aria-hidden="true"><use href="#desk-i-list"/></svg></button></div></div>
+          <h3 class="desk-files-heading">Spazio alle tue idee.</h3>
+          <p class="desk-files-subtitle">Tutto quello che conta. Al suo posto.</p>
+          <div class="desk-file-grid" data-view="grid">
+            <button type="button" class="desk-file-item" data-desk-folder="projects"><svg class="desk-folder-icon" aria-hidden="true"><use href="#desk-folder"/></svg><span class="desk-file-item-label">Progetti</span><span class="desk-file-item-meta">Cartella</span></button>
+            <button type="button" class="desk-file-item" data-desk-folder="documents"><svg class="desk-folder-icon desk-folder-lilac" aria-hidden="true"><use href="#desk-folder"/></svg><span class="desk-file-item-label">Documenti</span><span class="desk-file-item-meta">Cartella</span></button>
+            <button type="button" class="desk-file-item" data-desk-folder="pictures"><svg class="desk-folder-icon desk-folder-mint" aria-hidden="true"><use href="#desk-folder"/></svg><span class="desk-file-item-label">Immagini</span><span class="desk-file-item-meta">Cartella</span></button>
+            <button type="button" class="desk-file-item" data-desk-folder="music"><svg class="desk-folder-icon desk-folder-peach" aria-hidden="true"><use href="#desk-folder"/></svg><span class="desk-file-item-label">Musica</span><span class="desk-file-item-meta">Cartella</span></button>
+          </div>
+          <div class="desk-recents-label">Uno sguardo recente <span>Anteprima</span></div>
+          <div class="desk-recents">
+            <button class="desk-recent" type="button" data-desk-file="prism"><span class="desk-recent-art desk-art-silk"></span><span class="desk-file-item-label">Prism.svg</span></button>
+            <button class="desk-recent" type="button" data-desk-file="coast"><span class="desk-recent-art desk-art-coast"></span><span class="desk-file-item-label">Orizzonte.svg</span></button>
+            <button class="desk-recent" type="button" data-desk-file="ideas"><span class="desk-recent-art desk-art-note"><svg aria-hidden="true"><use href="#desk-i-document"/></svg><span class="desk-note-lines"><i></i><i></i><i></i></span></span><span class="desk-file-item-label">Idee.txt</span></button>
+          </div>
+          <div class="desk-file-status"><span>4 cartelle</span><span>File dimostrativi</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="desk-dock" role="group" aria-label="Applicazioni della demo">
+    <button class="desk-dock-item" type="button" data-demo-app="files" aria-label="Apri Aether File" aria-pressed="true"><svg class="desk-app-icon" aria-hidden="true"><use href="#desk-app-files"/></svg><span class="desk-dock-label">File</span></button>
+    <button class="desk-dock-item" type="button" data-demo-app="control" aria-label="Apri Aether Control" aria-pressed="false"><svg class="desk-app-icon" aria-hidden="true"><use href="#desk-app-control"/></svg><span class="desk-dock-label">Control</span></button>
+    <button class="desk-dock-item" type="button" data-demo-app="power" aria-label="Apri Aether Power" aria-pressed="false"><svg class="desk-app-icon" aria-hidden="true"><use href="#desk-app-power"/></svg><span class="desk-dock-label">Power</span></button>
+    <button class="desk-dock-item" type="button" data-demo-app="notes" aria-label="Apri Appunti" aria-pressed="false"><svg class="desk-app-icon" aria-hidden="true"><use href="#desk-app-notes"/></svg><span class="desk-dock-label" data-desk-copy="notesName">Appunti</span></button>
+    <button class="desk-dock-item" type="button" data-demo-app="welcome" aria-label="Apri Benvenuto" aria-pressed="false"><svg class="desk-app-icon" aria-hidden="true"><use href="#desk-app-welcome"/></svg><span class="desk-dock-label" data-desk-copy="welcomeName">Benvenuto</span></button>
+    <button class="desk-dock-item" type="button" data-demo-app="search" aria-label="Apri Ricerca" aria-pressed="false"><svg class="desk-app-icon" aria-hidden="true"><use href="#desk-app-search"/></svg><span class="desk-dock-label" data-desk-copy="searchName">Ricerca</span></button>
+    <button class="desk-dock-item" type="button" data-desk-command="launcher" aria-label="Apri Launchpad" aria-expanded="false"><svg class="desk-app-icon" aria-hidden="true"><use href="#desk-app-launcher"/></svg><span class="desk-dock-label">Launchpad</span></button>
+  </div>
+  <section class="desk-overlay" id="desk-overlay" role="dialog" aria-modal="false" aria-labelledby="desk-overlay-title" hidden>
+    <header class="desk-overlay-header"><h3 id="desk-overlay-title">Spazi</h3><button type="button" id="desk-overlay-close" aria-label="Chiudi pannello"><svg aria-hidden="true"><use href="#desk-i-close"/></svg></button></header>
+    <div class="desk-overlay-body" id="desk-overlay-body"></div>
+  </section>
+  <span class="desk-sr" id="desk-announcement" role="status" aria-live="polite"></span>
+  <div class="desk-toast" id="desk-toast" role="status" aria-live="polite" hidden></div>
+</div>

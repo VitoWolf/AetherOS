@@ -1,0 +1,4 @@
+preview/
+desktop-tests/node_modules/
+__pycache__/
+index.html
