@@ -197,6 +197,11 @@ def complete(receipt: dict, tool: str) -> dict:
                 override.unlink()
         except FileNotFoundError:
             pass
+        # The user bus can survive logout/package restoration. Refresh after
+        # removing our override, including a retry after an earlier reload
+        # failure where the file is already absent. Never stop an open app.
+        command([tool, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                 "org.freedesktop.DBus.ReloadConfig"])
     if target == "1.0.0~rc3":
         result = json.loads(command([tool, "org.kde.plasmashell", "/PlasmaShell",
                                     "org.kde.PlasmaShell.evaluateScript", INVERSE_LAYOUT]))
