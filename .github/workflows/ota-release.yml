@@ -19,7 +19,7 @@ jobs:
       - name: Install build and test dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 python3-pyqt6 python3-pil dpkg-dev gnupg gzip qt6-base-dev qt6-declarative-dev libkf6windowsystem-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript libqt6svg6 qt6-svg-plugins nodejs
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 python3-pyqt6 python3-pil dpkg-dev gnupg gpgv gzip qt6-base-dev qt6-declarative-dev libkf6windowsystem-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript libqt6svg6 qt6-svg-plugins nodejs
       - name: Build native application
         run: |
           cmake -S apps -B .build/native-rc3 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON
@@ -46,6 +46,9 @@ jobs:
   sign:
     if: github.event_name == 'push' && github.ref == 'refs/heads/release/preview' && github.repository == 'VitoWolf/AetherOS'
     needs: package
+    outputs:
+      release_hash: ${{ steps.archive.outputs.release_hash }}
+      version: ${{ steps.archive.outputs.version }}
     runs-on: ubuntu-latest
     environment: aether-preview-signing
     permissions:
@@ -64,7 +67,7 @@ jobs:
           name: aether-ota-packages
           path: packages
       - name: Install publisher dependencies
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dpkg-dev gnupg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dpkg-dev gnupg gpgv
       - name: Import release key, verify and sign Preview archive
         env:
           AETHER_GPG_PRIVATE_KEY: ${{ secrets.AETHER_GPG_PRIVATE_KEY }}
@@ -88,6 +91,7 @@ jobs:
           fi
           python3 -I source/updates/ota-stage.py archive packages "$version"
       - name: Archive signed state with a normal push
+        id: archive
         run: |
           set -Eeuo pipefail
           git -C archive config user.name "Aether release automation"
@@ -100,6 +104,9 @@ jobs:
           mkdir site
           git -C archive archive HEAD | tar -xf - -C site
           python3 -I source/updates/ota-stage.py site packages ignored --verify-only
+          echo "release_hash=$(sha256sum site/dists/preview/InRelease | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          version="$(cat source/VERSION)"
+          echo "version=${version/-rc./~rc}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -117,3 +124,18 @@ jobs:
       - name: Deploy signed archive
         id: deployment
         uses: actions/deploy-pages@v4
+
+  verify:
+    needs: [sign, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify that the exact signed release is publicly served
+        env:
+          EXPECTED_RELEASE_HASH: ${{ needs.sign.outputs.release_hash }}
+          EXPECTED_VERSION: ${{ needs.sign.outputs.version }}
+        run: python3 -I updates/ota-online-check.py
