@@ -17,7 +17,7 @@ NoiseStrength=0
 BorderActivate=7
 
 [Plugins]
-blurEnabled=true
+blurEnabled=false
 contrastEnabled=false
 overviewEnabled=true
 aether-stageEnabled=true

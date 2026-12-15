@@ -11,10 +11,14 @@ AnimationDurationFactor=0
 Theme=Aether
 
 [plasmarc][Theme]
-name=aether-glass
+name=aether-solid
 
 [kcminputrc][Mouse]
 cursorTheme=breeze_cursors
+
+[kwinrc][Plugins]
+blurEnabled=false
+contrastEnabled=false
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae

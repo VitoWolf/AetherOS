@@ -98,7 +98,10 @@ def effective_settings(prefs: dict[str, Any], profile: str, renderer: dict | Non
     if profile not in PROFILES:
         profile = "efficiency"
     software = bool(renderer and renderer.get("software") is True)
-    if choice == "off" or profile == "ultra" or software:
+    # Until KWin reports its renderer, use the same safe material policy as
+    # software rendering. A later one-shot apply restores hardware glass.
+    unknown = renderer is not None and renderer.get("name") == "unknown"
+    if choice == "off" or profile == "ultra" or software or unknown:
         blur, strength = False, 0
     elif choice == "reduced":
         blur, strength = True, 2
@@ -115,13 +118,13 @@ def effective_settings(prefs: dict[str, Any], profile: str, renderer: dict | Non
             "stageEnabled": prefs.get("stageEnabled", False), "stageAvailable": STAGE_SCRIPT.is_file(),
             # Our small, finite icon transforms are independent of the affected
             # Breeze decoration animation. No frame loop runs while idle.
-            "interactionDuration": 0 if choice == "off" or profile == "ultra" else 90 if software or choice == "reduced" else 150,
+            "interactionDuration": 0 if choice == "off" or profile == "ultra" else 90 if software or unknown or choice == "reduced" else 150,
             "profile": profile, "blurEnabled": blur, "blurStrength": strength,
             "desktopTheme": "aether-glass" if blur else "aether-solid",
             "animationDurationFactor": 0.0, "backgroundContrastEnabled": False,
             "rendererFallback": software,
             "renderer": (renderer or {}).get("name", "unknown"),
-            "materialReason": "software-renderer" if software else "user-off" if choice == "off" else "ultra-profile" if profile == "ultra" else "native-blur"}
+            "materialReason": "software-renderer" if software else "renderer-unconfirmed" if unknown else "user-off" if choice == "off" else "ultra-profile" if profile == "ultra" else "native-blur"}
 
 
 def execute(arguments: list[str], *, optional: bool = False, timeout: int = 6) -> subprocess.CompletedProcess[str] | None:
@@ -284,6 +287,28 @@ def detect_renderer(tool: str | None) -> dict:
     return report
 
 
+def reconcile_blur(tool: str, enabled: bool) -> bool:
+    """Check the live effect, not merely the persistent KConfig value.
+
+    On KWin 6.3 / llvmpipe the reconfigure method can return success while blur
+    remains loaded. That state produced a black framebuffer in the exact RC5
+    Live guest. The bounded explicit effect operation fixes it without
+    restarting KWin, Plasma or any user application.
+    """
+    base = [tool, "org.kde.KWin", "/Effects", "org.kde.kwin.Effects."]
+    def method(name):
+        return [*base[:3], base[3] + name, "blur"]
+    before = execute(method("isEffectLoaded"), optional=True)
+    observed = before.stdout.strip().lower() if before is not None and before.returncode == 0 else None
+    if not enabled and observed != "false":
+        execute(method("unloadEffect"), optional=True)
+    elif enabled and observed == "false":
+        execute(method("loadEffect"), optional=True)
+    after = execute(method("isEffectLoaded"), optional=True)
+    return (after is not None and after.returncode == 0
+            and after.stdout.strip().lower() == str(enabled).lower())
+
+
 def apply(prefs: dict[str, Any], *, change_scheme: bool = False,
           wallpaper: Path | None = None) -> dict[str, Any]:
     command = dbus_tool()
@@ -336,9 +361,11 @@ def apply(prefs: dict[str, Any], *, change_scheme: bool = False,
             config("kwinrc", "org.kde.kdecoration2", "library", "org.kde.breeze")
             config("kwinrc", "org.kde.kdecoration2", "theme", "Breeze")
     notified = False
+    blur_verified = False
     if command:
         result = execute([command, "org.kde.KWin", "/KWin", "reconfigure"], optional=True)
-        notified = result is not None and result.returncode == 0
+        blur_verified = reconcile_blur(command, state["blurEnabled"])
+        notified = result is not None and result.returncode == 0 and blur_verified
         # Update existing Aether controls without rebuilding panels or touching
         # a personal layout. Serialized booleans/integers are data, never code.
         values = json.dumps({"magnification": state["dockMagnification"],
@@ -357,6 +384,7 @@ def apply(prefs: dict[str, Any], *, change_scheme: bool = False,
     # ChangeType::SettingsChanged=3, SettingsCategory::SETTINGS_QT=4.
     execute(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
              "org.kde.KGlobalSettings.notifyChange", "int32:3", "int32:4"], optional=True)
+    state["blurEffectVerified"] = blur_verified
     state["sessionNotified"] = notified
     return state
 

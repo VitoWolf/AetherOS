@@ -55,6 +55,44 @@ class EnergyPolicyTests(unittest.TestCase):
                  mock.patch.object(appearance, 'renderer_session', return_value='old'):
                 self.assertTrue(appearance.read_renderer_cache()['software'])
 
+    def test_unknown_renderer_uses_opaque_material_until_detected(self):
+        state = appearance.effective_settings({'effects': 'full'}, 'performance',
+                                              {'software': False, 'name': 'unknown'})
+        self.assertFalse(state['blurEnabled'])
+        self.assertEqual(state['desktopTheme'], 'aether-solid')
+        self.assertEqual(state['materialReason'], 'renderer-unconfirmed')
+        self.assertTrue(appearance.effective_settings({'effects': 'full'}, 'performance',
+                         {'software': False, 'name': 'Intel GPU'})['blurEnabled'])
+
+    def test_live_blur_is_unloaded_even_after_successful_reconfigure(self):
+        calls = []
+        states = iter(('true', '', 'false'))
+        def fake_run(args, **kwargs):
+            calls.append(args)
+            return subprocess.CompletedProcess(args, 0, next(states), '')
+        with mock.patch.object(appearance, 'execute', side_effect=fake_run):
+            self.assertTrue(appearance.reconcile_blur('/usr/lib/qt6/bin/qdbus', False))
+        self.assertEqual([x[-2].rsplit('.', 1)[-1] for x in calls],
+                         ['isEffectLoaded', 'unloadEffect', 'isEffectLoaded'])
+
+    def test_confirmed_hardware_can_load_blur_again(self):
+        calls = []
+        states = iter(('false', 'true', 'true'))
+        def fake_run(args, **kwargs):
+            calls.append(args)
+            return subprocess.CompletedProcess(args, 0, next(states), '')
+        with mock.patch.object(appearance, 'execute', side_effect=fake_run):
+            self.assertTrue(appearance.reconcile_blur('/usr/lib/qt6/bin/qdbus', True))
+        self.assertIn('org.kde.kwin.Effects.loadEffect', calls[1])
+
+    def test_unavailable_effect_service_is_not_false_success(self):
+        with mock.patch.object(appearance, 'execute', return_value=None):
+            self.assertFalse(appearance.reconcile_blur('/usr/lib/qt6/bin/qdbus', False))
+
+    def test_fresh_desktop_starts_with_safe_material(self):
+        self.assertIn('blurEnabled=false', (BASE / 'skel/.config/kwinrc').read_text())
+        self.assertIn('name=aether-solid', (BASE / 'skel/.config/plasmarc').read_text())
+
     def test_explicit_reduced_motion_survives_performance_profile(self):
         state = appearance.effective_settings({'effects': 'off', 'scheme': 'light'}, 'performance')
         self.assertEqual(state['animationDurationFactor'], 0)
