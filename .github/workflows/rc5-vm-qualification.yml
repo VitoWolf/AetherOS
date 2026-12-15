@@ -11,7 +11,7 @@ jobs:
   boot:
     if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc5-experience'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -73,7 +73,7 @@ jobs:
           mode = os.environ['FIRMWARE']
           out = pathlib.Path('qa/evidence') / mode
           out.mkdir()
-          cmd = ['python3','build-tools/test-vm.py','--iso','qa/iso/Aether-OS-1.0.0-rc.5-amd64.iso','--mode',mode,'--output',str(out),'--seconds','1500','--cpus','2','--memory','4096']
+          cmd = ['python3','build-tools/test-vm.py','--iso','qa/iso/Aether-OS-1.0.0-rc.5-amd64.iso','--mode',mode,'--output',str(out),'--seconds','1800','--cpus','2','--memory','4096']
           proc = subprocess.Popen(cmd)
           result = None
           try:
@@ -153,6 +153,53 @@ jobs:
               print(graphics,flush=True)
               assert 'llvmpipe' in graphics.lower() or 'softpipe' in graphics.lower(), graphics
               assert graphics.strip().splitlines()[-1].strip() == 'false', graphics
+              # A serial login is not graphical readiness. Preserve the actual
+              # framebuffer and session diagnostics before/after ordinary input.
+              def capture(label, events=None):
+                  queue=out/'qmp-commands'/f'{label}.json'
+                  frame=(out/f'{label}.ppm').resolve()
+                  ops=[]
+                  if events:
+                      ops.append({'execute':'input-send-event','arguments':{'events':events}})
+                      ops.append({'execute':'aether-qa-delay','arguments':{'seconds':2}})
+                  ops.append({'execute':'screendump','arguments':{'filename':str(frame)}})
+                  temp=queue.with_suffix('.tmp')
+                  temp.write_text(json.dumps(ops))
+                  temp.rename(queue)
+                  end=time.monotonic()+30
+                  reply=queue.with_suffix('.result.json')
+                  while not reply.exists() and time.monotonic()<end: time.sleep(.25)
+                  assert reply.exists(), 'QMP screenshot timeout'
+                  assert 'error' not in json.loads(reply.read_text()), reply.read_text()
+                  data=frame.read_bytes()
+                  header=re.match(rb'P6\s+(\d+)\s+(\d+)\s+255\s',data)
+                  assert header
+                  width,height=map(int,header.groups())
+                  pixels=data[header.end():]
+                  assert len(pixels)==width*height*3
+                  sample=[tuple(pixels[i:i+3]) for i in range(0,len(pixels),3*17)]
+                  result={'width':width,'height':height,'colors':len(set(sample)),
+                          'lit_fraction':sum(max(p)>32 for p in sample)/len(sample)}
+                  (out/f'{label}.json-report.txt').write_text(json.dumps(result)+'\n')
+                  print(label,result,flush=True)
+                  return result['colors']>100 and result['lit_fraction']>.20
+              capture('10-before-input')
+              # Normal pointer motion only, not a compositor restart, setting
+              # change, unlock bypass or manipulation of the captured image.
+              good=capture('11-after-pointer',[{'type':'abs','data':{'axis':'x','value':18000}},
+                                               {'type':'abs','data':{'axis':'y','value':14000}}])
+              # Give a slow software-rendered desktop bounded time to settle.
+              for i in range(12):
+                  if good: break
+                  time.sleep(5)
+                  good=capture(f'{20+i:02}-settle')
+              command = "printf '\\nAETHER_%s ' SESSION; { export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; loginctl list-sessions --no-pager; cat /sys/class/tty/tty0/active; /usr/lib/qt6/bin/qdbus org.kde.KWin /KWin supportInformation; /usr/lib/qt6/bin/qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(desktops().length)'; systemctl --user status aether-appearance.service aether-desktop-migration.service plasma-plasmashell.service --no-pager; journalctl --user -b -u plasma-kwin_wayland.service -u plasma-plasmashell.service -u aether-appearance.service -u aether-desktop-migration.service --no-pager -n 120; } 2>&1 | base64 -w0; printf '\\n'"
+              send(6,command)
+              marker=until(lambda t: re.search(r'AETHER_SESSION ([A-Za-z0-9+/=]+)[\r\n]',t),180)
+              session=base64.b64decode(marker.group(1),validate=True).decode()
+              (out/'session-diagnostics.txt').write_text(session)
+              print(session[-12000:],flush=True)
+              assert good, 'Real display still black after bounded settle and ordinary pointer input'
               print('PASS: exact RC5 live ISO guest diagnostics on '+mode,flush=True)
           finally:
               (out/'stop').touch()
