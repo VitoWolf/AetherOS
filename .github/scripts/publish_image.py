@@ -422,7 +422,16 @@ def publish_qualified(api, archive_path, manifest, manifest_hash, release_commit
         existing_tag = release_commit
     require(tag_commit(api) == existing_tag, "The exact immutable release tag was not verified")
     if release is None:
-        body = (release_marker(manifest_hash) + "\n\n## Aether OS " + VERSION + " Preview\n\n"
+        body = (release_marker(manifest_hash) + "\n\n## Aether OS Prism · " + VERSION + " Preview\n\n"
+                "Una nuova scrivania basata su Debian 13, con il VITO DESIGN SYSTEM.\n\n"
+                "- Desktop Prism, dock, Launchpad e centro rapido.\n"
+                "- Applicazioni native Aether Control, File e Benvenuto.\n"
+                "- Aggiornamenti automatici opzionali e recupero dei sei componenti Aether.\n\n"
+                f"![Aether OS Prism, schermata reale](https://raw.githubusercontent.com/{REPOSITORY}/{release_commit}/docs/releases/rc4-desktop.png)\n\n"
+                "Schermata della sessione di collaudo: il rendering software usa superfici opache.\n\n"
+                f"**Da RC3:** aprire Aether Control → Aggiornamenti → Controlla online. "
+                f"[Guida all'aggiornamento](https://github.com/{REPOSITORY}/blob/{release_commit}/docs/RC4-UPGRADE.it.md).\n\n"
+                "### ISO e collaudo\n\n"
                 "ISO amd64 qualificata con avvio e installazione in macchina virtuale. "
                 "La compatibilità e l'autonomia su hardware fisico richiedono prove sul dispositivo.\n\n"
                 f"- Sorgente: `{manifest['source_commit']}`\n"
@@ -431,7 +440,7 @@ def publish_qualified(api, archive_path, manifest, manifest_hash, release_commit
                 f"- SHA256 ISO: `{manifest['iso']['sha256']}`\n\n"
                 "Verifica il file .iso.sha256 prima di scrivere l'immagine su una chiavetta.\n")
         release = api.request("POST", api.prefix + "/releases", {"tag_name": TAG, "target_commitish": existing_tag,
-                              "name": "Aether OS " + VERSION + " Preview", "body": body,
+                              "name": "Aether OS Prism · " + VERSION + " Preview", "body": body,
                               "draft": True, "prerelease": True, "make_latest": "false"})
         require(release.get("draft") is True and release.get("prerelease") is True and positive_integer(release.get("id")), "GitHub did not create an unpublished Preview draft")
     with zipfile.ZipFile(archive_path) as archive:

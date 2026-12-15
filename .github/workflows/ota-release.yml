@@ -35,9 +35,15 @@ jobs:
     runs-on: ubuntu-latest
     container: debian:13
     timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
     steps:
+      - name: Install prerequisites for full source history
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Install build and test dependencies
         run: |
@@ -64,6 +70,12 @@ jobs:
           bash -n updates/enable-ota.sh updates/test-ota.sh
           python3 -m py_compile updates/ota-stage.py updates/ota-online-check.py
           bash updates/test-ota.sh dist/upgrade
+      - name: Promote exact VM-qualified RC4 packages when explicitly recorded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B -m unittest discover -s .github/scripts -p 'test_promote_packages.py' -v
+          python3 -I .github/scripts/promote_packages.py --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aether-ota-packages
