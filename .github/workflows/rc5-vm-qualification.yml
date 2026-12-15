@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 80a7deda4f8e6979606f7edeb7b0cb1f4214475f
+          ref: 7ac18296127e89e95f8d9cc6fe2e32b73cdea623
           persist-credentials: false
       - name: Install isolated VM prerequisites
         run: |
@@ -31,9 +31,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          gh api repos/VitoWolf/AetherOS/actions/artifacts/16918044758/zip > qa/iso.zip
-          gh api repos/VitoWolf/AetherOS/actions/artifacts/16917554480/zip > qa/debs.zip
-          printf '%s\n' '59640d4e214eb5e6a9ff3c11b447fc145d67846f9aa703b1df6eaeec3ca4f173  qa/iso.zip' '1ce7e407e1f8898a3256d9fa57e017f2a93b086763afe494e7b80805c6901e47  qa/debs.zip' | sha256sum -c
+          gh api repos/VitoWolf/AetherOS/actions/artifacts/16920812969/zip > qa/iso.zip
+          gh api repos/VitoWolf/AetherOS/actions/artifacts/16920604370/zip > qa/debs.zip
+          printf '%s\n' 'eb663e049d14460612529366124fe8d2db4329e7568d056ba8729dd948d7ad41  qa/iso.zip' 'd67261afe7ed4561c0ccab46cf44ec97ad92214f11fe2c3730cdf4cbec5268a9  qa/debs.zip' | sha256sum -c
           python3 - <<'PY'
           import hashlib, json, pathlib, stat, zipfile
           root = pathlib.Path('qa')
@@ -51,7 +51,7 @@ jobs:
           iso = root/'iso'/(stem+'.iso')
           p = json.loads((root/'iso'/(stem+'-provenance.json')).read_text())
           with iso.open('rb') as f: digest = hashlib.file_digest(f,'sha256').hexdigest()
-          assert p['source']['git_commit'] == '80a7deda4f8e6979606f7edeb7b0cb1f4214475f'
+          assert p['source']['git_commit'] == '7ac18296127e89e95f8d9cc6fe2e32b73cdea623'
           assert p['source']['git_worktree_dirty'] is False
           assert p['iso_sha256'] == digest and p['iso_size'] == iso.stat().st_size
           assert (root/'iso'/(stem+'.iso.sha256')).read_text() == f'{digest}  {iso.name}\n'
@@ -183,6 +183,12 @@ jobs:
                   (out/f'{label}.json-report.txt').write_text(json.dumps(result)+'\n')
                   print(label,result,flush=True)
                   return result['colors']>100 and result['lit_fraction']>.20
+              command = "for i in $(seq 1 90); do export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; a=$(systemctl --user show aether-appearance.service -p ActiveState --value); m=$(systemctl --user show aether-desktop-migration.service -p ActiveState --value); if [ -f ~/.local/state/aether/desktop-v5.json ] && [ \"$a\" = inactive ] && [ \"$m\" = inactive ]; then break; fi; sleep 4; done; printf '\\nAETHER_%s ' READY; { systemctl --user show aether-appearance.service aether-desktop-migration.service plasma-plasmashell.service -p Id -p ActiveState -p Result -p NRestarts -p ExecMainStatus; test -f ~/.local/state/aether/desktop-v5.json && echo migration-marker-present; } | base64 -w0; printf '\\n'"
+              send(7,command)
+              ready_marker=until(lambda t: re.search(r'AETHER_READY ([A-Za-z0-9+/=]+)[\r\n]',t),400)
+              ready=base64.b64decode(ready_marker.group(1),validate=True).decode()
+              (out/'session-ready.txt').write_text(ready)
+              print(ready,flush=True)
               capture('10-before-input')
               # Normal pointer motion only, not a compositor restart, setting
               # change, unlock bypass or manipulation of the captured image.
@@ -200,6 +206,13 @@ jobs:
               (out/'session-diagnostics.txt').write_text(session)
               print(session[-12000:],flush=True)
               assert good, 'Real display still black after bounded settle and ordinary pointer input'
+              assert 'migration-marker-present' in ready, ready
+              for name in ('aether-appearance.service','aether-desktop-migration.service','plasma-plasmashell.service'):
+                  groups=[dict(line.split('=',1) for line in g.splitlines() if '=' in line) for g in ready.split('\n\n')]
+                  props=next((g for g in groups if g.get('Id')==name),{})
+                  assert props.get('Result')=='success' and props.get('ExecMainStatus')=='0', (name,props)
+                  if name=='plasma-plasmashell.service':
+                      assert props.get('ActiveState')=='active' and props.get('NRestarts')=='0', props
               print('PASS: exact RC5 live ISO guest diagnostics on '+mode,flush=True)
           finally:
               (out/'stop').touch()
