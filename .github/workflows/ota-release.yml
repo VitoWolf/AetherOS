@@ -2,13 +2,36 @@ name: Aether automated Preview release
 on:
   push:
     branches: ['development/ota-automation', 'release/preview']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 1,15 * *'
 permissions:
   contents: read
 concurrency:
   group: aether-ota-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  renew:
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && github.repository == 'VitoWolf/AetherOS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Renew Preview metadata before expiration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          branches=$(gh api --paginate "repos/$GITHUB_REPOSITORY/branches" --jq '.[].name')
+          if grep -Fxq release/preview <<< "$branches"; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ota-release.yml/dispatches" -f ref=release/preview
+          else
+            echo 'Preview automation has not been activated; nothing to renew.'
+          fi
   package:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/preview')
     runs-on: ubuntu-latest
     container: debian:13
     timeout-minutes: 30
@@ -36,7 +59,10 @@ jobs:
       - name: Build and verify coordinated upgrade
         run: bash build-tools/build-upgrade.sh dist/rc3 .build/native-rc3
       - name: Exercise real signing with a disposable key and reject tampering
-        run: bash updates/test-ota.sh dist/rc3
+        run: |
+          bash -n updates/enable-ota.sh updates/test-ota.sh
+          python3 -m py_compile updates/ota-stage.py updates/ota-online-check.py
+          bash updates/test-ota.sh dist/rc3
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aether-ota-packages
@@ -44,13 +70,14 @@ jobs:
           if-no-files-found: error
 
   sign:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release/preview' && github.repository == 'VitoWolf/AetherOS'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/release/preview' && github.repository == 'VitoWolf/AetherOS'
     needs: package
     outputs:
       release_hash: ${{ steps.archive.outputs.release_hash }}
       version: ${{ steps.archive.outputs.version }}
     runs-on: ubuntu-latest
     environment: aether-preview-signing
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -112,8 +139,9 @@ jobs:
           path: site
   deploy:
     needs: sign
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release/preview' && github.repository == 'VitoWolf/AetherOS'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/release/preview' && github.repository == 'VitoWolf/AetherOS'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       pages: write
       id-token: write
@@ -128,12 +156,15 @@ jobs:
   verify:
     needs: [sign, deploy]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Install public verification tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gpgv gnupg
       - name: Verify that the exact signed release is publicly served
         env:
           EXPECTED_RELEASE_HASH: ${{ needs.sign.outputs.release_hash }}
