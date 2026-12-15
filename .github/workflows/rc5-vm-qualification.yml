@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 0a7af7a2f6f2b4788e277a6f595d890051dcfd49
+          ref: 57da8970fe4c7ae94e6af0db5092b62f7053e086
           persist-credentials: false
       - name: Install isolated VM prerequisites
         run: |
@@ -37,7 +37,7 @@ jobs:
             local run="$1" name="$2" output="$3" meta id digest info
             for i in $(seq 1 120); do
               info=$(gh api "repos/VitoWolf/AetherOS/actions/runs/$run")
-              test "$(jq -r .head_sha <<< "$info")" = '0a7af7a2f6f2b4788e277a6f595d890051dcfd49'
+              test "$(jq -r .head_sha <<< "$info")" = '57da8970fe4c7ae94e6af0db5092b62f7053e086'
               if test "$(jq -r .status <<< "$info")" = completed; then
                 test "$(jq -r .conclusion <<< "$info")" = success
                 break
@@ -53,8 +53,8 @@ jobs:
             gh api "repos/VitoWolf/AetherOS/actions/artifacts/$id/zip" > "$output"
             printf '%s  %s\n' "$digest" "$output" | sha256sum -c
           }
-          retrieve 49633231517 'Aether-OS-1.0.0-rc.5-amd64' qa/iso.zip
-          retrieve 49633231455 'aether-upgrade-packages' qa/debs.zip
+          retrieve 49639483378 'Aether-OS-1.0.0-rc.5-amd64' qa/iso.zip
+          retrieve 49639483190 'aether-upgrade-packages' qa/debs.zip
           python3 - <<'PY'
           import hashlib, json, pathlib, stat, zipfile
           root = pathlib.Path('qa')
@@ -72,7 +72,7 @@ jobs:
           iso = root/'iso'/(stem+'.iso')
           p = json.loads((root/'iso'/(stem+'-provenance.json')).read_text())
           with iso.open('rb') as f: digest = hashlib.file_digest(f,'sha256').hexdigest()
-          assert p['source']['git_commit'] == '0a7af7a2f6f2b4788e277a6f595d890051dcfd49'
+          assert p['source']['git_commit'] == '57da8970fe4c7ae94e6af0db5092b62f7053e086'
           assert p['source']['git_worktree_dirty'] is False
           assert p['iso_sha256'] == digest and p['iso_size'] == iso.stat().st_size
           assert (root/'iso'/(stem+'.iso.sha256')).read_text() == f'{digest}  {iso.name}\n'
@@ -166,7 +166,7 @@ jobs:
               for name in ('power','maintenance'):
                   assert result[name]['exit'] == 0, (name,result[name])
               # Query the real session bus without modifying the running desktop.
-              command = "printf '\\nAETHER_%s ' GRAPHICS; { export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; printf 'SELECTED_SESSION='; cat /run/aether-graphics-session; for d in /sys/class/drm/renderD*/device/driver; do readlink -f \"$d\"; done; loginctl list-sessions --no-pager; if pgrep -x kwin_x11 >/dev/null; then echo GRAPHICS_X11; else echo GRAPHICS_NOT_X11; fi; /usr/lib/qt6/bin/qdbus org.kde.KWin /KWin supportInformation; /usr/lib/qt6/bin/qdbus org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded blur; } | base64 -w0; printf '\\n'"
+              command = "printf '\\nAETHER_%s %s\\n' GRAPHICS \"$({ export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; printf 'SELECTED_SESSION='; cat /run/aether-graphics-session; for d in /sys/class/drm/renderD*/device/driver; do readlink -f \"$d\"; done; loginctl list-sessions --no-pager; if pgrep -x kwin_x11 >/dev/null; then echo GRAPHICS_X11; else echo GRAPHICS_NOT_X11; fi; timeout 30 /usr/lib/qt6/bin/qdbus org.kde.KWin /KWin supportInformation; p=$(systemctl --user show plasma-plasmashell.service -p MainPID --value); if test \"$p\" -gt 0 && grep -zqx QT_QUICK_BACKEND=software /proc/$p/environ && grep -zqx QSG_RENDER_LOOP=basic /proc/$p/environ; then echo PLASMA_SOFTWARE_BACKEND; else echo PLASMA_BACKEND_NOT_CONFIRMED; fi; } 2>&1 | base64 -w0)\""
               send(5, command)
               marker = until(lambda t: re.search(r'AETHER_GRAPHICS ([A-Za-z0-9+/=]+)[\r\n]',t), 180)
               graphics = base64.b64decode(marker.group(1),validate=True).decode()
@@ -175,6 +175,8 @@ jobs:
               assert 'SELECTED_SESSION=plasmax11.desktop' in graphics.splitlines(), graphics
               assert 'GRAPHICS_X11' in graphics.splitlines(), graphics
               assert 'compositing is not active' in graphics.lower(), graphics
+              # A process can crash while the session is still starting. Verify
+              # the software backend on the final running process as well.
               # A serial login is not graphical readiness. Preserve the actual
               # framebuffer and session diagnostics before/after ordinary input.
               def capture(label, events=None):
@@ -241,12 +243,14 @@ jobs:
               for i in range(6):
                   time.sleep(10)
                   assert capture(f'{40+i:02}-stable'), 'Desktop lost framebuffer during stability observation'
-              command = "printf '\\nAETHER_%s ' STABLE; { export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; systemctl --user show plasma-plasmashell.service -p ActiveState -p NRestarts -p Result; pgrep -x kwin_x11; } | base64 -w0; printf '\\n'"
+              command = "printf '\\nAETHER_%s %s\\n' STABLE \"$({ export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; systemctl --user show plasma-plasmashell.service -p ActiveState -p NRestarts -p Result -p MainPID; pgrep -x kwin_x11; p=$(systemctl --user show plasma-plasmashell.service -p MainPID --value); if test \"$p\" -gt 0 && grep -zqx QT_QUICK_BACKEND=software /proc/$p/environ && grep -zqx QSG_RENDER_LOOP=basic /proc/$p/environ; then echo PLASMA_SOFTWARE_BACKEND; else echo PLASMA_BACKEND_NOT_CONFIRMED; fi; journalctl --user -b -u plasma-plasmashell.service --no-pager -o cat | grep -Ei 'KCrash:|crashing|segmentation fault|status=255/EXCEPTION' || true; } 2>&1 | base64 -w0)\""
               send(8,command)
               marker=until(lambda t: re.search(r'AETHER_STABLE ([A-Za-z0-9+/=]+)[\r\n]',t),90)
               stable=base64.b64decode(marker.group(1),validate=True).decode()
               (out/'stability.txt').write_text(stable)
               assert 'ActiveState=active' in stable and 'NRestarts=0' in stable and 'Result=success' in stable, stable
+              assert 'PLASMA_SOFTWARE_BACKEND' in stable.splitlines(), stable
+              assert not re.search(r'KCrash:|crashing|segmentation fault|status=255/EXCEPTION', stable, re.I), stable
               print('PASS: exact RC5 live ISO guest diagnostics on '+mode,flush=True)
           finally:
               (out/'stop').touch()
