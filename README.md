@@ -16,6 +16,13 @@ nativo a dodici sezioni, Quick Center Plasma, migrazione del desktop e del profi
 energetico, avanzamento APT per fase e cronologia verificata. I pacchetti compilati
 aggiornano una precedente installazione Aether su disco.
 
+Il collaudo RC3 comprende **196 test automatizzati superati**, l'aggiornamento
+effettivo di una precedente installazione con riavvio, l'avvio della nuova ISO
+come USB virtuale in BIOS e UEFI e una nuova installazione grafica UEFI completa.
+Il sistema installato si avvia dal disco senza ISO, conserva il canale Aether
+firmato e apre le applicazioni Control e Update. I dettagli e i limiti della
+qualifica in macchina virtuale sono nel rapporto seguente.
+
 - [Installazione, novità e pubblicazione OTA](docs/RC3-UPGRADE.it.md)
 - [Rapporto di collaudo RC3 e limiti verificati](docs/RC3-COLLAUDO.it.md)
 - [Verifica del desktop RC3](desktop/VALIDATION-RC3.it.md)
