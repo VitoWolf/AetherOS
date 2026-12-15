@@ -36,6 +36,12 @@ def select_graphics_session(cmdline, drm=Path("/sys/class/drm")):
     return "plasmax11.desktop"
 
 
+# Scope the CPU-only Qt Quick scene graph to Plasma itself. No global
+# environment changes, no effect on hardware-accelerated applications.
+PLASMA_COMPAT_PATH = "etc/systemd/user/plasma-plasmashell.service.d/90-aether-software-rendering.conf"
+PLASMA_COMPAT_UNIT = "[Service]\nEnvironment=QT_QUICK_BACKEND=software\nEnvironment=QSG_RENDER_LOOP=basic\n"
+
+
 def safe_graphics_commands(home):
     # Avoid the Wayland DRM + software GL compositor path that crashed Plasma.
     # Preserve the Aether panels and applications, but use opaque materials.
@@ -131,6 +137,8 @@ def main():
     os.chown(directory, account.pw_uid, account.pw_gid)
     os.chown(screenlock, account.pw_uid, account.pw_gid)
     if session == "plasmax11.desktop":
+        # Set the backend before SDDM starts the user manager and shell.
+        core.atomic_write(Path("/") / PLASMA_COMPAT_PATH, PLASMA_COMPAT_UNIT)
         for filename, group, key, value in safe_graphics_commands(home):
             subprocess.run(["/usr/sbin/runuser", "-u", user, "--", "/usr/bin/kwriteconfig6",
                             "--file", str(directory / filename), "--group", group, "--key", key, value],

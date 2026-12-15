@@ -73,6 +73,12 @@ class GraphicsPolicy(unittest.TestCase):
                     self.assertEqual(graphics.select_graphics_session("", drm), "plasma.desktop")
                     link.unlink()
 
+    def test_software_scenegraph_is_scoped_to_plasmashell(self):
+        self.assertEqual(graphics.PLASMA_COMPAT_PATH,
+                         "etc/systemd/user/plasma-plasmashell.service.d/90-aether-software-rendering.conf")
+        self.assertEqual(graphics.PLASMA_COMPAT_UNIT,
+                         "[Service]\nEnvironment=QT_QUICK_BACKEND=software\nEnvironment=QSG_RENDER_LOOP=basic\n")
+
     def test_compatibility_policy_keeps_opaque_material(self):
         commands = graphics.safe_graphics_commands(Path("/home/vito"))
         self.assertIn(["kwinrc", "Compositing", "Enabled", "false"], commands)
@@ -185,12 +191,15 @@ class InstalledAccount(unittest.TestCase):
         self.assertIn("Session = plasmax11.desktop", (self.root / "etc/sddm.conf").read_text())
         self.assertIn("User = vito", (self.root / "etc/sddm.conf").read_text())
         self.assertEqual(run.call_count, 6)
+        self.assertEqual((self.root / graphics.PLASMA_COMPAT_PATH).read_text(),
+                         graphics.PLASMA_COMPAT_UNIT)
 
     def test_wayland_selection_does_not_change_fresh_installation(self):
         before = (self.root / "etc/sddm.conf").read_bytes()
         with mock.patch.object(installer, "chroot") as run:
             installer.configure_target_graphics(self.root, "vito", "plasma.desktop")
         run.assert_not_called()
+        self.assertFalse((self.root / graphics.PLASMA_COMPAT_PATH).exists())
         self.assertEqual(before, (self.root / "etc/sddm.conf").read_bytes())
 
     def test_normal_installation_preserves_password_autologin_and_system_policy(self):

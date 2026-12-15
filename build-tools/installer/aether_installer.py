@@ -228,6 +228,7 @@ def configure_target_graphics(root, user, selected=None):
     spec = importlib.util.spec_from_file_location("live_graphics_policy", Path(__file__).with_name("live-setup.py"))
     policy = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(policy)
+    write(root, policy.PLASMA_COMPAT_PATH, policy.PLASMA_COMPAT_UNIT)
     for filename, group, key, value in policy.safe_graphics_commands(Path("/home") / user):
         chroot(root, ["/usr/sbin/runuser", "-u", user, "--", "/usr/bin/kwriteconfig6",
                       "--file", f"/home/{user}/.config/{filename}", "--group", group, "--key", key, value])
