@@ -77,15 +77,22 @@ public:
     Backend *backend = nullptr;
     QQuickWindow *window = nullptr;
     FileManager *files = nullptr;
+    void present() {
+        if(!window)return;
+        // Opening a download location should bring the existing window forward,
+        // preserving its maximized/fullscreen state instead of restoring it.
+        auto state=window->windowStates();state.setFlag(Qt::WindowMinimized,false);
+        window->setWindowStates(state);window->show();window->raise();window->requestActivate();
+    }
 public slots:
     void OpenLocations(const QStringList &uris) {
         if(files) files->openLocations(uris);
-        if(window) { window->showNormal(); window->raise(); window->requestActivate(); }
+        present();
     }
     void Show(const QString &page) {
         if (files && !page.isEmpty()) files->navigate(page);
         else if (backend) backend->setPage(page);
-        if (window) { window->showNormal(); window->raise(); window->requestActivate(); }
+        present();
     }
 };
 
@@ -111,8 +118,8 @@ public slots:
     void ShowItemProperties(const QStringList &uris,const QString &startupId) {
         Q_UNUSED(startupId)
         if(!instance||!instance->files||uris.isEmpty())return;
-        instance->files->showPropertiesFor(uris);
         instance->Show(QString());
+        instance->files->showPropertiesFor(uris);
     }
 };
 
@@ -167,6 +174,12 @@ int main(int argc, char **argv) {
     }
     Backend backend(nullptr,applicationMode);
     backend.setPage(arguments.value("page"));
+    // QML Text inside native Controls, menus and KIO dialogs also inherits the
+    // VDS family. Setting only ApplicationWindow.font leaves those controls on
+    // the platform fallback and mixes typography in the same window.
+    auto interfaceFont=app.font();
+    interfaceFont.setFamily(backend.designSystem().value("typography").toMap().value("family","Inter").toString());
+    app.setFont(interfaceFont);
     std::unique_ptr<FileManager> files;
     if(applicationMode=="files") {
         files=std::make_unique<FileManager>();
@@ -188,6 +201,7 @@ int main(int argc, char **argv) {
     if (engine.rootObjects().isEmpty()) return 1;
     auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (!window) return 1;
+    if(files)files->setWindow(window);
     if(!arguments.isSet("window-size")&&window->screen()) {
         const auto available=window->screen()->availableGeometry();
         window->resize(std::max(window->minimumWidth(),std::min(window->width(),available.width()-40)),

@@ -71,9 +71,26 @@ li sovrascrivono. La regola verifica nuovamente il nome/UID tramite il comando
 fisso `/usr/bin/id`: non dipende da un nuovo servizio in background o da un
 eseguibile che scomparirebbe tornando a RC4.
 
+La lettura delle preferenze usa un'azione separata in sola lettura, senza
+richiedere la password nella sessione locale attiva. In questo modo Control
+può verificare anche la regola effettiva nella cartella privata di polkit,
+senza aprirla agli altri utenti. La lettura riguarda solo l'account chiamante
+e non autorizza alcuna modifica.
+
 La modifica della password passa su stdin al servizio autorizzato e poi a
 `chpasswd` con YESCRYPT. Il valore non compare negli argomenti del processo,
 nei file di configurazione di Aether, nell'output o nei log applicativi.
+Le eccezioni locali vengono rimosse prima di cambiare la password. Se questa
+preparazione fallisce, il servizio ripristina i file precedenti e non avvia il
+cambio password. Un errore successivo non riattiva l'accesso senza password
+quando risulta già presente una password utilizzabile; Control mostra lo stato
+effettivo e segnala le preferenze da completare.
+
+Su Debian 13 SDDM fornisce `/etc/pam.d/sddm`, mentre KDE può fornire
+`/usr/lib/pam.d/kde`. Aether crea eventuali eccezioni in `/etc/pam.d` senza
+modificare il file del fornitore. Dopo aver impostato una password, rimuove un
+override generato rimasto intatto, riprendendo la configurazione aggiornata del
+pacchetto. Conserva invece le modifiche apportate dall'amministratore.
 
 Riferimenti primari usati per le API e i limiti della configurazione:
 
@@ -84,4 +101,5 @@ Riferimenti primari usati per le API e i limiti della configurazione:
 - [pkexec: ambiente e identità del chiamante](https://freedesktop.org/software/polkit/docs/latest/pkexec.1.html)
 - [Debian 13: chpasswd e YESCRYPT](https://manpages.debian.org/trixie/passwd/chpasswd.8.en.html)
 - [SDDM: configurazione PAM Debian](https://github.com/sddm/sddm/blob/v0.21.0/services/debian.sddm.pam)
+- [Debian 13: file del pacchetto SDDM](https://packages.debian.org/trixie/amd64/sddm/filelist)
 - [Debian 13: pam_succeed_if](https://manpages.debian.org/trixie/libpam-runtime/pam_succeed_if.8.en.html)

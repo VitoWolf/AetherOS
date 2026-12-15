@@ -177,6 +177,15 @@ def complete(receipt: dict, tool: str) -> dict:
         if not isinstance(result, dict) or verified.get("remaining") != 0:
             raise RuntimeError("I componenti RC5 non risultano ripristinati")
         panels.extend(result.get("changed", []))
+        appearance = config_directory() / "aether/appearance.json"
+        try:
+            if not appearance.is_symlink() and appearance.stat().st_size < 16384:
+                prefs = json.loads(appearance.read_text(encoding="utf-8"))
+                if isinstance(prefs, dict) and prefs.get("stageEnabled") is True:
+                    prefs["stageEnabled"] = False
+                    atomic_json(appearance, prefs)
+        except (FileNotFoundError, ValueError):
+            pass
         # The older File app does not own FileManager1. Remove only our generated
         # priority service; KDE's installed service can then activate normally.
         directory = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))

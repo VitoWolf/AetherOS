@@ -791,7 +791,9 @@ void Backend::readSecurity() {
         {"lockTimeoutMinutes", lock.contains("Daemon/Timeout") ? QVariant(lock.value("Daemon/Timeout").toInt()) : QVariant()},
         {"firewallVerified", false}, {"encryptionVerified", false}};
     emit securityChanged();
-    runRead("access-policy",systemCommand,{"access","--json"},[this](bool ok,const QByteArray &data,const QString &error){
+    // The per-user policy lives in root-owned directories. A read-only Polkit
+    // action checks only this active local account and does not prompt.
+    runRead("access-policy","/usr/bin/pkexec",{systemCommand,"access","--json"},[this](bool ok,const QByteArray &data,const QString &error){
         const auto result=jsonObject(data);
         if(ok&&result.value("ok").toBool()&&result.value("uid").toULongLong()==geteuid())m_access=result;
         else m_access={{"available",false},{"mode","unknown"},{"password_state","unknown"},{"message",error.isEmpty()?QString("Stato delle autorizzazioni non disponibile."):error}};
@@ -970,7 +972,7 @@ void Backend::runOperation(const QString &title, const QString &program, const Q
         process->setProperty("finished-handled", true);
         const auto finalOutput=process->readAllStandardOutput();
         if(!sensitive)m_operationLog.append(QString::fromLocal8Bit(finalOutput));
-        else {input->fill('\0');input->clear();m_operationLog=code==0?QString("Password aggiornata. Il valore non viene registrato."):QString("Password non modificata. Controlla l’autorizzazione e riprova.");}
+        else {input->fill('\0');input->clear();m_operationLog=code==0?QString("Password aggiornata. Il valore non viene registrato. Il login automatico e la modalità di autorizzazione mantengono la scelta attuale."):QString("Aggiornamento della password non concluso. Verifica lo stato e riprova.");}
         if (!message.isEmpty()) m_operationLog.append('\n' + message);
         const bool cancelled = process->property("user-cancelled").toBool();
         m_operation = nullptr;

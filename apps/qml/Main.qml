@@ -112,6 +112,7 @@ ApplicationWindow {
                 }
             }
             Flickable {
+                id:navViewport
                 x:10;y:194;width:parent.width-20;height:parent.height-275
                 contentHeight:navColumn.height;clip:true;boundsBehavior:Flickable.StopAtBounds
                 ScrollBar.vertical:ScrollBar {policy:ScrollBar.AsNeeded}
@@ -130,6 +131,15 @@ ApplicationWindow {
                             Button {
                                 id:nav;width:parent.width;height:37;hoverEnabled:true;padding:0
                                 readonly property bool selected:backend.page===modelData.key
+                                function ensureVisible() {
+                                    if(!selected)return;
+                                    var top=mapToItem(navColumn,0,0).y;
+                                    if(top<navViewport.contentY)navViewport.contentY=top;
+                                    else if(top+height>navViewport.contentY+navViewport.height)navViewport.contentY=Math.max(0,top+height-navViewport.height);
+                                }
+                                onSelectedChanged:if(selected)Qt.callLater(ensureVisible)
+                                Component.onCompleted:if(selected)Qt.callLater(ensureVisible)
+                                Connections {target:navViewport;function onHeightChanged(){if(nav.selected)Qt.callLater(nav.ensureVisible)}}
                                 Accessible.name:modelData.name
                                 ToolTip.visible:window.compact&&hovered;ToolTip.text:modelData.name;ToolTip.delay:450
                                 onClicked:backend.page=modelData.key

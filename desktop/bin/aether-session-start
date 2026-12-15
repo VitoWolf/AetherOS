@@ -3,11 +3,14 @@
 # The path unit uses systemd/inotify. This helper exits after one update.
 set -eu
 systemctl --user start aether-appearance.path 2>/dev/null || true
-# Plasma may still be loading its theme over D-Bus. A bounded appearance
-# failure must not prevent the independently retried desktop migration from
-# starting; migration reapplies the appearance policy before recording success.
-if ! /usr/bin/aether-appearance apply; then
-    printf '%s\n' 'Aether: applicazione iniziale del tema rinviata; avvio della migrazione desktop.' >&2
+# The oneshot is ordered after KWin and Plasma. An early direct query can miss
+# the compositor's renderer and leave a software-only session on glass until
+# the next power change. With a user manager we wait through unit ordering,
+# without a resident poller; without one the bounded direct fallback remains.
+if ! systemctl --user start --no-block aether-appearance.service 2>/dev/null; then
+    if ! /usr/bin/aether-appearance apply; then
+        printf '%s\n' 'Aether: applicazione iniziale del tema rinviata; avvio della migrazione desktop.' >&2
+    fi
 fi
 # The service runs after plasmashell and exits once this version is recorded.
 # It takes a private backup before migrating recognized legacy Aether panels.

@@ -14,6 +14,8 @@
 #include <QStorageInfo>
 #include <QCollator>
 #include <QMetaObject>
+#include <QWindow>
+#include <KJobWindows>
 #include <KIO/CopyJob>
 #include <KIO/DeleteJob>
 #include <KIO/ListJob>
@@ -48,7 +50,7 @@ QUrl childUrl(const QUrl &directory,const QString &name) {
     auto url=directory;url.setPath(directory.path().endsWith('/')?directory.path()+name:directory.path()+"/"+name);return url;
 }
 QUrl parentUrl(const QUrl &url) {
-    auto result=url.adjusted(QUrl::RemoveFilename|QUrl::StripTrailingSlash);
+    auto result=url.adjusted(QUrl::StripTrailingSlash).adjusted(QUrl::RemoveFilename|QUrl::StripTrailingSlash);
     if(result.path().isEmpty())result.setPath("/");
     return result;
 }
@@ -91,7 +93,9 @@ QUrl FileManager::validatedUrl(const QString &value) {
     if((url.scheme()=="sftp"||url.scheme()=="ftp")&&url.host().isEmpty())return {};
     for(const auto &part:{url.path(),url.userName(),url.host()})for(const auto c:part)if(c.unicode()<32||c.unicode()==127)return {};
     if(url.path().isEmpty())url.setPath("/");
-    return url.adjusted(QUrl::NormalizePathSegments);
+    url=url.adjusted(QUrl::NormalizePathSegments);
+    auto path=url.path();while(path.size()>1&&path.endsWith('/'))path.chop(1);url.setPath(path);
+    return url;
 }
 FileManager::FileManager(QObject *parent):QAbstractListModel(parent) {
     m_pool.setMaxThreadCount(1);m_pool.setExpiryTimeout(1500);
@@ -113,6 +117,11 @@ FileManager::~FileManager() {
     if(m_listing){m_listing->disconnect(this);m_listing->kill();}
     if(m_job){m_job->disconnect(this);m_job->kill();}
     m_pool.clear();m_pool.waitForDone();
+}
+void FileManager::setWindow(QWindow *window) {
+    m_window=window;
+    if(m_listing)KJobWindows::setWindow(m_listing,window);
+    if(m_job)KJobWindows::setWindow(m_job,window);
 }
 int FileManager::rowCount(const QModelIndex &parent)const{return parent.isValid()?0:m_entries.size();}
 QHash<int,QByteArray> FileManager::roleNames()const{return {{NameRole,"fileName"},{PathRole,"filePath"},{UrlRole,"fileUrl"},{DirectoryRole,"isDirectory"},{LinkRole,"isLink"},{SizeRole,"fileSize"},{SizeTextRole,"sizeText"},{KindRole,"fileKind"},{ModifiedRole,"modifiedText"},{IconRole,"fileIcon"},{SelectedRole,"isSelected"},{PreviewRole,"filePreview"}};}
@@ -178,11 +187,13 @@ void FileManager::revealItems(const QStringList &uris){
     const auto first=validatedUrl(uris.first());if(!first.isValid())return;
     const auto firstParent=parentUrl(first);
     if(!navigate(pathFor(firstParent)))return;
-    m_reveals={pathFor(first)};
+    const auto visibleParent=validatedUrl(m_folder);
+    m_reveals={pathFor(first.isLocalFile()?childUrl(visibleParent,first.fileName()):first)};
     QSet<QString> parents{pathFor(firstParent)};
     for(const auto &value:uris.mid(1,31)){
         const auto uri=validatedUrl(value);if(!uri.isValid())continue;const auto parent=parentUrl(uri);
-        if(parent==firstParent)m_reveals.insert(pathFor(uri));
+        const bool sameParent=parent==firstParent||(parent.isLocalFile()&&QFileInfo(parent.toLocalFile()).canonicalFilePath()==m_folder);
+        if(sameParent)m_reveals.insert(pathFor(uri.isLocalFile()?childUrl(visibleParent,uri.fileName()):uri));
         else if(!parents.contains(pathFor(parent))){m_tabs.append(Tab{pathFor(parent),{pathFor(parent)},0});parents.insert(pathFor(parent));}
     }
     emit tabsChanged();
@@ -225,6 +236,8 @@ void FileManager::loadVolumes(){
         if(seen.contains(path)||(path!="/"&&!path.startsWith("/media/")&&!path.startsWith("/mnt/")&&!path.startsWith("/run/media/")))continue;
         m_volumes.append(QVariantMap{{"path",path},{"name",path=="/"?QString("Computer"):storage.displayName()},{"icon",path=="/"?QString("computer"):QString("drive-removable-media")},{"free",humanSize(storage.bytesAvailable())},{"readOnly",storage.isReadOnly()},{"udi",""},{"mounted",true},{"ejectable",false}});
     }
+    bool hasRoot=false;for(const auto &item:m_volumes)if(item.toMap().value("path")=="/"){hasRoot=true;break;}
+    if(!hasRoot)m_volumes.prepend(QVariantMap{{"path","/"},{"name","Computer"},{"icon","computer"},{"udi",""},{"mounted",true},{"ejectable",false}});
     emit locationsChanged();
 }
 void FileManager::activateVolume(const QString &udi,const QString &path){if(!path.isEmpty()){navigate(path);return;}auto *access=m_devices.value(udi).as<Solid::StorageAccess>();if(!access||!access->setup())notify("Il volume non può essere montato adesso.",true);}
@@ -246,6 +259,7 @@ bool FileManager::visit(const QString &input,bool addHistory){
     m_searchDebounce.stop();m_folder=pathFor(url);m_query.clear();m_selected=-1;m_anchor=-1;m_selection.clear();m_reveals.clear();m_previewText.clear();
     if(addHistory&&(m_historyIndex<0||m_history.value(m_historyIndex)!=m_folder)){m_history=m_history.mid(0,m_historyIndex+1);m_history.append(m_folder);if(m_history.size()>80)m_history.removeFirst();m_historyIndex=m_history.size()-1;}
     if(m_currentTab<0){m_tabs.append(Tab{m_folder,m_history,m_historyIndex});m_currentTab=0;}else m_tabs[m_currentTab]=Tab{m_folder,m_history,m_historyIndex};
+    beginResetModel();m_allEntries.clear();m_entries.clear();endResetModel();clearMessage();
     emit folderChanged();emit tabsChanged();emit optionsChanged();emit selectionChanged();updateWatch();scan();return true;
 }
 bool FileManager::navigate(const QString &path){return visit(path,true);}
@@ -289,10 +303,12 @@ void FileManager::scan(){
 void FileManager::configureJob(KIO::Job *job){
     if(m_interactive){auto *delegate=KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingDisabled,nullptr);job->setUiDelegate(delegate);job->setUiDelegateExtension(dynamic_cast<KIO::JobUiDelegateExtension *>(delegate));}
     else{job->setUiDelegate(nullptr);job->setUiDelegateExtension(nullptr);}
+    if(m_window)KJobWindows::setWindow(job,m_window);
 }
 void FileManager::scanRemote(const QUrl &url,quint64 generation){
     const bool deep=m_recursive&&!m_query.isEmpty();
-    auto *job=deep?KIO::listRecursive(url,KIO::HideProgressInfo):KIO::listDir(url,KIO::HideProgressInfo);
+    const auto flags=(!deep||m_hidden)?KIO::ListJob::ListFlags(KIO::ListJob::ListFlag::IncludeHidden):KIO::ListJob::ListFlags{};
+    auto *job=deep?KIO::listRecursive(url,KIO::HideProgressInfo,flags):KIO::listDir(url,KIO::HideProgressInfo,flags);
     configureJob(job);m_listing=job;auto rows=std::make_shared<QVector<Entry>>();auto truncated=std::make_shared<bool>(false);
     connect(job,&KIO::ListJob::entries,this,[this,generation,rows,truncated,job](KIO::Job *,const KIO::UDSEntryList &entries){
         if(generation!=m_generation)return;
@@ -302,7 +318,7 @@ void FileManager::scanRemote(const QUrl &url,quint64 generation){
             if(rows->size()>=50000){*truncated=true;job->kill(KJob::EmitResult);return;}
             auto address=item.stringValue(KIO::UDSEntry::UDS_URL);if(address.isEmpty())address=item.stringValue(KIO::UDSEntry::UDS_TARGET_URL);
             const auto entryUrl=address.isEmpty()?childUrl(validatedUrl(m_folder),name):validatedUrl(address);if(!entryUrl.isValid())continue;
-            Entry e;e.name=item.stringValue(KIO::UDSEntry::UDS_DISPLAY_NAME);if(e.name.isEmpty())e.name=name.section('/',-1);
+            Entry e;e.name=item.stringValue(KIO::UDSEntry::UDS_DISPLAY_NAME).section('/',-1);if(e.name.isEmpty())e.name=name.section('/',-1);
             e.path=pathFor(entryUrl);e.url=entryUrl.toString(QUrl::FullyEncoded);e.directory=item.isDir();e.symlink=item.isLink();e.hidden=item.numberValue(KIO::UDSEntry::UDS_HIDDEN,0)||e.name.startsWith('.');
             e.regular=S_ISREG(item.numberValue(KIO::UDSEntry::UDS_FILE_TYPE,S_IFREG));e.size=item.numberValue(KIO::UDSEntry::UDS_SIZE,0);e.modified=item.numberValue(KIO::UDSEntry::UDS_MODIFICATION_TIME,0)*1000;
             e.mime=item.stringValue(KIO::UDSEntry::UDS_MIME_TYPE);if(e.mime.isEmpty())e.mime=mime.mimeTypeForFile(e.name,QMimeDatabase::MatchExtension).name();
@@ -369,11 +385,13 @@ void FileManager::open(int row){
     if(row<0||row>=m_entries.size())return;
     const auto e=m_entries[row];
     if(e.directory){navigate(e.path);return;}
+    if(QUrl(e.url).isLocalFile()&&!QFileInfo(e.path).isFile()){notify("Il file non è più disponibile come documento. Aggiorna la cartella e controlla la destinazione del collegamento.",true);return;}
     if(!e.regular&&!e.symlink){notify("Questo elemento speciale non può essere aperto come un documento.",true);return;}
     auto *job=new KIO::OpenUrlJob(QUrl(e.url),e.mime,this);
     // KIO asks before launching executable/desktop files; remote code never runs.
     job->setRunExecutables(false);job->setShowOpenOrExecuteDialog(true);
     if(m_interactive)job->setUiDelegate(KIO::createDefaultJobUiDelegate(KJobUiDelegate::AutoHandlingDisabled,nullptr));
+    if(m_window)KJobWindows::setWindow(job,m_window);
     connect(job,&KJob::result,this,[this](KJob *finished){if(finished->error())notify(finished->errorString(),true);});job->start();
 }
 void FileManager::openSelected(){open(m_selected);}
@@ -382,7 +400,12 @@ void FileManager::showPropertiesFor(const QStringList &uris){
     KFileItemList items;
     for(const auto &value:uris.mid(0,10000)){const auto url=validatedUrl(value);if(url.isValid())items.append(KFileItem(url));}
     if(items.isEmpty())return;
-    auto *dialog=new KPropertiesDialog(items);dialog->setAttribute(Qt::WA_DeleteOnClose);dialog->setWindowTitle("Informazioni — Aether File");dialog->show();
+    auto *dialog=new KPropertiesDialog(items);dialog->setAttribute(Qt::WA_DeleteOnClose);dialog->setWindowTitle("Informazioni — Aether File");
+    // The browser is a QQuickWindow rather than a QWidget. Attach the native
+    // properties surface explicitly so it stays with File on X11 and Wayland.
+    dialog->winId();
+    if(m_window&&dialog->windowHandle())dialog->windowHandle()->setTransientParent(m_window);
+    dialog->show();
 }
 bool FileManager::validName(const QString &name){if(name.isEmpty()||name=="."||name==".."||name.contains('/')||name.toUtf8().size()>255)return false;for(const auto c:name)if(c.unicode()<32||c.unicode()==127)return false;return true;}
 bool FileManager::createFolder(const QString &name){
@@ -408,9 +431,15 @@ bool FileManager::renameSelected(const QString &name){
 }
 void FileManager::duplicateSelected(){
     if(m_busy||selectedCount()!=1||inTrash())return;
-    const auto source=QUrl(m_entries[m_selected].url);const auto name=m_entries[m_selected].name;
-    QString destination=name+" — copia";const auto parent=parentUrl(source);
-    if(source.isLocalFile()){int n=2;while(QFileInfo::exists(childUrl(parent,destination).toLocalFile())||QFileInfo(childUrl(parent,destination).toLocalFile()).isSymbolicLink())destination=name+" — copia "+QString::number(n++);}
+    const auto &entry=m_entries[m_selected];const auto source=QUrl(entry.url);const auto name=entry.name;
+    // Keep the extension so the duplicate opens in the same application and
+    // retains its thumbnail. Dotfiles and folder names are kept as a whole.
+    const auto dot=name.lastIndexOf('.');
+    const bool extension=!entry.directory&&dot>0&&dot<name.size()-1;
+    const auto stem=extension?name.left(dot):name;
+    const auto suffix=extension?name.mid(dot):QString();
+    QString destination=stem+" — copia"+suffix;const auto parent=parentUrl(source);
+    if(source.isLocalFile()){int n=2;while(QFileInfo::exists(childUrl(parent,destination).toLocalFile())||QFileInfo(childUrl(parent,destination).toLocalFile()).isSymbolicLink())destination=stem+" — copia "+QString::number(n++)+suffix;}
     startOperation(KIO::copyAs(source,childUrl(parent,destination),KIO::HideProgressInfo),"Duplicazione…","Elemento duplicato.");
 }
 void FileManager::trashSelected(){if(m_busy||!hasSelection()||inTrash())return;startOperation(KIO::trash(selectionUrls(),KIO::HideProgressInfo),"Spostamento nel Cestino…","Elementi spostati nel Cestino. Nessuna eliminazione definitiva.");}
@@ -419,12 +448,22 @@ void FileManager::restoreSelected(){if(m_busy||!hasSelection()||!inTrash())retur
 QString FileManager::clipboardName()const{return m_clipboard.size()==1?m_clipboard.first().fileName():QString::number(m_clipboard.size())+" elementi";}
 void FileManager::readClipboard(){
     auto *clipboard=QApplication::clipboard();if(!clipboard)return;const auto *data=clipboard->mimeData();m_clipboard.clear();
-    if(data){for(const auto &url:data->urls().mid(0,10000)){const auto validated=validatedUrl(url.toString(QUrl::FullyEncoded));if(validated.isValid())m_clipboard.append(validated);}m_clipboardCut=data->data("application/x-kde-cutselection")=="1";}
+    if(data){
+        const auto urls=data->urls();
+        if(urls.size()<=10000)for(const auto &url:urls){
+            const auto validated=validatedUrl(url.toString(QUrl::FullyEncoded));
+            // Never silently paste a subset of a mixed or oversized selection.
+            if(!validated.isValid()){m_clipboard.clear();break;}
+            m_clipboard.append(validated);
+        }
+        m_clipboardCut=!m_clipboard.isEmpty()&&data->data("application/x-kde-cutselection")=="1";
+    }
     else m_clipboardCut=false;
     emit clipboardChanged();
 }
 void FileManager::copySelected(bool cut){
     if(!hasSelection()||m_busy||inTrash())return;
+    if(selectedCount()>10000){notify("Seleziona al massimo 10.000 elementi per operazione oppure copia la cartella che li contiene.",true);return;}
     for(const auto &e:m_entries)if(m_selection.contains(e.path)&&!e.directory&&!e.regular&&!e.symlink){notify("La selezione contiene un dispositivo o un file speciale. Scegli file, cartelle o collegamenti.",true);return;}
     const auto urls=selectionUrls();auto *data=new QMimeData;data->setUrls(urls);data->setData("application/x-kde-cutselection",cut?"1":"0");
     QApplication::clipboard()->setMimeData(data);m_clipboard=urls;m_clipboardCut=cut;emit clipboardChanged();notify(cut?"Scegli la destinazione e premi Incolla.":"Selezione copiata negli appunti.");
@@ -432,6 +471,7 @@ void FileManager::copySelected(bool cut){
 void FileManager::paste(){if(m_busy||m_clipboard.isEmpty())return;QStringList urls;for(const auto &url:m_clipboard)urls.append(url.toString(QUrl::FullyEncoded));transferUrls(urls,m_clipboardCut);}
 void FileManager::transferUrls(const QStringList &values,bool move,const QString &destination){
     if(m_busy||inTrash())return;
+    if(values.size()>10000){notify("Il trasferimento contiene più di 10.000 elementi. Seleziona un gruppo più piccolo oppure la cartella che li contiene.",true);return;}
     const auto target=validatedUrl(destination.isEmpty()?m_folder:destination);if(!target.isValid()||target.scheme()=="trash")return;
     QList<QUrl> urls;
     for(const auto &value:values.mid(0,10000)){
@@ -450,20 +490,30 @@ void FileManager::transferUrls(const QStringList &values,bool move,const QString
     }
     if(urls.isEmpty())return;
     auto *job=move?KIO::move(urls,target,KIO::HideProgressInfo):KIO::copy(urls,target,KIO::HideProgressInfo);
-    startOperation(job,move?"Spostamento…":"Copia…",move?"Trasferimento completato.":"Copia completata.",move&&urls==m_clipboard);
+    startOperation(job,move?"Spostamento…":"Copia…",move?"Trasferimento completato.":"Copia completata.");
 }
-void FileManager::startOperation(KIO::Job *job,const QString &label,const QString &success,bool clearCut){
+void FileManager::startOperation(KIO::Job *job,const QString &label,const QString &success){
     configureJob(job);m_job=job;m_busy=true;m_progress=0;m_operation=label;emit stateChanged();
     connect(job,&KJob::percentChanged,this,[this,label](KJob *,unsigned long percent){m_progress=std::clamp(int(percent),0,100);m_operation=label+" "+QString::number(m_progress)+"%";emit stateChanged();});
-    const auto clipboardBefore=m_clipboard;
-    connect(job,&KJob::result,this,[this,success,clearCut,clipboardBefore](KJob *finished){
+    connect(job,&KJob::result,this,[this,success](KJob *finished){
         const bool ok=!finished->error();
-        if(ok&&clearCut&&m_clipboard==clipboardBefore){m_clipboard.clear();m_clipboardCut=false;QApplication::clipboard()->clear();emit clipboardChanged();}
+        // KIO's ClipboardUpdater follows successful moves and clears the cut
+        // flag. Keep that cross-application behavior: the destination can be
+        // copied again, while a newly copied unrelated selection is preserved.
+        // Competing with it by clearing a snapshot loses newer clipboard data.
         const auto text=ok?success:finished->error()==KJob::KilledJobError?QString("Operazione interrotta. Gli elementi già trasferiti restano nella destinazione; verifica entrambe le cartelle prima di riprovare."):QString("Operazione non completata: ")+finished->errorString();
         m_job=nullptr;finishOperation(ok,text);
     });
 }
-void FileManager::cancelOperation(){if(m_job)m_job->kill(KJob::EmitResult);}
+void FileManager::cancelOperation(){
+    if(m_job){m_job->kill(KJob::EmitResult);return;}
+    if(m_loading){
+        if(m_cancel)m_cancel->store(true);
+        ++m_generation;
+        if(m_listing){m_listing->disconnect(this);m_listing->kill();m_listing=nullptr;}
+        m_loading=false;notify("Lettura interrotta. Premi Aggiorna per riprovare.");emit stateChanged();
+    }
+}
 void FileManager::finishOperation(bool ok,const QString &text){m_busy=false;m_progress=0;m_operation.clear();notify(text,!ok);emit stateChanged();scan();}
 void FileManager::saveBookmarks(){QStringList paths;for(const auto &bookmark:m_bookmarks)paths.append(bookmark.toMap().value("path").toString());QSettings(settingsPath(),QSettings::IniFormat).setValue("places/bookmarks",paths);emit locationsChanged();}
 void FileManager::toggleBookmark(){if(m_folder.isEmpty())return;for(const auto &bookmark:m_bookmarks)if(bookmark.toMap().value("path")==m_folder){removeBookmark(m_folder);return;}if(m_bookmarks.size()>=40){notify("Puoi conservare fino a 40 cartelle preferite.",true);return;}m_bookmarks.append(QVariantMap{{"path",m_folder},{"name",title()},{"icon","folder"}});saveBookmarks();}

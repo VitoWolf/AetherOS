@@ -12,6 +12,7 @@ from pathlib import Path
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -23,10 +24,13 @@ p.add_argument('--output', type=Path, default=project / '.build/desktop-runtime-
 p.add_argument('--fixtures', type=Path, default=project / '.build/desktop-qa')
 p.add_argument('--keep', action='store_true')
 p.add_argument('--tcp-session', action='store_true', help='Use loopback TCP when the sandbox blocks AF_UNIX')
+p.add_argument('--opengl', action='store_true', help='Exercise real compositor thumbnails through OpenGL instead of the icon fallback')
 args = p.parse_args()
 out = args.output.resolve(); out.mkdir(parents=True, exist_ok=True)
 home = Path(tempfile.mkdtemp(prefix='rc5-desktop-home-'))
-stage = Path('/tmp/aether-desktop-stage/etc/skel')
+stage = Path('/etc/skel')
+if not (stage / '.config/aether/appearance.json').is_file():
+    stage = Path('/tmp/aether-desktop-stage/etc/skel')
 shutil.copytree(stage if stage.is_dir() else project / 'desktop/skel', home, dirs_exist_ok=True)
 for name in ('cache', 'runtime', 'state'):
     (home / name).mkdir(mode=0o700)
@@ -37,6 +41,9 @@ env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / '.config'),
            XDG_CURRENT_DESKTOP='KDE', KDE_SESSION_VERSION='6', XDG_SESSION_TYPE='x11',
            QT_QPA_PLATFORM='xcb', QT_QUICK_BACKEND='software', QT_QPA_PLATFORMTHEME='kde',
            KWIN_COMPOSE='O2', LIBGL_ALWAYS_SOFTWARE='1')
+if args.opengl:
+    env.pop('QT_QUICK_BACKEND', None)
+    env['QSG_RHI_BACKEND'] = 'opengl'
 children=[]; streams=[]
 
 def command(argv, timeout=15):
@@ -67,6 +74,19 @@ def layout(apply=False, **options):
 
 def screenshot(name):
     command([args.fixtures/'capture-screen',out/name])
+
+def stage_card_click(index, join=False):
+    rail = command(['xdotool','search','--name','^Aether Stage$']).splitlines()[0]
+    geometry = command(['xdotool','getwindowgeometry','--shell',rail])
+    values = dict(line.split('=',1) for line in geometry.splitlines() if '=' in line)
+    x = int(values['X']) + int(values['WIDTH']) // 2
+    y = int(values['Y']) + 30 + index * 116 + 54
+    command(['xdotool','mousemove',str(x),str(y)])
+    try:
+        if join: command(['xdotool','keydown','ctrl'])
+        command(['xdotool','click','1'])
+    finally:
+        if join: command(['xdotool','keyup','ctrl'])
 
 def inventory():
     return script('''var result=[];panels().forEach(function(p){p.currentConfigGroup=["Aether"];result.push({id:p.id,role:p.readConfig("role",""),screen:p.screen,height:p.height,location:p.location,widgets:p.widgetIds.map(function(id){var w=p.widgetById(id);return {id:w.id,type:w.type,geometry:w.geometry};})});});print(JSON.stringify(result));''')
@@ -108,6 +128,7 @@ try:
     launch(['/usr/lib/x86_64-linux-gnu/libexec/kglobalacceld'],'globalaccel.log')
     time.sleep(.8)
     launch(['plasmashell','--no-respawn'],'plasma.log')
+    (out/'plasmashell-dbus.txt').write_text(wait_for(lambda:command(['qdbus6','org.kde.plasmashell','/PlasmaShell']),'Plasma D-Bus'))
     wait_for(lambda:layout().get('recognized'),'Aether panels')
     time.sleep(2)
     before=inventory();(out/'panels-initial.json').write_text(json.dumps(before,indent=2))
@@ -152,26 +173,57 @@ try:
     states={item['caption']:item['minimized'] for item in stage_on}
     if states.get('QA Stage Browser') is not True or states.get('QA Stage Editor') is not False or states.get('QA Stage Mail') is not True:
         raise RuntimeError('Stage did not isolate application groups: '+json.dumps(stage_on))
-    command(['xdotool','windowactivate','--sync',ids[1]]);time.sleep(.4)
+    # Operate the actual compositor rail rather than activating a window via
+    # a backend-only shortcut: this catches transparent/non-clickable rails.
+    stage_card_click(1);time.sleep(.4)
     switched=inspect_windows('switched')
     states={item['caption']:item['minimized'] for item in switched}
     if states.get('QA Stage Browser') is not False or states.get('QA Stage Editor') is not True:
         raise RuntimeError('Stage did not switch groups: '+json.dumps(switched))
+    stage_card_click(1,join=True);time.sleep(.4)
+    joined=inspect_windows('joined');screenshot('stage-group-joined.png')
+    states={item['caption']:item['minimized'] for item in joined}
+    if states.get('QA Stage Browser') is not False or states.get('QA Stage Editor') is not False or states.get('QA Stage Mail') is not True:
+        raise RuntimeError('Stage did not join the selected real applications: '+json.dumps(joined))
+    # A covered rail hides inside its output, then reveals at that output's
+    # edge. Never slide its standalone window onto a neighbouring monitor.
+    command(['xdotool','mousemove','800','500'])
+    kwin_script('workspace.activeWindow.setMaximize(true,true);','maximize-stage.js');time.sleep(.4)
+    def rail_visible():
+        return bool(subprocess.run(['xdotool','search','--onlyvisible','--name','^Aether Stage$'],env=env,capture_output=True,text=True).stdout.strip())
+    if rail_visible(): raise RuntimeError('Stage rail stayed visible over a maximized window')
+    command(['xdotool','mousemove','2','500'])
+    wait_for(rail_visible,'Stage edge reveal')
+    rail=command(['xdotool','search','--onlyvisible','--name','^Aether Stage$']).splitlines()[0]
+    bounds=dict(line.split('=',1) for line in command(['xdotool','getwindowgeometry','--shell',rail]).splitlines() if '=' in line)
+    if int(bounds['X']) < 0 or int(bounds['X'])+int(bounds['WIDTH']) > 1600:
+        raise RuntimeError('Stage rail escaped its output: '+json.dumps(bounds))
+    screenshot('stage-edge-reveal.png')
+    kwin_script('workspace.activeWindow.setMaximize(false,false);','restore-stage.js');time.sleep(.4)
     command(['kwriteconfig6','--file','kwinrc','--group','Script-aether-stage','--key','active','--type','bool','false'])
     command(['qdbus6','org.kde.KWin','/KWin','reconfigure']);time.sleep(.5)
     stage_off=inspect_windows('off')
     states={item['caption']:item['minimized'] for item in stage_off}
     if states.get('QA Stage Browser') is not False or states.get('QA Stage Editor') is not False or states.get('QA Stage Mail') is not True:
         raise RuntimeError('Stage failed to restore only its own minimize state: '+json.dumps(stage_off))
+    original_geometry={item['caption']:item['geometry'] for item in stage_before}
+    for item in stage_off:
+        if item['geometry'] != original_geometry[item['caption']]:
+            raise RuntimeError('Stage did not restore untouched geometry: '+json.dumps(item))
     layout(True,stage=False)
     command(['aether-appearance','apply'])
     log=(out/'plasma.log').read_text()
     bad=[line for line in log.splitlines() if ('org.aetheros.' in line or 'QuickCenter' in line) and any(word in line for word in ('TypeError','ReferenceError','is not a type','Cannot assign','Expected token','Cannot read'))]
     if bad: raise RuntimeError('Widget errors: '+'\n'.join(bad))
-    result={'runtime':'Debian13 Qt6.8 Plasma6.3 real KWin/X11, software compositor',
+    missing_modules=sorted(set(re.findall(r'module "([^"]+)" is not installed',log)))
+    kwinlog=(out/'kwin.log').read_text()
+    errors=[line for line in kwinlog.splitlines() if 'aether-stage' in line and any(word in line for word in ('TypeError','ReferenceError','is not a type','Cannot assign','Expected token','Cannot read','Component failed'))]
+    if errors: raise RuntimeError('Stage QML errors: '+'\n'.join(errors))
+    result={'runtime':'Debian13 Qt6.8 Plasma6.3 KWin/X11, '+('OpenGL llvmpipe' if args.opengl else 'Qt Quick software fallback'),
             'macWindowsRoundTrip':'PASS','migrationIdempotency':'PASS','nativeWidgets':'PASS',
-            'stageFocusGroups':'PASS','stageRestoration':'PASS','stageBefore':stage_before,
-            'stageOn':stage_on,'stageSwitched':switched,'stageOff':stage_off,
+            'controlCenterModules':'UNAVAILABLE in SDK' if missing_modules else 'PASS', 'missingModules':missing_modules,
+            'stageFocusGroups':'PASS','stagePreviewClick':'PASS','stageJoinGesture':'PASS','stageEdgeReveal':'PASS','stageRestoration':'PASS','stageBefore':stage_before,
+            'stageOn':stage_on,'stageSwitched':switched,'stageJoined':joined,'stageOff':stage_off,
             'limits':['Isolated Xvfb desktop; physical GPU/battery not measured','Migration root guard not bypassed; exact Plasma JS executed with real D-Bus']}
     (out/'result.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result,indent=2))
 finally:

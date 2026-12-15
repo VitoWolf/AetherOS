@@ -30,8 +30,8 @@ FocusScope {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 20
-        spacing: 14
+        anchors.margins: 16
+        spacing: 10
         RowLayout {
             Layout.fillWidth: true
             ColumnLayout {
@@ -46,6 +46,13 @@ FocusScope {
                 PlasmaComponents.Label { text: i18n("Il tuo spazio, a portata di mano."); font.pixelSize: 11; opacity: 0.6 }
             }
             Item { Layout.fillWidth: true }
+            SymbolButton {
+                icon.name: "configure"
+                icon.color: Kirigami.Theme.textColor
+                flat: true
+                Accessible.name: i18n("Apri Impostazioni Aether")
+                onClicked: { if (applications.trigger(0, "", null)) center.dismiss(); }
+            }
             SymbolButton {
                 icon.name: "window-close"
                 icon.color: Kirigami.Theme.textColor
@@ -88,7 +95,7 @@ FocusScope {
                             background: GlassSurface { highlighted: center.stageEnabled || stageTile.hovered; border.width: stageTile.activeFocus ? 2 : 1 }
                             contentItem: ColumnLayout {
                                 spacing: 5
-                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 25; Layout.preferredHeight: 25; source: "view-grid"; color: center.stageEnabled ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor }
+                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 25; Layout.preferredHeight: 25; source: "aether-stage-symbolic"; isMask: true; roundToIconSize: false; color: center.stageEnabled ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor }
                                 PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: "Aether Stage"; font.pixelSize: 11; font.weight: Font.DemiBold }
                                 PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: center.stageEnabled ? i18n("Attivo") : i18n("Gruppi di finestre"); font.pixelSize: 10; opacity: 0.6 }
                             }
@@ -104,7 +111,7 @@ FocusScope {
                             background: GlassSurface { highlighted: displayTile.hovered; border.width: displayTile.activeFocus ? 2 : 1 }
                             contentItem: ColumnLayout {
                                 spacing: 5
-                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 25; Layout.preferredHeight: 25; source: "video-display" }
+                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 25; Layout.preferredHeight: 25; source: "aether-display-symbolic"; isMask: true; roundToIconSize: false }
                                 PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: i18n("Schermi"); font.pixelSize: 11; font.weight: Font.DemiBold }
                                 PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: i18n("Risoluzione e disposizione"); font.pixelSize: 10; opacity: 0.6 }
                             }
@@ -134,53 +141,7 @@ FocusScope {
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
                     }
-                    GridLayout {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 2
-                        columns: 3
-                        columnSpacing: 8
-                        rowSpacing: 8
-                        Repeater {
-                            model: applications
-                            delegate: PlasmaComponents.AbstractButton {
-                                id: applicationTile
-                                required property int index
-                                required property var model
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 1
-                                implicitHeight: 74
-                                hoverEnabled: true
-                                Accessible.name: model.display
-                                Accessible.description: model.description
-                                onClicked: { if (applications.trigger(index, "", null)) center.dismiss(); }
-                                background: GlassSurface {
-                                    highlighted: applicationTile.hovered || applicationTile.down
-                                    border.width: applicationTile.activeFocus ? 2 : 1
-                                    border.color: applicationTile.activeFocus ? Kirigami.Theme.highlightColor : center.tint(Kirigami.Theme.textColor, 0.08)
-                                }
-                                contentItem: ColumnLayout {
-                                    spacing: 5
-                                    Kirigami.Icon {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        Layout.preferredWidth: 28
-                                        Layout.preferredHeight: 28
-                                        source: applicationTile.model.decoration
-                                        Accessible.ignored: true
-                                    }
-                                    PlasmaComponents.Label {
-                                        Layout.fillWidth: true
-                                        text: applicationTile.model.display.replace(/^Aether\s+|\s+Aether$/gi, "").replace("Centro di controllo", "Impostazioni")
-                                        textFormat: Text.PlainText
-                                        horizontalAlignment: Text.AlignHCenter
-                                        font.pixelSize: 10
-                                        wrapMode: Text.Wrap
-                                        maximumLineCount: 2
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                            }
-                        }
-                    }
+
                 }
             }
         }
@@ -199,6 +160,10 @@ FocusScope {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     text: modelData.title
+                    icon.name: modelData.icon
+                    icon.color: Kirigami.Theme.textColor
+                    icon.width: 14
+                    icon.height: 14
                     flat: true
                     font.pixelSize: 10
                     enabled: KConfig.KAuthorized.authorizeControlModule(modelData.kcm)

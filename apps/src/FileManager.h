@@ -13,6 +13,7 @@
 #include <atomic>
 #include <memory>
 class KJob;
+class QWindow;
 namespace KIO { class Job; class ListJob; }
 
 // A user-session browser: bounded local scans, KIO transactions and network
@@ -58,6 +59,7 @@ public:
     struct Entry { QString name,path,url,kind,icon,mime; bool directory=false,symlink=false,regular=false,hidden=false; qint64 size=0,modified=0; };
     explicit FileManager(QObject *parent=nullptr);
     ~FileManager() override;
+    void setWindow(QWindow *window);
     int rowCount(const QModelIndex &parent={}) const override;
     QVariant data(const QModelIndex &index,int role) const override;
     QHash<int,QByteArray> roleNames() const override;
@@ -92,7 +94,7 @@ public:
     bool hasClipboard() const { return !m_clipboard.isEmpty(); }
     QString operation() const { return m_operation; }
     int progress() const { return m_progress; }
-    bool cancellable() const { return m_busy&&m_job; }
+    bool cancellable() const { return (m_busy&&m_job)||m_loading; }
     QString previewText() const { return m_previewText; }
     Q_INVOKABLE bool navigate(const QString &path);
     Q_INVOKABLE void openLocations(const QStringList &paths);
@@ -154,7 +156,7 @@ private:
     void updateWatch();
     void readClipboard();
     void configureJob(KIO::Job *job);
-    void startOperation(KIO::Job *job,const QString &title,const QString &success,bool clearCut=false);
+    void startOperation(KIO::Job *job,const QString &title,const QString &success);
     void finishOperation(bool success,const QString &message);
     QList<QUrl> selectionUrls() const;
     void updatePreview();
@@ -175,5 +177,6 @@ private:
     std::shared_ptr<std::atomic_bool> m_cancel;
     QPointer<KIO::ListJob> m_listing;
     QPointer<KJob> m_job;
+    QPointer<QWindow> m_window;
     quint64 m_generation=0;
 };

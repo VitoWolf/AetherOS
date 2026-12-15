@@ -90,7 +90,6 @@ libpam-systemd
 # Native applications and integration
 firefox-esr
 firefox-esr-l10n-it
-dolphin
 konsole
 gwenview
 kate

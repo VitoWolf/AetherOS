@@ -1,7 +1,7 @@
 [Unit]
 Description=Adapt Aether desktop effects to the selected power profile
 PartOf=graphical-session.target
-After=graphical-session.target
+After=graphical-session.target plasma-plasmashell.service plasma-kwin_wayland.service plasma-kwin_x11.service
 
 [Service]
 Type=oneshot

@@ -128,7 +128,7 @@ class MaintenanceTests(unittest.TestCase):
             self.assertFalse(state["updates"]["aether_release_repository"])
             write.assert_not_called()
 
-    def test_polkit_actions_require_admin_on_active_local_session(self):
+    def test_polkit_only_readonly_access_status_is_prompt_free_by_default(self):
         config = Path(__file__).resolve().parents[1] / "config"
         actions = []
         for policy in config.glob("*.policy"):
@@ -137,16 +137,20 @@ class MaintenanceTests(unittest.TestCase):
                 defaults = action.find("defaults")
                 self.assertEqual(defaults.findtext("allow_any"), "no")
                 self.assertEqual(defaults.findtext("allow_inactive"), "no")
-                expected = "auth_admin" if action.attrib["id"] in (
-                    "org.aetheros.system.set-access", "org.aetheros.system.set-password") else "auth_admin_keep"
+                expected = {"org.aetheros.system.access-status": "yes",
+                            "org.aetheros.system.set-access": "auth_admin",
+                            "org.aetheros.system.set-password": "auth_admin"}.get(action.attrib["id"], "auth_admin_keep")
                 self.assertEqual(defaults.findtext("allow_active"), expected)
                 annotations = {item.attrib["key"]: item.text for item in action.findall("annotate")}
                 self.assertIn(annotations.get("org.freedesktop.policykit.exec.path"), ["/usr/bin/aether-power", "/usr/bin/aether-system"])
                 self.assertIn(annotations.get("org.freedesktop.policykit.exec.argv1"), ["apply", "refresh", "upgrade", "snapshot", "clean-cache", "remove-snapshot",
                                                                                      "set-automation", "upgrade-aether", "rollback-aether",
-                                                                                     "set-access", "set-password"])
+                                                                                     "set-access", "set-password", "access"])
+                if expected == "yes":
+                    self.assertEqual(annotations["org.freedesktop.policykit.exec.path"], "/usr/bin/aether-system")
+                    self.assertEqual(annotations["org.freedesktop.policykit.exec.argv1"], "access")
                 actions.append(action.attrib["id"])
-        self.assertEqual(len(actions), 11)
+        self.assertEqual(len(actions), 12)
 
     def test_all_privileged_entry_points_use_isolated_python(self):
         root = Path(__file__).resolve().parents[1]

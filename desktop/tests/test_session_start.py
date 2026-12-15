@@ -20,7 +20,7 @@ class SessionStartTests(unittest.TestCase):
                 'aether-appearance': 'printf "appearance\\n" >> "$QA_CALLS"\nexit 1\n',
                 'aether-desktop-migrate': 'printf "fallback-migration\\n" >> "$QA_CALLS"\n',
                 'systemctl': ('printf "systemctl %s\\n" "$*" >> "$QA_CALLS"\n'
-                              'case "$*" in *aether-desktop-migration.service*) exit '
+                              'case "$*" in *aether-desktop-migration.service*|*aether-appearance.service*) exit '
                               + ('0' if service_available else '1') + ';; esac\n'),
             }
             for name, body in commands.items():
@@ -37,13 +37,15 @@ class SessionStartTests(unittest.TestCase):
                                     env={**os.environ, 'PATH': str(root) + ':/usr/bin:/bin',
                                          'QA_CALLS': str(log)})
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn('applicazione iniziale del tema rinviata', result.stderr)
+            if not service_available:
+                self.assertIn('applicazione iniziale del tema rinviata', result.stderr)
             return log.read_text().splitlines()
 
     def test_theme_failure_still_starts_retried_migration_service(self):
         calls = self.run_start(service_available=True)
         self.assertIn('systemctl --user start aether-appearance.path', calls)
-        self.assertIn('appearance', calls)
+        self.assertIn('systemctl --user start --no-block aether-appearance.service', calls)
+        self.assertNotIn('appearance', calls)
         self.assertIn('systemctl --user start --no-block aether-desktop-migration.service', calls)
         self.assertNotIn('fallback-migration', calls)
 

@@ -52,6 +52,7 @@ PlasmoidItem {
                 height: width
                 source: launcherButton.inDock ? "aether-launchpad" : "aether"
                 smooth: true
+                                roundToIconSize: false
                 Behavior on width { NumberAnimation { duration: launcherButton.duration; easing.type: Easing.OutCubic } }
                 Behavior on anchors.bottomMargin { NumberAnimation { duration: launcherButton.duration; easing.type: Easing.OutCubic } }
             }

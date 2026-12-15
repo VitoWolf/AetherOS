@@ -107,7 +107,12 @@ Implemented file operations run as the signed-in user:
   the app never passes an unconditional overwrite flag. An interrupted multi-file
   transfer can retain already completed files, and the UI explicitly says so.
 - The system URL clipboard interoperates with other applications, including the
-  KDE cut-selection flag. Native URL drag/drop supports copies and explicit moves.
+  KDE cut-selection flag. A successful cut follows the moved files to their
+  destination and becomes a copy selection, as in the other KIO applications;
+  a newer unrelated clipboard selection is preserved. Operations accept up to
+  10,000 selected items and never silently transfer only the first part of a
+  larger or unsupported mixed selection. Whole folders can still be transferred
+  recursively. Native URL drag/drop supports copies and explicit moves.
   A destination inside its source directory is rejected before transfer.
 - Move to Trash after confirmation; unsupported Trash never silently becomes a
   permanent deletion. Browse and restore Trash within the same Aether window.
@@ -173,8 +178,8 @@ copy is explicitly reported as partial.
 ## Build
 
 Build packages: `cmake ninja-build g++ qt6-base-dev qt6-declarative-dev
-libkf6kio-dev libkf6solid-dev`. Tests need `dbus-run-session` and KIO workers.
-File runtime includes `kio kio-extras kio-fuse`, Qt Widgets and KF6 KIO/Solid.
+libkf6kio-dev libkf6solid-dev libkf6guiaddons-dev`. Tests need `dbus-run-session` and KIO workers.
+File runtime includes `kio6 kio-extras kio-fuse`, Qt Widgets and KF6 KIO/Solid.
 SMB availability depends on the installed KIO SMB worker and reachable server;
 SFTP uses the system SSH stack. No network test substitutes a real NAS login.
 Optional compositor blur integration: `libkf6windowsystem-dev`.

@@ -291,10 +291,14 @@ performed. `aether-power doctor` includes this hardware object.
 
 ## RC5 personal access and account password
 
-`aether-system access --json` is read-only and returns the invoking account's
-settings. `available` requires a local active administrator session. It does
-not itself authorize anything; each mutation still goes through polkit and
-the backend validates the initiating `PKEXEC_UID`.
+`pkexec /usr/bin/aether-system access --json` is read-only and returns the
+invoking account's settings without an authentication prompt in an active
+local session. Its dedicated `org.aetheros.system.access-status` action grants
+only this fixed read: the caller cannot select a different UID or path.
+Elevation is needed to verify the matching rule inside Debian's private
+`root:polkitd 0750` rules directory; the directory's permissions stay unchanged.
+`available` requires a local active administrator session. The query does not
+authorize any mutation; those keep their own polkit actions and caller checks.
 
 | Field | Meaning |
 | --- | --- |
@@ -304,7 +308,8 @@ the backend validates the initiating `PKEXEC_UID`.
 | `available` | Administrator in an active local user session |
 | `scope` | Italian list of the classes of operations covered |
 | `password_state` | `set`, `unset`, `locked`, `unknown`; no password hash returned |
-| `passwordless_local` | Installer-created local passwordless login; hash remains locked |
+| `passwordless_local` | Actual presence of this account's SDDM/KDE passwordless exception |
+| `access_repair_required` | Stored preference and actual local authentication need reconciliation; read `message` |
 | `autologin` | Effective SDDM autologin configuration for the current account |
 | `message` | Human-readable Italian explanation |
 
@@ -329,3 +334,12 @@ Pkexec cancellation/denial may terminate before the helper (exit 126/127).
 After setting a password, the per-user SDDM/KDE passwordless exceptions are
 removed. Personal authorization and autologin remain the user's existing
 choices. No periodic service or polling loop is introduced.
+
+The helper prepares and removes the account's PAM exceptions before changing
+the credential, restoring the original files if preparation fails. After a
+timeout or failed password utility, a usable password is never paired with a
+restored no-password bypass. A failed final state save is reported explicitly;
+read-only status checks actual local exceptions and a retry is supported. KDE
+may supply its PAM configuration under `/usr/lib/pam.d`; only a generated
+`/etc/pam.d` override is changed. Removing an unchanged override returns control
+to the current vendor file, while unrelated administrator edits are retained.

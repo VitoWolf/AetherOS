@@ -149,6 +149,19 @@ class InstalledAccount(unittest.TestCase):
                 run.assert_not_called()
                 path.write_text(before)
 
+    def test_debian13_kde_vendor_pam_is_overridden_without_modifying_package_file(self):
+        local = self.root / "etc/pam.d/kde"
+        vendor = self.root / "usr/lib/pam.d/kde"
+        vendor.parent.mkdir(parents=True)
+        original = local.read_text()
+        local.rename(vendor)
+        with mock.patch.object(installer, "chroot"), mock.patch.object(installer.os, "chown"):
+            installer.configure_target_account(self.root, "vito", "passwordless")
+        self.assertEqual(vendor.read_text(), original)
+        self.assertIn("uid = 1000 user = vito", local.read_text())
+        state = json.loads((self.root / "var/lib/aether-system/access/1000.json").read_text())
+        self.assertEqual(len(state["pam_vendor_hashes"]["kde"]), 64)
+
 
 class QtAccountProfile(unittest.TestCase):
     def test_calamares_widget_names_follow_profile_when_polished(self):

@@ -2,6 +2,7 @@
 import contextlib
 import ctypes
 import ctypes.util
+import hashlib
 import importlib.util
 import io
 import json
@@ -101,6 +102,7 @@ class AccountState(unittest.TestCase):
             return os.stat_result(fields)
         for patch in (mock.patch.object(access, "RULES", self.root / "rules"),
                       mock.patch.object(access, "PAM", self.root / "pam"),
+                      mock.patch.object(access, "VENDOR_PAM", self.root / "vendor-pam"),
                       mock.patch.object(access.os, "fstat", side_effect=root_fstat),
                       mock.patch.object(access, "checked_caller", return_value=self.account),
                       mock.patch.object(access, "active_local", return_value=True),
@@ -134,6 +136,32 @@ class AccountState(unittest.TestCase):
         data["user"] = "old-user"
         state.write_text(json.dumps(data))
         self.assertFalse(access.status(self.core, self.account)["personal"])
+
+    def test_readonly_status_uses_own_pkexec_identity_and_preserves_every_file(self):
+        access.set_mode(self.core, "personal")
+        before = {str(path): path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
+        with mock.patch.object(access, "identity", return_value=self.account) as identity, \
+             mock.patch.object(self.core, "atomic_write", wraps=self.core.atomic_write) as write:
+            result = access.query_status(self.core)
+        identity.assert_called_once_with(self.core, privileged=True)
+        write.assert_not_called()
+        self.assertEqual(result["uid"], self.account.pw_uid)
+        self.assertTrue(result["personal"])
+        self.assertEqual(before, {str(path): path.read_bytes() for path in self.root.rglob("*") if path.is_file()})
+
+    def test_readonly_status_for_nonadmin_never_enables_access_and_inactive_is_rejected(self):
+        with mock.patch.object(access, "identity", return_value=self.account), \
+             mock.patch.object(access, "is_admin", return_value=False):
+            result = access.query_status(self.core)
+        self.assertFalse(result["available"])
+        self.assertEqual(result["mode"], "standard")
+        self.assertFalse(self.core.STATE_DIR.exists())
+        with mock.patch.object(access, "identity", return_value=self.account), \
+             mock.patch.object(access, "active_local", return_value=False), \
+             mock.patch.object(access, "owned_text") as read:
+            with self.assertRaisesRegex(AccessError, "sessione locale attiva"):
+                access.query_status(self.core)
+        read.assert_not_called()
 
     def test_revocation_without_password_cannot_strand_account(self):
         access.set_mode(self.core, "personal")
@@ -204,11 +232,124 @@ class AccountState(unittest.TestCase):
                 self.assertNotIn("secret-not-json", str(caught.exception))
                 run.assert_not_called()
 
+    def test_password_change_removes_only_unmodified_vendor_pam_overrides(self):
+        access.set_mode(self.core, "personal")
+        state, _ = access.paths(self.core, 1000)
+        saved = json.loads(state.read_text())
+        original = "@include common-auth\n"
+        saved.update(passwordless_local=True, pam_vendor_hashes={
+            name: hashlib.sha256(original.encode()).hexdigest() for name in ("sddm", "kde")})
+        state.write_text(json.dumps(saved))
+        access.PAM.mkdir()
+        access.VENDOR_PAM.mkdir()
+        for name in ("sddm", "kde"):
+            (access.VENDOR_PAM / name).write_text(original + "# new vendor revision\n")
+            content = access.local_pam_text(original, "vito", 1000, True)
+            if name == "sddm":
+                content += "# administrator change\n"
+            (access.PAM / name).write_text(content)
+        with mock.patch.object(access.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+            access.set_password(self.core, io.StringIO(json.dumps({"password": "abcd"})))
+        self.assertFalse((access.PAM / "kde").exists())
+        self.assertEqual((access.PAM / "sddm").read_text(), original + "# administrator change\n")
+        self.assertIn("new vendor revision", (access.VENDOR_PAM / "kde").read_text())
+
+    def test_vendor_pam_is_used_only_when_no_local_override_exists(self):
+        access.VENDOR_PAM.mkdir()
+        (access.VENDOR_PAM / "kde").write_text("@include common-auth\n")
+        self.assertEqual(access.local_pam_source(self.core, "kde"), ("@include common-auth\n", True))
+        access.PAM.mkdir()
+        (access.PAM / "kde").write_text("# local setting\n@include common-auth\n")
+        self.assertEqual(access.local_pam_source(self.core, "kde"), ("# local setting\n@include common-auth\n", False))
+
+    def passwordless_fixture(self, vendor=False):
+        access.set_mode(self.core, "personal")
+        state, _ = access.paths(self.core, 1000)
+        saved = json.loads(state.read_text())
+        saved["passwordless_local"] = True
+        original = "@include common-auth\n"
+        if vendor:
+            access.VENDOR_PAM.mkdir()
+            saved["pam_vendor_hashes"] = {name: hashlib.sha256(original.encode()).hexdigest()
+                                         for name in ("sddm", "kde")}
+        state.write_text(json.dumps(saved))
+        access.PAM.mkdir()
+        for name in ("sddm", "kde"):
+            if vendor:
+                (access.VENDOR_PAM / name).write_text(original)
+            (access.PAM / name).write_text(access.local_pam_text(original, "vito", 1000, True))
+        return state
+
+    def test_failed_pam_write_restores_both_services_before_any_password_change(self):
+        state = self.passwordless_fixture()
+        originals = {name: (access.PAM / name).read_text() for name in ("sddm", "kde")}
+        atomic = self.core.atomic_write
+        def fail_second_change(path, content):
+            if path == access.PAM / "kde" and "Aether local passwordless" not in content:
+                raise OSError("simulated full filesystem")
+            atomic(path, content)
+        self.core.atomic_write = fail_second_change
+        with mock.patch.object(access.subprocess, "run") as run:
+            with self.assertRaisesRegex(AccessError, "Accesso locale ripristinato"):
+                access.set_password(self.core, io.StringIO('{"password":"abcd"}'))
+            run.assert_not_called()
+        for name, content in originals.items():
+            self.assertEqual((access.PAM / name).read_text(), content)
+        self.assertTrue(json.loads(state.read_text())["passwordless_local"])
+
+    def test_failed_password_change_restores_passwordless_access_if_still_locked(self):
+        self.passwordless_fixture()
+        with mock.patch.object(access.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)), \
+             mock.patch.object(access, "password_state", return_value="locked"):
+            with self.assertRaisesRegex(AccessError, "non concluso"):
+                access.set_password(self.core, io.StringIO('{"password":"abcd"}'))
+            report = access.status(self.core, self.account)
+        self.assertTrue(report["passwordless_local"])
+        self.assertFalse(report["access_repair_required"])
+        for name in ("sddm", "kde"):
+            self.assertIn(access.pam_line("vito", 1000), (access.PAM / name).read_text())
+
+    def test_timeout_after_password_changed_never_restores_a_password_bypass(self):
+        self.passwordless_fixture()
+        def time_out(argv, **kwargs):
+            for name in ("sddm", "kde"):
+                self.assertNotIn(access.pam_line("vito", 1000), (access.PAM / name).read_text())
+            raise subprocess.TimeoutExpired(argv, 30)
+        with mock.patch.object(access.subprocess, "run", side_effect=time_out):
+            with self.assertRaisesRegex(AccessError, "non concluso"):
+                access.set_password(self.core, io.StringIO('{"password":"abcd"}'))
+        report = access.status(self.core, self.account)
+        self.assertFalse(report["passwordless_local"])
+        self.assertTrue(report["access_repair_required"])
+        self.assertEqual(report["password_state"], "set")
+
+    def test_failed_state_save_has_no_bypass_and_retry_handles_removed_vendor_override(self):
+        state = self.passwordless_fixture(vendor=True)
+        atomic = self.core.atomic_write
+        def fail_state(path, content):
+            if path == state:
+                raise OSError("simulated read-only state directory")
+            atomic(path, content)
+        self.core.atomic_write = fail_state
+        with mock.patch.object(access.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)):
+            with self.assertRaisesRegex(AccessError, "password è aggiornata"):
+                access.set_password(self.core, io.StringIO('{"password":"abcd"}'))
+            report = access.status(self.core, self.account)
+            self.assertFalse(report["passwordless_local"])
+            self.assertTrue(report["access_repair_required"])
+            self.assertFalse((access.PAM / "kde").exists())
+            self.core.atomic_write = atomic
+            report = access.set_password(self.core, io.StringIO('{"password":"abcd"}'))
+        self.assertFalse(report["passwordless_local"])
+        self.assertFalse(report["access_repair_required"])
+
 
 class CallerValidation(unittest.TestCase):
-    def test_setters_require_privilege_before_identity_or_input(self):
+    def test_policy_query_and_setters_require_privilege_before_identity_or_input(self):
         core = SimpleNamespace(SystemError=AccessError, require_root=mock.Mock(side_effect=AccessError("root required")))
         with mock.patch.object(access.pwd, "getpwuid") as lookup:
+            with self.assertRaises(AccessError):
+                access.query_status(core)
             with self.assertRaises(AccessError):
                 access.set_mode(core, "personal")
             with self.assertRaises(AccessError):

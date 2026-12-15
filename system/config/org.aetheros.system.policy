@@ -2,6 +2,15 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
   <vendor>Aether OS</vendor>
+  <action id="org.aetheros.system.access-status">
+    <description>Read this account's personal-computer permissions</description>
+    <description xml:lang="it">Leggi le preferenze di accesso del tuo account</description>
+    <message>Read only the permissions and login preferences of the active local account.</message>
+    <message xml:lang="it">Consulta le autorizzazioni e le preferenze di accesso del tuo account locale.</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/aether-system</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">access</annotate>
+  </action>
   <action id="org.aetheros.system.refresh">
     <description>Refresh the available software updates</description>
     <description xml:lang="it">Controlla gli aggiornamenti software disponibili</description>

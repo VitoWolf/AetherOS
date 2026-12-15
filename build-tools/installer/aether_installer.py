@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import html
+import hashlib
 import importlib.util
 import json
 import os
@@ -143,9 +144,15 @@ def configure_target_account(root, user, mode):
                (str(gid) == row[2] or user in row[3].split(",")) for row in groups):
         raise InstallerError("L'account personale deve appartenere al gruppo amministratori.")
     changes = []
+    vendor_hashes = {}
     for service in ("sddm", "kde"):
         relative = f"etc/pam.d/{service}"
-        changes.append((relative, access.local_pam_text(target(root, relative).read_text(), user, uid, True)))
+        local = target(root, relative)
+        source = local if local.exists() else target(root, f"usr/lib/pam.d/{service}")
+        original = source.read_text()
+        if source != local:
+            vendor_hashes[service] = hashlib.sha256(original.encode()).hexdigest()
+        changes.append((relative, access.local_pam_text(original, user, uid, True)))
     import configparser
     sddm = configparser.ConfigParser(interpolation=None)
     sddm.read_string(target(root, "etc/sddm.conf").read_text())
@@ -166,7 +173,8 @@ def configure_target_account(root, user, mode):
     write(root, f"etc/polkit-1/rules.d/40-aether-personal-{uid}.rules", access.render_rule(user, uid))
     write(root, f"var/lib/aether-system/access/{uid}.json", json.dumps({
         "schema": 1, "mode": "personal", "user": user, "uid": uid,
-        "passwordless_local": True, "source": "installer-explicit-choice"}, indent=2) + "\n")
+        "passwordless_local": True, "pam_vendor_hashes": vendor_hashes,
+        "source": "installer-explicit-choice"}, indent=2) + "\n")
     write(root, "etc/sddm.conf.d/90-aether-personal.conf",
           f"[Autologin]\nUser={user}\nSession=plasma.desktop\nRelogin=true\n")
     relative = home.lstrip("/") + "/.config/kscreenlockerrc"

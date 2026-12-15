@@ -28,6 +28,10 @@ for only `sddm` and `kde`, locks the ordinary password, and saves the personal
 polkit opt-in. The shared PAM stack, SSH and sudo are unchanged. Aether Control's
 `set-password` command can later set a 4–128 character password and remove those
 two local exceptions. The complete contract is in `system/ACCESS.it.md`.
+Debian 13 ships SDDM PAM in `/etc/pam.d`, but KDE's service is also supported
+in `/usr/lib/pam.d`. The latter receives a local override, without modifying
+the vendor file. An unchanged generated override is removed when a password
+is set so future vendor PAM updates remain effective.
 
 The `0990-aether-session` boot hook enables the ephemeral Live account without
 a password to remember and adds an exact installer action for the active local
@@ -175,9 +179,11 @@ snapshot limitation is shown by the power/system API. Small swap is the default;
 no swap or a hibernation-sized swap partition can be selected. Selecting swap
 does not certify resume reliability.
 
-Password minimum is eight characters, root login is disabled, automatic login
-is initially unchecked, no destructive partition choice is preselected and the
-final install confirmation remains enabled. Legacy BIOS and x86-64 UEFI are
+The password profile accepts 4–128 characters, with root login disabled and
+automatic login initially unchecked. The explicit passwordless profile uses
+the per-account local login and personal permissions described above. No
+destructive partition choice is preselected and the final install confirmation
+remains enabled. Legacy BIOS and x86-64 UEFI are
 configured; 32-bit UEFI is explicitly unsupported by this image. Disk encryption
 uses the upstream GRUB-compatible LUKS1 setting. Actual encrypted installs and
 Secure Boot still require end-to-end testing on the target boot path.

@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import configparser
 import importlib.util
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -32,9 +33,12 @@ def main():
     access = core.access_module()
     if not access.is_admin(account):
         raise RuntimeError("The Live account is not an administrator")
+    vendor_hashes = {}
     for service in ("sddm", "kde"):
         path = Path("/etc/pam.d") / service
-        content = access.owned_text(core, path)
+        content, vendor = access.local_pam_source(core, service)
+        if vendor:
+            vendor_hashes[service] = hashlib.sha256(content.encode()).hexdigest()
         core.atomic_write(path, access.local_pam_text(content, user, account.pw_uid, True))
     # No public default password to remember. The ephemeral Live system does
     # not run sshd; its per-service local login and signed installer are usable.
@@ -43,7 +47,7 @@ def main():
                    stderr=subprocess.DEVNULL, timeout=15, check=True)
     state, rule = access.paths(core, account.pw_uid)
     core.atomic_write(state, json.dumps({"schema": 1, "uid": account.pw_uid, "user": user,
-                                        "mode": "personal", "passwordless_local": True,
+                                        "mode": "personal", "passwordless_local": True, "pam_vendor_hashes": vendor_hashes,
                                         "source": "ephemeral-live-session"}, indent=2) + "\n")
     core.atomic_write(rule, access.render_rule(user, account.pw_uid))
     installer_rule = (

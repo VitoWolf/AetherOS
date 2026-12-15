@@ -15,9 +15,9 @@ int main(int argc, char **argv)
     }
     int cases = 0;
     for (int argument = 1; argument < argc; ++argument) {
-        for (const QString &prefix : {QString(), QStringLiteral("floating")}) {
+        for (const QString &prefix : {QString(), QStringLiteral("floating"), QStringLiteral("north"), QStringLiteral("south"), QStringLiteral("east"), QStringLiteral("west")}) {
             for (const qreal ratio : {1.0, 1.05, 1.25, 2.0}) {
-                for (const QSizeF size : {QSizeF(500, 68), QSizeF(1440, 40)}) {
+                for (const QSizeF size : {QSizeF(500, 84), QSizeF(1440, 84)}) {
                     KSvg::FrameSvg frame;
                     frame.setImagePath(QString::fromLocal8Bit(argv[argument]));
                     frame.setElementPrefix(prefix);

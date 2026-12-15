@@ -10,6 +10,6 @@
     "Authors": [{"Name": "Aether OS contributors"}],
     "EnabledByDefault": false
   },
-  "X-Plasma-API": "javascript",
-  "X-Plasma-MainScript": "code/main.js"
+  "X-Plasma-API": "declarativescript",
+  "X-Plasma-MainScript": "ui/main.qml"
 }

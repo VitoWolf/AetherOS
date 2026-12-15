@@ -95,8 +95,9 @@ Questa scelta non modifica password di rete/NAS, sudo o accessi remoti.
 
 Il sistema include programmi mantenuti dai rispettivi progetti: Firefox ESR,
 Konsole, Kate, Gwenview, Okular, Ark, Elisa, Discover e KDE Connect.
-Dolphin può rimanere installato come dipendenza: il catalogo e i collegamenti
-Aether espongono un solo gestore file, Aether File.
+La nuova ISO non installa Dolphin esplicitamente. Su un aggiornamento può
+rimanere il pacchetto precedente: catalogo, Dock e apertura delle cartelle
+espongono un solo gestore, Aether File.
 Le parti originali non sostituiscono il kernel Linux, il compositor KWin o
 l'implementazione di sicurezza e aggiornamento di Debian.
 

@@ -196,6 +196,10 @@ def configure_native_apps(data_dir: Path, source: Path = Path("/usr/share")) -> 
             return
     atomic_text(target, PRESENTATION_MARKER + service.read_text(encoding="utf-8"))
     run(["xdg-mime", "default", "org.aetheros.Files.desktop", "inode/directory"])
+    for mime in ("x-scheme-handler/smb", "x-scheme-handler/sftp"):
+        previous = run(["xdg-mime", "query", "default", mime])
+        if previous in ("", "org.kde.dolphin.desktop", "org.aetheros.Files.desktop"):
+            run(["xdg-mime", "default", "org.aetheros.Files.desktop", mime])
     for name in ("org.kde.dolphin.desktop", "org.kde.konsole.desktop"):
         original = source / "applications" / name
         destination = data_dir / "applications" / name
@@ -223,6 +227,14 @@ def configure_terminal(config_dir: Path) -> None:
     settings.read(config_dir / "konsolerc", encoding="utf-8")
     if settings.get("Desktop Entry", "DefaultProfile", fallback="") not in ("", "Aether.profile", "AetherDark.profile"):
         return
+    profile = "Aether.profile"
+    try:
+        prefs = json.loads((config_dir / "aether/appearance.json").read_text(encoding="utf-8"))
+        if prefs.get("scheme") in ("dark", "oled"):
+            profile = "AetherDark.profile"
+    except (OSError, ValueError, AttributeError):
+        pass
+    run(["kwriteconfig6", "--file", "konsolerc", "--group", "Desktop Entry", "--key", "DefaultProfile", profile])
     for group, key, value in (("KonsoleWindow", "ShowMenuBarByDefault", "false"),
                               ("MainWindow", "MenuBar", "Disabled")):
         run(["kwriteconfig6", "--file", "konsolerc", "--group", group, "--key", key, value])

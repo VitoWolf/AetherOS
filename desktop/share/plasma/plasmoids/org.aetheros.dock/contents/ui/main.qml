@@ -59,12 +59,17 @@ PlasmoidItem {
     }
     Connections {
         target: tasks
-        function onCountChanged() {
+        function invalidateSelection() {
             root.expanded = false;
             contextMenu.close();
             root.selectedIndex = -1;
             root.selectedTask = null;
         }
+        function onCountChanged() { invalidateSelection(); }
+        function onModelReset() { invalidateSelection(); }
+        function onRowsRemoved() { invalidateSelection(); }
+        function onRowsMoved() { invalidateSelection(); }
+        function onLayoutChanged() { invalidateSelection(); }
     }
     function activate(index, data, forceNew) {
         if (index < 0) return;
@@ -99,6 +104,7 @@ PlasmoidItem {
         Flickable {
             id: viewport
             anchors.fill: parent
+            anchors.topMargin: root.windowsLayout ? 0 : -16
             contentWidth: taskRow.width
             contentHeight: height
             clip: contentWidth > width
@@ -106,7 +112,8 @@ PlasmoidItem {
             flickableDirection: Flickable.HorizontalFlick
             Row {
                 id: taskRow
-                height: viewport.height
+                y: root.windowsLayout ? 0 : 16
+                height: strip.height
                 Repeater {
                     id: taskRepeater
                     model: tasks
@@ -121,6 +128,11 @@ PlasmoidItem {
                         readonly property string title: model.AppName || model.display || i18n("Applicazione")
                         property real lift: 0
                         activeFocusOnTab: true
+                        onActiveFocusChanged: if (activeFocus) {
+                            if (x < viewport.contentX) viewport.contentX = x;
+                            else if (x + width > viewport.contentX + viewport.width)
+                                viewport.contentX = Math.min(Math.max(0, viewport.contentWidth - viewport.width), x + width - viewport.width);
+                        }
                         Accessible.role: Accessible.Button
                         Accessible.name: title
                         Accessible.description: model.IsLauncher ? i18n("Apri applicazione") : model.IsGroupParent ? i18n("Mostra le finestre dell'applicazione") : model.display
@@ -166,6 +178,7 @@ PlasmoidItem {
                                 source: task.model.decoration
                                 active: false
                                 smooth: true
+                                roundToIconSize: false
                                 Accessible.ignored: true
                                 Behavior on width { NumberAnimation { duration: root.duration; easing.type: Easing.OutCubic } }
                                 Behavior on anchors.bottomMargin { NumberAnimation { duration: root.duration; easing.type: Easing.OutCubic } }

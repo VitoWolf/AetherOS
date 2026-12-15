@@ -57,9 +57,12 @@ assert.equal(get(dock,'org.aetheros.quickcenter'),undefined);
 const restoredMenu=all.find(p=>p.screen===0&&config(p,['Aether'],'role')==='menu');assert.ok(restoredMenu);
 assert.deepEqual(Array.from(config(get(restoredMenu,'org.aetheros.launchpad'),['General'],'favorites')),['personal.desktop','org.aetheros.Terminal.desktop']);
 assert.equal(config(get(restoredMenu,'org.kde.plasma.digitalclock'),['Appearance'],'customDateFormat'),'yyyy/MM/dd');
-execute(true,{stage:true});assert.equal(all.filter(p=>config(p,['Aether'],'role')==='stage').length,2);
+const legacyStage=panel(600,'left',['org.aetheros.stage'],'stage');
+const customStage=panel(601,'left',['org.aetheros.stage','weather.personal'],'stage',1);
+execute(true,{stage:true});assert.equal(all.includes(legacyStage),false);assert.equal(all.includes(customStage),true);
 assert.deepEqual(execute(true,{stage:true}).changed,[],'no duplicate stage panels');
-execute(true,{stage:false});assert.equal(all.filter(p=>config(p,['Aether'],'role')==='stage').length,0);
+execute(true,{stage:false});assert.equal(all.filter(p=>config(p,['Aether'],'role')==='stage').length,1);
+assert.equal(all.includes(customStage),true,'user widgets in old Stage panel survive');
 const arrangement=snap(all);execute(true,{layout:'custom'});assert.equal(snap(all),arrangement,'custom preserves arrangement');
 assert.equal(snap(custom),customBefore);
 if(process.argv[3]){

@@ -19,17 +19,17 @@ ColumnLayout {
             required property int brightness
             required property int maxBrightness
             Layout.fillWidth: true
-            implicitHeight: 100
+            implicitHeight: 112
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 14
-                spacing: 7
+                spacing: 4
                 RowLayout {
                     Layout.fillWidth: true
-                    Kirigami.Icon { source: "video-display-brightness"; isMask: true; color: Kirigami.Theme.textColor; width: 20; height: 20 }
+                    Kirigami.Icon { source: "aether-brightness-symbolic"; isMask: true; color: Kirigami.Theme.textColor; width: 20; height: 20 }
                     PlasmaComponents.Label {
                         Layout.fillWidth: true
-                        text: display.label || i18n("Luminosità")
+                        text: i18n("Luminosità")
                         textFormat: Text.PlainText
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
@@ -39,6 +39,15 @@ ColumnLayout {
                         text: display.maxBrightness > 0 ? Math.round(100 * display.brightness / display.maxBrightness) + "%" : "—"
                         font.pixelSize: 11
                     }
+                }
+                PlasmaComponents.Label {
+                    Layout.fillWidth: true
+                    text: display.label
+                    textFormat: Text.PlainText
+                    font.pixelSize: 10
+                    opacity: 0.6
+                    elide: Text.ElideRight
+                    visible: text.length > 0
                 }
                 VdsSlider {
                     id: brightnessSlider
@@ -62,7 +71,7 @@ ColumnLayout {
         RowLayout {
             anchors.fill: parent
             anchors.margins: 14
-            Kirigami.Icon { source: "video-display-brightness"; isMask: true; color: Kirigami.Theme.textColor; width: 20; height: 20; opacity: 0.5 }
+            Kirigami.Icon { source: "aether-brightness-symbolic"; isMask: true; color: Kirigami.Theme.textColor; width: 20; height: 20; opacity: 0.5 }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2

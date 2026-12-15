@@ -38,7 +38,7 @@ Column {
                     }
                 }
             }
-            Text {text:page.access.message||"L'autorizzazione personale può essere revocata scegliendo Standard.";color:page.access.available?page.c.secondary:page.c.amber;font.pixelSize:13;Layout.fillWidth:true;wrapMode:Text.WordWrap;textFormat:Text.PlainText}
+            Text {text:page.access.message||"L'autorizzazione personale può essere revocata scegliendo Standard.";color:page.access.available&&!page.access.access_repair_required?page.c.secondary:page.c.amber;font.pixelSize:13;Layout.fillWidth:true;wrapMode:Text.WordWrap;textFormat:Text.PlainText}
             Text {visible:page.access.mode==="personal";text:"Chi può usare questa sessione potrà svolgere le operazioni autorizzate senza la tua password. Le altre applicazioni e i comandi amministrativi mantengono le proprie richieste.";color:page.c.secondary;font.pixelSize:12;Layout.fillWidth:true;wrapMode:Text.WordWrap;lineHeight:1.3}
         }
     }
@@ -62,7 +62,7 @@ Column {
             Text { visible: !!page.security.live; text: "La sessione Live non richiede una password. Durante l'installazione puoi scegliere una password di almeno 4 caratteri oppure un account senza password con accesso automatico."; color: page.c.amber; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.WordWrap }
             Divider { Layout.fillWidth: true }
             InfoRow { label: "Password del tuo account"; value: page.access.passwordless_local ? "Accesso locale senza password" : page.access.password_state === "set" ? "Impostata" : page.access.password_state === "unset" ? "Non impostata" : page.access.password_state === "locked" ? "Accesso con password bloccato" : "Verifica in corso"; Layout.fillWidth: true }
-            InfoRow { label: "Accesso automatico"; value: page.access.autologin === true ? "Attivo per questo account" : "Disattivo"; Layout.fillWidth: true }
+            InfoRow { label: "Accesso automatico"; value: page.access.autologin === true ? "Attivo per questo account" : page.access.autologin === false ? "Disattivo" : "Non rilevabile"; Layout.fillWidth: true }
             InfoRow { label: "Blocco automatico configurato"; value: page.security.autoLockConfigured ? (page.security.autoLock ? "Attivo" : "Disattivo") : "Preferenza non salvata esplicitamente"; Layout.fillWidth: true }
             InfoRow { label: "Tempo di blocco salvato"; value: page.security.lockTimeoutMinutes !== undefined && page.security.lockTimeoutMinutes !== null ? page.security.lockTimeoutMinutes + " min" : "Default del desktop"; Layout.fillWidth: true }
             InfoRow { label: "Secure Boot"; value: page.security.secureBoot === true ? "Attivo secondo il firmware" : page.security.secureBoot === false ? "Disattivo secondo il firmware" : "Non rilevabile"; Layout.fillWidth: true }
@@ -70,6 +70,7 @@ Column {
             RowLayout {
                 AButton { text: "Blocca adesso"; iconName: "system-lock-screen"; onClicked: backend.sessionAction("lock") }
                 AButton { text: "Preferenze del blocco"; enabled: backend.actions["lock-settings"]; onClicked: backend.openAction("lock-settings") }
+                AButton { text: "Gestisci account"; enabled: !!backend.actions.users; onClicked: backend.openAction("users") }
                 Item { Layout.fillWidth: true }
             }
         }
@@ -83,7 +84,7 @@ Column {
         onClosed:{passwordInput.text="";passwordAgain.text=""}
         contentItem:ColumnLayout {spacing:17
             Text {text:"La tua nuova password";color:page.c.text;font.pixelSize:22;font.weight:Font.DemiBold;Layout.fillWidth:true;wrapMode:Text.WordWrap}
-            Text {text:"Da 4 a 128 caratteri. Verrà inviata al sistema in modo riservato, senza comparire nei comandi o nei rapporti.";color:page.c.secondary;font.pixelSize:13;Layout.fillWidth:true;wrapMode:Text.WordWrap;lineHeight:1.3}
+            Text {text:"Da 4 a 128 caratteri. La password non compare nei comandi o nei rapporti. Il login automatico e la modalità di autorizzazione mantengono la scelta attuale.";color:page.c.secondary;font.pixelSize:13;Layout.fillWidth:true;wrapMode:Text.WordWrap;lineHeight:1.3}
             TextField {id:passwordInput;Layout.fillWidth:true;implicitHeight:42;echoMode:TextInput.Password;placeholderText:"Nuova password";passwordCharacter:"●";maximumLength:128;selectByMouse:true;color:page.c.text;leftPadding:12;rightPadding:12;background:Rectangle {radius:9;color:page.c.search;border.width:1;border.color:passwordInput.activeFocus?page.c.accent:page.c.border} onAccepted:passwordAgain.forceActiveFocus()}
             TextField {id:passwordAgain;Layout.fillWidth:true;implicitHeight:42;echoMode:TextInput.Password;placeholderText:"Ripeti la password";passwordCharacter:"●";maximumLength:128;selectByMouse:true;color:page.c.text;leftPadding:12;rightPadding:12;background:Rectangle {radius:9;color:page.c.search;border.width:1;border.color:passwordAgain.activeFocus?page.c.accent:page.c.border} onAccepted:if(passwordSave.enabled)passwordSave.clicked()}
             Text {text:passwordAgain.text!==""&&passwordInput.text!==passwordAgain.text?"Le due password devono coincidere.":"Una frase più lunga protegge meglio i tuoi dati.";color:page.c.secondary;font.pixelSize:12;Layout.fillWidth:true;wrapMode:Text.WordWrap}

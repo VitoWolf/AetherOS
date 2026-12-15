@@ -31,6 +31,8 @@ ApplicationWindow {
     onClosing:function(event){if(files.busy){event.accepted=false;busyClose.open();}}
     Shortcut {sequence:"Ctrl+W";onActivated:files.tabs.length>1?files.closeTab(files.currentTab):window.close()}
     Shortcut {sequence:"Ctrl+T";enabled:!window.editing&&!files.busy;onActivated:files.addTab()}
+    Shortcut {sequence:"Ctrl+Tab";enabled:files.tabs.length>1&&!window.editing&&!files.busy;onActivated:files.selectTab((files.currentTab+1)%files.tabs.length)}
+    Shortcut {sequence:"Ctrl+Shift+Tab";enabled:files.tabs.length>1&&!window.editing&&!files.busy;onActivated:files.selectTab((files.currentTab+files.tabs.length-1)%files.tabs.length)}
     Shortcut {sequence:"Ctrl+A";enabled:!window.editing;onActivated:files.selectAll()}
     Shortcut {sequence:"Escape";enabled:!window.editing;onActivated:files.clearSelection()}
     Shortcut {sequence:"Ctrl+I";enabled:!window.editing;onActivated:files.showProperties()}
@@ -184,7 +186,8 @@ ApplicationWindow {
             AButton {text:"Ripristina";iconName:"edit-undo";quiet:true;implicitHeight:31;visible:files.inTrash;enabled:files.hasSelection&&!files.busy;onClicked:files.restoreSelected()}
             AButton {id:more;iconName:"view-more";quiet:true;implicitWidth:31;implicitHeight:31;Accessible.name:"Altre opzioni";onClicked:options.open()}
             Menu {
-                id:options;parent:more;y:more.height
+                id:options;parent:more;y:more.height;padding:6
+                background:GlassCard {color:window.c.surfaceRaised;radius:12}
                 MenuItem {text:"Rinomina…";enabled:files.selectedCount===1&&!files.busy&&!files.inTrash;onTriggered:window.requestName(true)}
                 MenuItem {text:"Apri";enabled:files.hasSelection;onTriggered:files.openSelected()}
                 MenuItem {text:"Copia";enabled:files.hasSelection&&!files.inTrash;onTriggered:files.copySelected(false)}
@@ -211,16 +214,22 @@ ApplicationWindow {
                 MenuItem {text:"Aggiorna";onTriggered:files.refresh()}
             }
         }
-        RowLayout {
-            x:window.sidebarWidth+20;y:119;width:parent.width-window.sidebarWidth-window.detailsWidth-40;height:window.tabHeight;visible:window.tabHeight>0;spacing:5
-            Repeater {model:files.tabs
-                delegate:Rectangle {id:tab;required property var modelData;required property int index;Layout.fillWidth:true;Layout.maximumWidth:220;Layout.preferredHeight:29;radius:8;color:files.currentTab===index?window.c.surfaceRaised:window.c.hover;border.width:files.currentTab===index?1:0;border.color:window.c.border
+        Item {
+            x:window.sidebarWidth+20;y:119;width:parent.width-window.sidebarWidth-window.detailsWidth-40;height:window.tabHeight;visible:window.tabHeight>0
+            ListView {
+                id:tabStrip;anchors.left:parent.left;anchors.right:addTabButton.left;anchors.rightMargin:5;height:parent.height
+                model:files.tabs;orientation:ListView.Horizontal;spacing:5;clip:true;boundsBehavior:Flickable.StopAtBounds
+                currentIndex:files.currentTab
+                onCurrentIndexChanged:Qt.callLater(function(){tabStrip.positionViewAtIndex(tabStrip.currentIndex,ListView.Contain)})
+                onWidthChanged:Qt.callLater(function(){tabStrip.positionViewAtIndex(tabStrip.currentIndex,ListView.Contain)})
+                ScrollBar.horizontal:ScrollBar {policy:ScrollBar.AsNeeded}
+                delegate:Rectangle {id:tab;required property var modelData;required property int index;width:Math.max(125,Math.min(220,tabStrip.width/Math.max(1,files.tabs.length)-5));height:29;radius:8;color:files.currentTab===index?window.c.surfaceRaised:window.c.hover;border.width:files.currentTab===index?1:0;border.color:window.c.border
                     Text {anchors.left:parent.left;anchors.leftMargin:12;anchors.right:closeTabButton.left;anchors.verticalCenter:parent.verticalCenter;text:tab.modelData.title;color:files.currentTab===tab.index?window.c.text:window.c.secondary;font.pixelSize:12;elide:Text.ElideRight;textFormat:Text.PlainText}
                     MouseArea {anchors.fill:parent;onClicked:files.selectTab(tab.index)}
                     AButton {id:closeTabButton;anchors.right:parent.right;anchors.verticalCenter:parent.verticalCenter;implicitWidth:25;implicitHeight:25;quiet:true;iconName:"window-close";Accessible.name:"Chiudi scheda";onClicked:files.closeTab(tab.index)}
                 }
             }
-            AButton {iconName:"list-add";quiet:true;implicitWidth:27;implicitHeight:27;Accessible.name:"Nuova scheda";onClicked:files.addTab()}
+            AButton {id:addTabButton;anchors.right:parent.right;iconName:"list-add";quiet:true;implicitWidth:27;implicitHeight:27;Accessible.name:"Nuova scheda";onClicked:files.addTab()}
         }
         Item {
             id:browserArea;x:window.sidebarWidth+18;y:126+window.tabHeight;width:parent.width-window.sidebarWidth-window.detailsWidth-36;height:parent.height-190-window.tabHeight
@@ -319,7 +328,7 @@ ApplicationWindow {
                         Image {anchors.fill:parent;anchors.margins:6;asynchronous:true;cache:false;source:files.hasSelection?(files.selection.image?files.selection.previewUrl:files.selection.directory?"qrc:/data/folder.svg":"image://icons/"+backend.theme+"/"+files.selection.icon):"qrc:/data/folder.svg";sourceSize.width:384;sourceSize.height:270;fillMode:Image.PreserveAspectFit}
                     }
                     Text {text:files.selectedCount>1?files.selectedCount+" elementi":files.hasSelection?files.selection.name:files.title;color:window.c.text;font.pixelSize:19;font.weight:Font.DemiBold;font.letterSpacing:-.5;width:parent.width;wrapMode:Text.WrapAnywhere;textFormat:Text.PlainText}
-                    Text {text:files.selectedCount>1?"Una selezione, tutte le operazioni.":files.hasSelection?files.selection.kind:"Seleziona un elemento per i dettagli e l'anteprima.";color:window.c.secondary;font.pixelSize:13;width:parent.width;wrapMode:Text.WordWrap;textFormat:Text.PlainText}
+                    Text {text:files.selectedCount>1?"Copia, sposta o organizza insieme.":files.hasSelection?files.selection.kind:"Seleziona un elemento per i dettagli e l'anteprima.";color:window.c.secondary;font.pixelSize:13;width:parent.width;wrapMode:Text.WordWrap;textFormat:Text.PlainText}
                     Divider {width:parent.width}
                     Column {width:parent.width;spacing:8;visible:files.hasSelection&&!files.selection.directory
                         Text {text:"Dimensione";color:window.c.tertiary;font.pixelSize:11}
@@ -357,7 +366,7 @@ ApplicationWindow {
         contentItem:ColumnLayout {spacing:17
             Text {text:window.renaming?"Un nuovo nome":"Una nuova cartella";color:window.c.text;font.pixelSize:22;font.weight:Font.DemiBold}
             TextField {id:nameInput;Layout.fillWidth:true;implicitHeight:40;color:window.c.text;selectByMouse:true;leftPadding:12;rightPadding:12;background:Rectangle {radius:9;color:window.c.background;border.width:1;border.color:window.c.accent} Keys.onReturnPressed:nameAccept.clicked()}
-            Text {text:"Gli elementi esistenti non vengono sostituiti.";color:window.c.secondary;font.pixelSize:12;Layout.fillWidth:true;wrapMode:Text.WordWrap}
+            Text {text:"Gli elementi esistenti non vengono sostituiti senza una tua conferma.";color:window.c.secondary;font.pixelSize:12;Layout.fillWidth:true;wrapMode:Text.WordWrap}
             RowLayout {Item {Layout.fillWidth:true} AButton {text:"Annulla";onClicked:nameDialog.close()} AButton {id:nameAccept;text:window.renaming?"Rinomina":"Crea";primary:true;enabled:nameInput.text.length>0;onClicked:{var ok=window.renaming?files.renameSelected(nameInput.text):files.createFolder(nameInput.text);if(ok)nameDialog.close()}}}
         }
     }
@@ -372,7 +381,7 @@ ApplicationWindow {
             RowLayout {Item {Layout.fillWidth:true} AButton {text:"Annulla";onClicked:locationDialog.close()} AButton {text:"Vai";primary:true;onClicked:if(files.navigate(locationInput.text))locationDialog.close()}}
         }
     }
-    ConfirmDialog {id:trashDialog;heading:"Spostare nel Cestino?";description:(files.selectedCount===1?"“"+(files.selection.name||"")+"”":files.selectedCount+" elementi")+" verrà spostato nel Cestino. Se il volume non supporta il Cestino, nessun elemento verrà eliminato definitivamente.";confirmText:"Sposta nel Cestino";destructive:true;onConfirmed:files.trashSelected()}
+    ConfirmDialog {id:trashDialog;heading:"Spostare nel Cestino?";description:(files.selectedCount===1?"“"+(files.selection.name||"")+"” verrà spostato nel Cestino.":files.selectedCount+" elementi verranno spostati nel Cestino.")+" Se il volume non supporta il Cestino, nessun elemento verrà eliminato definitivamente.";confirmText:"Sposta nel Cestino";destructive:true;onConfirmed:files.trashSelected()}
     ConfirmDialog {id:deleteDialog;heading:"Eliminare definitivamente?";description:"Questa operazione elimina "+files.selectedCount+" elementi selezionati e il loro contenuto senza passare dal Cestino. Non può essere annullata.";confirmText:"Elimina definitivamente";destructive:true;onConfirmed:files.deleteSelected()}
     Dialog {
         id:previewDialog;objectName:"quickPreview";parent:Overlay.overlay;anchors.centerIn:parent;width:Math.min(760,window.width-80);height:Math.min(610,window.height-70);modal:true;padding:22;title:""

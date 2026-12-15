@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import configparser
 import grp
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ import sys
 
 RULES = Path("/etc/polkit-1/rules.d")
 PAM = Path("/etc/pam.d")
+VENDOR_PAM = Path("/usr/lib/pam.d")
 SDDM = Path("/etc/sddm.conf.d/90-aether-personal.conf")
 USERNAME = re.compile(r"[a-z_][a-z0-9_-]{0,31}\Z")
 SCOPE = ["Aggiornamenti e ripristino Aether", "Profili energetici",
@@ -130,6 +132,11 @@ def read_state(core, path):
                 or state.get("mode", "standard") not in ("standard", "personal")
                 or not isinstance(state.get("passwordless_local", False), bool)):
             raise ValueError()
+        hashes = state.get("pam_vendor_hashes", {})
+        if (not isinstance(hashes, dict) or any(name not in ("sddm", "kde") or
+                not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                for name, digest in hashes.items())):
+            raise ValueError()
         return state
     except (ValueError, TypeError):
         raise core.SystemError("Le informazioni delle autorizzazioni non sono valide.") from None
@@ -180,14 +187,41 @@ def status(core, account=None):
     personal = (state.get("mode") == "personal" and state.get("uid") == account.pw_uid
                 and state.get("user") == account.pw_name
                 and owned_text(core, rule_path) == render_rule(account.pw_name, account.pw_uid))
+    local_services = [name for name in ("sddm", "kde")
+                      if pam_line(account.pw_name, account.pw_uid) in owned_text(core, PAM / name)]
+    credential = password_state(core, account.pw_name)
+    expected_local = (state.get("uid") == account.pw_uid and state.get("user") == account.pw_name
+                      and state.get("passwordless_local", False))
+    repair = (bool(expected_local) != bool(local_services)
+              or bool(local_services) and (len(local_services) != 2 or credential == "set"))
+    message = ("PC personale: le operazioni indicate non richiedono più la password da questa sessione locale attiva."
+               if personal else "Standard: le operazioni amministrative richiedono l'autenticazione, con una breve memoria di polkit.")
+    if repair:
+        message = "Impostazioni dell'accesso locale da completare. Imposta nuovamente la password prima di chiudere questa sessione."
     return {"ok": True, "mode": "personal" if personal else "standard", "personal": personal,
             "available": is_admin(account) and active_local(core, account.pw_uid),
             "uid": account.pw_uid, "user": account.pw_name, "scope": SCOPE,
-            "password_state": password_state(core, account.pw_name),
+            "password_state": credential,
             "autologin": autologin(core, account.pw_name),
-            "passwordless_local": bool(state.get("passwordless_local", False)) and personal,
-            "message": ("PC personale: le operazioni indicate non richiedono più la password da questa sessione locale attiva."
-                        if personal else "Standard: le operazioni amministrative richiedono l'autenticazione, con una breve memoria di polkit.")}
+            "passwordless_local": bool(local_services), "access_repair_required": bool(repair),
+            "message": message}
+
+
+def query_status(core):
+    """Read only the caller's policy through the dedicated, prompt-free action.
+
+    Debian keeps /etc/polkit-1/rules.d root:polkitd 0750. A normal desktop
+    process cannot verify that the saved choice has its matching live rule.
+    The access-status policy permits this one read-only command from a local
+    active session. It does not accept a username, UID or file argument and
+    it never changes the policy directory's permissions.
+    """
+    account = identity(core, privileged=True)
+    if not active_local(core, account.pw_uid):
+        raise core.SystemError("Apri le preferenze di accesso dalla tua sessione locale attiva.")
+    # Non-administrators may inspect their own state, but status.available is
+    # false and the independently checked mutation paths remain unavailable.
+    return status(core, account)
 
 
 def checked_caller(core):
@@ -227,6 +261,21 @@ def pam_line(user, uid):
             f"auth [success=done default=ignore] pam_succeed_if.so quiet uid = {uid} user = {user}\n")
 
 
+def local_pam_source(core, service):
+    if service not in ("sddm", "kde"):
+        raise ValueError("Invalid local PAM service")
+    local = PAM / service
+    original = owned_text(core, local)
+    if local.exists():
+        if not original:
+            raise core.SystemError("Configurazione PAM locale vuota; nessuna modifica applicata.")
+        return original, False
+    original = owned_text(core, VENDOR_PAM / service)
+    if not original:
+        raise core.SystemError("Configurazione PAM Debian mancante; nessuna modifica applicata.")
+    return original, True
+
+
 def local_pam_text(original, user, uid, enable):
     """Change only the opt-in line before Debian's shared auth include.
 
@@ -251,6 +300,17 @@ def validate_password(value):
     return value
 
 
+def restore_pam(core, changes):
+    """Best-effort undo before a credential is changed; never log file contents."""
+    restored = True
+    for path, original, _, _ in reversed(changes):
+        try:
+            core.atomic_write(path, original)
+        except (OSError, core.SystemError):
+            restored = False
+    return restored
+
+
 def set_password(core, stream=None):
     account = checked_caller(core)
     stream = stream or sys.stdin
@@ -270,27 +330,60 @@ def set_password(core, stream=None):
         if state and (state.get("uid") != account.pw_uid or state.get("user") != account.pw_name):
             raise core.SystemError("Le informazioni dell'account non corrispondono: password non modificata.")
         changes = []
-        if state.get("passwordless_local"):
-            for name in ("sddm", "kde"):
-                path = PAM / name
-                original = owned_text(core, path)
-                if not original:
-                    raise core.SystemError("Configurazione di accesso locale mancante; password non modificata.")
-                changes.append((path, local_pam_text(original, account.pw_name, account.pw_uid, False)))
+        for name in ("sddm", "kde"):
+            path = PAM / name
+            original = owned_text(core, path)
+            if not original or pam_line(account.pw_name, account.pw_uid) not in original:
+                # A retry after a completed PAM change but failed state write
+                # must remain possible, including removed vendor overrides.
+                continue
+            content = local_pam_text(original, account.pw_name, account.pw_uid, False)
+            vendor_hash = state.get("pam_vendor_hashes", {}).get(name)
+            remove_override = bool(vendor_hash and hashlib.sha256(content.encode()).hexdigest() == vendor_hash
+                                   and owned_text(core, VENDOR_PAM / name))
+            changes.append((path, original, content, remove_override))
+        prepared = []
+        try:
+            for path, original, content, remove_override in changes:
+                prepared.append((path, original, content, remove_override))
+                if remove_override:
+                    # Resume the package's current vendor PAM. An unchanged
+                    # generated override should not mask future vendor fixes.
+                    path.unlink()
+                else:
+                    core.atomic_write(path, content)
+        except (OSError, core.SystemError):
+            if restore_pam(core, prepared):
+                raise core.SystemError("Accesso locale ripristinato. La password non è stata modificata; riprova.") from None
+            raise core.SystemError("Password non modificata, ma l'accesso locale richiede un controllo. Resta in questa sessione e riprova.") from None
         try:
             result = subprocess.run(["/usr/sbin/chpasswd", "--crypt-method", "YESCRYPT"],
                                     input=account.pw_name + ":" + password + "\n", text=True,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                     timeout=30, check=False, env=core.SAFE_ENV)
-        except (OSError, subprocess.TimeoutExpired):
-            raise core.SystemError("Non è stato possibile aggiornare la password. Riprova.") from None
-        if result.returncode:
-            raise core.SystemError("La password non è stata aggiornata. Riprova.")
-        for path, content in changes:
-            core.atomic_write(path, content)
+        except OSError:
+            restored = restore_pam(core, prepared)
+            suffix = "Riprova." if restored else "Resta in questa sessione e riprova."
+            raise core.SystemError("Non è stato possibile avviare il cambio password. " + suffix) from None
+        except subprocess.TimeoutExpired:
+            result = None  # The child has been killed and reaped by run().
+        if result is None or result.returncode:
+            # A timeout/nonzero exit may occur after the password was written.
+            # Restore no-password login only if the account still has NO usable
+            # password; never reintroduce a bypass after a credential was set.
+            try:
+                credential = password_state(core, account.pw_name)
+            except (OSError, core.SystemError):
+                credential = "unknown"
+            if credential in ("locked", "unset"):
+                restore_pam(core, prepared)
+            raise core.SystemError("Aggiornamento della password non concluso. Resta in questa sessione, verifica lo stato e riprova.") from None
         state.update({"schema": 1, "uid": account.pw_uid, "user": account.pw_name,
-                      "passwordless_local": False})
-        core.atomic_write(state_path, json.dumps(state, indent=2) + "\n")
+                      "passwordless_local": False, "pam_vendor_hashes": {}})
+        try:
+            core.atomic_write(state_path, json.dumps(state, indent=2) + "\n")
+        except (OSError, core.SystemError):
+            raise core.SystemError("La password è aggiornata e le eccezioni locali sono rimosse, ma le preferenze non sono state salvate. Riprova per completare.") from None
     result = status(core, account)
     result["message"] = "Password aggiornata. La modalità delle autorizzazioni e il login automatico conservano la tua scelta."
     return result

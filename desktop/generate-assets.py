@@ -250,11 +250,21 @@ enabled=true
                     # docks retain one larger rounded material, not per-icon
                     # highlights layered over a second blurred frame.
                     panel_svg = ('<?xml version="1.0" encoding="UTF-8"?>\n'
-                        '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="150" viewBox="0 0 520 150">\n'
-                        + STYLE + "\n" + frame(opacity=1 if opaque else .64, radius=6, margin=2) + "\n"
+                        '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="150" viewBox="0 0 1600 150">\n'
+                        + STYLE + "\n" + frame(opacity=1 if opaque else .72, radius=6, margin=2) + "\n"
                         + frame("mask", mask=True, offset=100, radius=6, margin=2) + "\n"
-                        + frame("floating", opacity=1 if opaque else .72, offset=200, radius=24) + "\n"
-                        + frame("mask-floating", mask=True, offset=300, radius=24) + "\n"
+                        + frame("floating", opacity=1 if opaque else .72, offset=200, radius=24, margin=10) + "\n"
+                        + frame("mask-floating", mask=True, offset=300, radius=24, margin=10) + "\n"
+                        # Plasma 6 uses directional prefixes for the real
+                        # painted panel. Its floating prefix supplies margins.
+                        + frame("north", opacity=1 if opaque else .64, offset=600, radius=6, margin=2) + "\n"
+                        + frame("mask-north", mask=True, offset=700, radius=6, margin=2) + "\n"
+                        + frame("south", opacity=1 if opaque else .72, offset=800, radius=24) + "\n"
+                        + frame("mask-south", mask=True, offset=900, radius=24) + "\n"
+                        + frame("west", opacity=1 if opaque else .72, offset=1000, radius=22) + "\n"
+                        + frame("mask-west", mask=True, offset=1100, radius=22) + "\n"
+                        + frame("east", opacity=1 if opaque else .72, offset=1200, radius=22) + "\n"
+                        + frame("mask-east", mask=True, offset=1300, radius=22) + "\n"
                         + shadows() + '\n<rect id="hint-stretch-borders" x="500" y="0" width="1" height="1"/>\n</svg>')
                     write(f"{root}/{prefix}{path}", panel_svg)
                 else:

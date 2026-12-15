@@ -14,6 +14,7 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Quick Qml QuickControl
 find_package(KF6WindowSystem QUIET)
 find_package(KF6KIO 6.13 REQUIRED)
 find_package(KF6Solid 6.13 REQUIRED)
+find_package(KF6GuiAddons 6.13 REQUIRED)
 
 add_library(aether-metrics STATIC src/Metrics.cpp)
 target_include_directories(aether-metrics PUBLIC src)
@@ -24,7 +25,7 @@ add_executable(aether-control
 target_compile_definitions(aether-control PRIVATE AETHER_CONTROL_VERSION="${AETHER_VERSION}")
 target_link_libraries(aether-control PRIVATE aether-metrics
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::Qml Qt6::QuickControls2 Qt6::DBus
-    KF6::KIOCore KF6::KIOGui KF6::KIOWidgets KF6::Solid)
+    KF6::KIOCore KF6::KIOGui KF6::KIOWidgets KF6::Solid KF6::GuiAddons)
 target_compile_options(aether-control PRIVATE -Wall -Wextra -Wpedantic)
 if(TARGET KF6::WindowSystem)
     target_link_libraries(aether-control PRIVATE KF6::WindowSystem)
@@ -53,7 +54,7 @@ if(BUILD_TESTING)
     set_tests_properties(native-backend-policy PROPERTIES TIMEOUT 20)
     add_executable(test-files tests/test_files.cpp src/FileManager.cpp src/FileManager.h)
     target_include_directories(test-files PRIVATE src)
-    target_link_libraries(test-files PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets KF6::KIOCore KF6::KIOGui KF6::KIOWidgets KF6::Solid)
+    target_link_libraries(test-files PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets KF6::KIOCore KF6::KIOGui KF6::KIOWidgets KF6::Solid KF6::GuiAddons)
     target_compile_options(test-files PRIVATE -Wall -Wextra -Wpedantic)
     find_program(DBUS_RUN_SESSION dbus-run-session REQUIRED)
     add_test(NAME native-file-operations COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:test-files>)

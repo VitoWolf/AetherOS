@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -26,7 +27,7 @@ EFFECTS = ("auto", "full", "reduced", "off")
 PROFILES = ("ultra", "efficiency", "balanced", "performance")
 ACCENTS = ("wallpaper", "scheme")
 LAYOUTS = ("mac", "windows", "custom")
-STAGE_SCRIPT = Path("/usr/share/kwin/scripts/aether-stage/contents/code/main.js")
+STAGE_SCRIPT = Path("/usr/share/kwin/scripts/aether-stage/contents/ui/main.qml")
 COMMANDS = (*SCHEMES, *("effects-" + effect for effect in EFFECTS),
             "accent-wallpaper", "accent-scheme", "apply", "--status")
 
@@ -123,10 +124,10 @@ def effective_settings(prefs: dict[str, Any], profile: str, renderer: dict | Non
             "materialReason": "software-renderer" if software else "user-off" if choice == "off" else "ultra-profile" if profile == "ultra" else "native-blur"}
 
 
-def execute(arguments: list[str], *, optional: bool = False) -> subprocess.CompletedProcess[str] | None:
+def execute(arguments: list[str], *, optional: bool = False, timeout: int = 6) -> subprocess.CompletedProcess[str] | None:
     try:
         result = subprocess.run(arguments, text=True, capture_output=True, check=False,
-                                timeout=6, stdin=subprocess.DEVNULL)
+                                timeout=timeout, stdin=subprocess.DEVNULL)
     except (FileNotFoundError, subprocess.TimeoutExpired) as error:
         if optional:
             return None
@@ -135,6 +136,51 @@ def execute(arguments: list[str], *, optional: bool = False) -> subprocess.Compl
         error = (result.stderr or result.stdout).strip()[:500]
         raise RuntimeError(f"{Path(arguments[0]).name}: {error or 'operazione non riuscita'}")
     return result
+
+
+def execute_migration(arguments: list[str], timeout: float = 90) -> None:
+    """Layout/backup is a transaction-sized operation, not a 6 s status query.
+
+    Keep all child helpers in one process group. Cancelling/timing out must not
+    leave a detached qdbus or kwriteconfig continuing behind an error dialog.
+    Plasma may already have applied an atomic JS request; its private backup
+    and the idempotent next inventory are retained, never a false success flag.
+    """
+    process = subprocess.Popen(arguments, text=True, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                               start_new_session=True)
+    previous = {}
+    def stop_group():
+        if process.poll() is None:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        try:
+            process.communicate(timeout=3)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.communicate(timeout=3)
+    def interrupted(number, frame):
+        stop_group()
+        raise RuntimeError("Cambio desktop interrotto. Il backup rimane disponibile; puoi ripetere l'operazione.")
+    try:
+        for number in (signal.SIGINT, signal.SIGTERM):
+            previous[number] = signal.signal(number, interrupted)
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            stop_group()
+            raise RuntimeError("Il cambio desktop ha superato il tempo disponibile. Il backup è conservato; riprova dalla sessione Plasma.") from error
+        if process.returncode:
+            detail = (stderr or stdout).strip()[:700]
+            raise RuntimeError(detail or "Il cambio desktop non è stato completato.")
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
 
 
 def config(file: str, group: str, key: str, value: str, kind: str | None = None) -> None:
@@ -270,6 +316,7 @@ def apply(prefs: dict[str, Any], *, change_scheme: bool = False,
     if STAGE_SCRIPT.is_file():
         config("kwinrc", "Plugins", "aether-stageEnabled", "true", "bool")
         config("kwinrc", "Script-aether-stage", "active", str(prefs.get("stageEnabled", False)).lower(), "bool")
+        config("kwinrc", "Script-aether-stage", "interactionDuration", str(state["interactionDuration"]))
     # Konsole has a deliberately opaque surface. Never combine a second blur
     # layer with terminal glyphs. Respect separately selected user profiles.
     if change_scheme:
@@ -363,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
                 if not STAGE_SCRIPT.is_file():
                     raise RuntimeError("Aether Stage non è installato. Completa l'aggiornamento del desktop.")
                 arguments.extend(("--stage", "on" if prefs["stageEnabled"] else "off"))
-            execute(arguments)
+            execute_migration(arguments)
         state = apply(prefs, change_scheme=args.action in SCHEMES, wallpaper=wallpaper)
         if args.action != "apply" or wallpaper is not None or args.layout is not None or args.dock_magnification is not None or args.stage is not None:
             save_preferences(prefs)

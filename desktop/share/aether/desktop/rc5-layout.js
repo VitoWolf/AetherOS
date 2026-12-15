@@ -139,6 +139,18 @@ inventory.forEach(function(entry) {
             dock.currentConfigGroup = ["General"]; dock.writeConfig("layout", options.layout);
             panel.currentConfigGroup = ["Aether"]; panel.writeConfig("selectedLayout", options.layout);
             if (windows) {
+                var left = widgets(panel).filter(function(item) { item.currentConfigGroup=["Aether"]; return item.readConfig("windowsSpacer", "") === "left"; })[0];
+                if (!left) {
+                    left = add(panel,"org.kde.plasma.panelspacer", get(panel,"org.aetheros.launchpad"));
+                    left.currentConfigGroup=["General"]; left.writeConfig("expanding",true);
+                    left.currentConfigGroup=["Aether"]; left.writeConfig("windowsAdded",true); left.writeConfig("windowsSpacer","left");
+                }
+                var right = widgets(panel).filter(function(item) { item.currentConfigGroup=["Aether"]; return item.readConfig("windowsSpacer", "") === "right"; })[0];
+                if (!right) {
+                    right = add(panel,"org.kde.plasma.panelspacer", get(panel,"org.aetheros.quickcenter") || get(panel,"org.kde.plasma.systemtray"));
+                    right.currentConfigGroup=["General"]; right.writeConfig("expanding",true);
+                    right.currentConfigGroup=["Aether"]; right.writeConfig("windowsAdded",true); right.writeConfig("windowsSpacer","right");
+                }
                 ["org.aetheros.quickcenter","org.kde.plasma.systemtray","org.kde.plasma.digitalclock"].forEach(function(type) {
                     if (get(panel,type)) return;
                     var item = add(panel,type);
@@ -191,17 +203,10 @@ if (AETHER_APPLY) {
             if (saved.height >= 30 && saved.height <= 200) created.height = saved.height;
         });
     }
-    if (options.stage === true) {
-        inventory.forEach(function(entry) {
-            if (entry.role !== "dock" || inventory.some(function(other) { return other.role === "stage" && other.panel.screen === entry.panel.screen; })) return;
-            var panel = new Panel;
-            panel.screen = entry.panel.screen; panel.location = "left"; panel.height = 112;
-            panel.floating = true; panel.lengthMode = "fit"; panel.alignment = "center"; panel.hiding = "dodgewindows";
-            panel.opacity = "translucent"; panel.currentConfigGroup = ["Aether"];
-            panel.writeConfig("role","stage"); panel.writeConfig("layoutVersion",5);
-            add(panel,"org.aetheros.stage"); changed(panel);
-        });
-    } else if (options.stage === false) {
+    if (typeof options.stage === "boolean") {
+        // KWin owns the live preview rail on each output. Remove the earlier
+        // icon-only stock rail so enabling Stage never draws two sidebars.
+        // A panel containing any user-added widget is deliberately preserved.
         inventory.forEach(function(entry) {
             if (entry.role !== "stage") return;
             var owned = widgets(entry.panel).every(function(widget) { return widget.type === "org.aetheros.stage"; });

@@ -13,7 +13,7 @@ FocusScope {
     signal dismiss()
     property int section: 0
     property var favoriteApplications: ["org.aetheros.Files.desktop", "firefox-esr.desktop",
-                                        "org.aetheros.Control.desktop", "org.kde.konsole.desktop",
+                                        "org.aetheros.Control.desktop", "org.aetheros.Terminal.desktop",
                                         "org.kde.gwenview.desktop", "org.kde.kate.desktop",
                                         "org.kde.discover.desktop", "org.aetheros.Welcome.desktop"]
     property var installedApps: null

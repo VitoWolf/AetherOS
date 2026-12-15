@@ -83,6 +83,8 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     clock.writeConfig("customDateFormat", "ddd d MMM");
     clock.writeConfig("dateDisplayFormat", 1);
     clock.writeConfig("use24hFormat", 2);
+    clock.writeConfig("autoFontAndSize", false);
+    clock.writeConfig("fontSize", 10);
 
     var dock = new Panel;
     dock.screen = screenIndex;

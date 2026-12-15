@@ -23,9 +23,12 @@ def main():
     checks["dpkg_audit"] = command(["dpkg", "--audit"])
     checks["power"] = command(["aether-power", "status", "--json"])
     checks["maintenance"] = command(["aether-system", "status", "--json"])
-    for name in ("aether-control", "dolphin", "systemsettings", "calamares",
+    for name in ("aether-control", "aether-terminal", "systemsettings", "calamares",
                  "kwin_wayland", "plasmashell", "firefox-esr", "konsole"):
         checks["binary_" + name] = bool(shutil.which(name))
+    files_entry = pathlib.Path("/usr/share/applications/org.aetheros.Files.desktop")
+    checks["aether_files_launcher"] = (files_entry.is_file()
+        and "Exec=/usr/bin/aether-control --app files %U" in files_entry.read_text())
     deadline = time.monotonic() + 120
     while time.monotonic() < deadline:
         if subprocess.run(["pgrep", "-x", "plasmashell"], capture_output=True).returncode == 0:

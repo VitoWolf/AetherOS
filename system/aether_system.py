@@ -1043,7 +1043,7 @@ def main(argv: list[str] | None = None) -> int:
                       "check-updates": check_updates, "refresh": refresh,
                       "upgrade": upgrade, "snapshot": snapshot, "history": history,
                       "automation": automation_status,
-                      "access": lambda: access_module().status(core_context()),
+                      "access": lambda: access_module().query_status(core_context()),
                       "set-access": lambda: access_module().set_mode(core_context(), args.mode),
                       "set-password": lambda: access_module().set_password(core_context()),
                       "set-automation": lambda: automation_module().set_mode(core_context(), args.mode),

@@ -4,6 +4,7 @@ ninja-build
 qt6-base-dev
 qt6-declarative-dev
 libkf6windowsystem-dev
+libkf6guiaddons-dev
 qt6-tools-dev-tools
 xvfb
 xauth

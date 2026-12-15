@@ -107,6 +107,40 @@ class EnergyPolicyTests(unittest.TestCase):
                 appearance.apply({'scheme': 'light', 'effects': 'auto'}, change_scheme=True)
             self.assertEqual(any('__aurorae__svg__AetherLight' in call for call in calls), expected)
 
+    def test_dock_motion_is_independent_of_breeze_and_honors_reduction(self):
+        state = appearance.effective_settings({'effects': 'auto', 'dockMagnification': True}, 'efficiency', {'software': True})
+        self.assertEqual(state['animationDurationFactor'], 0)
+        self.assertEqual(state['interactionDuration'], 90)
+        self.assertTrue(state['dockMagnification'])
+        for effects, profile in [('off', 'performance'), ('full', 'ultra')]:
+            self.assertEqual(appearance.effective_settings({'effects': effects}, profile)['interactionDuration'], 0)
+
+    def test_invalid_layout_and_boolean_preferences_are_not_interpreted(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = pathlib.Path(temporary) / 'appearance.json'
+            path.write_text('{"layout":"windows;touch /tmp/no", "dockMagnification":"false", "stageEnabled":"true"}')
+            prefs = appearance.read_preferences(path)
+            self.assertEqual(prefs['layout'], 'mac')
+            self.assertTrue(prefs['dockMagnification'])
+            self.assertFalse(prefs['stageEnabled'])
+
+    def test_layout_timeout_terminates_its_child_process_group(self):
+        import os
+        import sys
+        with tempfile.TemporaryDirectory() as temporary:
+            child_pid = pathlib.Path(temporary) / 'child.pid'
+            program = ('import subprocess,sys,time; '
+                       'p=subprocess.Popen([sys.executable,"-c","import time; time.sleep(60)"]); '
+                       'open(sys.argv[1],"w").write(str(p.pid)); time.sleep(60)')
+            with self.assertRaisesRegex(RuntimeError, 'tempo disponibile'):
+                appearance.execute_migration([sys.executable, '-c', program, str(child_pid)], timeout=.5)
+            pid = int(child_pid.read_text())
+            proc = pathlib.Path('/proc') / str(pid) / 'stat'
+            if proc.exists():
+                # An orphan may briefly be a zombie until PID 1 reaps it; it
+                # must never continue running after the parent reports error.
+                self.assertEqual(proc.read_text().split()[2], 'Z')
+
     def test_preferences_are_saved_atomically(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = pathlib.Path(temporary) / 'aether' / 'appearance.json'

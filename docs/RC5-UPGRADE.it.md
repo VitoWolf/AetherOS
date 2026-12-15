@@ -35,11 +35,14 @@ menu contestuale e gestione dei collegamenti. Le icone non aggiungono uno strato
 di blur individuale. Le animazioni terminano dopo l'interazione. Ultra ed effetti
 disattivati possono limitarle; la scelta salvata viene mantenuta.
 
-**Aether Stage** raggruppa le finestre per applicazione e mostra una colonna
-laterale. `Meta+Ctrl+G` mantiene un'applicazione fra i gruppi; `Meta+Ctrl+Tab`
-torna al gruppo precedente. Il motore rispetta schermo e desktop virtuale e
-ricorda quali finestre ha ridotto. Disattivandolo ripristina solamente gli stati
-che ha gestito, senza aprire finestre già ridotte dall'utente.
+**Aether Stage** raggruppa le finestre per applicazione in una colonna di
+anteprime gestite dal compositore. Un clic richiama il gruppo; Ctrl+clic
+unisce o separa le applicazioni che vuoi tenere visibili insieme.
+`Meta+Ctrl+G` mantiene l'applicazione attiva nel gruppo; `Meta+Ctrl+Tab` torna
+al gruppo precedente. Il motore rispetta schermo, desktop virtuale e attività,
+ricorda geometrie e finestre che ha ridotto e non esegue catture periodiche.
+Disattivandolo ripristina gli stati che ha gestito, conservando i cambi manuali
+e senza aprire finestre già ridotte dall'utente.
 
 Il centro rapido raccoglie controlli effettivi di rete, Bluetooth, audio,
 luminosità, media e Stage. Una funzione dipende dal dispositivo e dal servizio
@@ -80,8 +83,9 @@ Solid integra montaggio ed espulsione dei volumi. Le capacità effettive dipendo
 dal protocollo, dal server e dai permessi. Una copia annullata può lasciare file
 parziali già scritti: controllare il risultato prima di eliminare l'originale.
 
-Dolphin può rimanere installato come dipendenza KDE, ma non è proposto come
-secondo gestore nelle voci Aether. **Aether Terminale** usa il motore nativo
+La nuova ISO non richiede Dolphin nel proprio elenco di applicazioni. Nei
+sistemi aggiornati il pacchetto precedente può rimanere installato, ma non è
+proposto come secondo gestore nelle voci Aether. **Aether Terminale** usa il motore nativo
 Konsole con profili chiaro/scuro coordinati, mantenendo shell e strumenti SSH.
 
 ## Nuova installazione e Live

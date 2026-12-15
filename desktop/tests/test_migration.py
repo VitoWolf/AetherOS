@@ -151,6 +151,56 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(migration.main(['--login']), 0)
         self.assertTrue(json.loads(output.getvalue())['ok'])
 
+    def test_native_defaults_use_priority_service_and_preserve_custom_handlers(self):
+        source = self.root / 'share'
+        (source / 'dbus-1/services').mkdir(parents=True)
+        (source / 'applications').mkdir()
+        (source / 'dbus-1/services/org.freedesktop.FileManager1.service').write_text('[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=/usr/bin/aether-control --app files\n')
+        for name in ('org.kde.dolphin.desktop', 'org.kde.konsole.desktop'):
+            (source / 'applications' / name).write_text('[Desktop Entry]\nName=Upstream\nExec=upstream %U\n')
+        data = self.root / 'data'
+        calls = []
+        with mock.patch.object(migration, 'run', side_effect=lambda argv: calls.append(argv) or ('org.kde.dolphin.desktop' if 'query' in argv else '')):
+            migration.configure_native_apps(data, source)
+        service = data / 'dbus-1/services/org.freedesktop.FileManager1.service'
+        self.assertIn('Exec=/usr/bin/aether-control --app files', service.read_text())
+        self.assertIn(['xdg-mime', 'default', 'org.aetheros.Files.desktop', 'inode/directory'], calls)
+        self.assertIn(['xdg-mime', 'default', 'org.aetheros.Files.desktop', 'x-scheme-handler/smb'], calls)
+        self.assertIn(['xdg-mime', 'default', 'org.aetheros.Files.desktop', 'x-scheme-handler/sftp'], calls)
+        calls.clear()
+        def mime_run(argv):
+            calls.append(argv)
+            return ('personal-sftp.desktop' if argv[-1] == 'x-scheme-handler/sftp' else 'org.kde.dolphin.desktop') if 'query' in argv else ''
+        with mock.patch.object(migration, 'run', side_effect=mime_run):
+            migration.configure_native_apps(data, source)
+        self.assertIn(['xdg-mime', 'default', 'org.aetheros.Files.desktop', 'x-scheme-handler/smb'], calls)
+        self.assertNotIn(['xdg-mime', 'default', 'org.aetheros.Files.desktop', 'x-scheme-handler/sftp'], calls)
+        self.assertIn('NoDisplay=true', (data / 'applications/org.kde.dolphin.desktop').read_text())
+        service.write_text('[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=/home/user/own-manager\n')
+        preserved = service.read_bytes()
+        with mock.patch.object(migration, 'run', return_value='org.aetheros.Files.desktop'):
+            migration.configure_native_apps(data, source)
+        self.assertEqual(service.read_bytes(), preserved)
+        with mock.patch.object(migration, 'run', return_value='personal-manager.desktop'):
+            migration.configure_native_apps(data, source)
+        self.assertEqual(service.read_bytes(), preserved)
+
+    def test_user_data_overrides_are_backed_up_before_mutation(self):
+        data = self.root / 'data'
+        file = data / migration.DATA_FILES[0]
+        file.parent.mkdir(parents=True)
+        file.write_text('private override')
+        backup = migration.backup_config(self.config, self.state, self.before, data)
+        manifest = json.loads((backup / 'manifest.json').read_text())
+        self.assertEqual((backup / 'data' / migration.DATA_FILES[0]).read_text(), 'private override')
+        self.assertEqual(manifest['dataFiles'][migration.DATA_FILES[0]]['sha256'], hashlib.sha256(b'private override').hexdigest())
+
+    @unittest.skipUnless(shutil.which('node'), 'Node is only needed for the isolated Plasma script model')
+    def test_stage_group_workflows_preserve_user_state_and_monitor_scope(self):
+        subprocess.run(['node', str(BASE / 'tests/stage-groups-test.js'),
+                        str(BASE / 'share/kwin/scripts/aether-stage/contents/code/main.js')], check=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
     @unittest.skipUnless(shutil.which('node'), 'Node is only needed for the isolated Plasma script model')
     def test_actual_migration_script_preserves_custom_panels_and_is_idempotent(self):
         subprocess.run(['node', str(BASE / 'tests/layout-migration-rc5-test.js'),

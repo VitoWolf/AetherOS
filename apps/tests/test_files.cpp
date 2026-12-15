@@ -46,9 +46,35 @@ int main(int argc,char **argv){
     write(dest+"/renamed.txt","keep this destination");f.paste();CHECK(!f.busy());CHECK(read(dest+"/renamed.txt")=="keep this destination");
     CHECK(f.navigate(source));CHECK(until([&]{return !f.loading();}));f.select(row(f,"second.txt"));f.copySelected(true);
     CHECK(f.navigate(dest));CHECK(until([&]{return !f.loading();}));f.paste();CHECK(until([&]{return !f.busy()&&!f.loading();}));
-    CHECK(read(dest+"/second.txt")=="Do not replace\n");CHECK(!QFileInfo::exists(source+"/second.txt"));CHECK(!f.hasClipboard());
+    CHECK(read(dest+"/second.txt")=="Do not replace\n");CHECK(!QFileInfo::exists(source+"/second.txt"));
+    // KIO follows the completed move, converts cut into copy, and keeps the
+    // destination URL available for another paste. The source must not linger.
+    CHECK(f.hasClipboard());CHECK(!f.clipboardCut());
+    CHECK(QApplication::clipboard()->mimeData()->urls()==QList<QUrl>{QUrl::fromLocalFile(dest+"/second.txt")});
     f.back();CHECK(until([&]{return !f.loading();}));CHECK(f.folder()==source);f.forward();CHECK(until([&]{return !f.loading();}));CHECK(f.folder()==dest);
     f.toggleBookmark();CHECK(f.bookmarks().size()==1);f.removeBookmark(dest);CHECK(f.bookmarks().isEmpty());
+    // A copy in another application while our move runs must survive.
+    write(source+"/clipboard-move.txt","move while clipboard changes");
+    CHECK(f.navigate(source));CHECK(until([&]{return !f.loading();}));f.select(row(f,"clipboard-move.txt"));f.copySelected(true);
+    CHECK(f.navigate(dest));CHECK(until([&]{return !f.loading();}));f.paste();
+    auto *newerClipboard=new QMimeData;newerClipboard->setUrls({QUrl::fromLocalFile(dest+"/renamed.txt")});newerClipboard->setText("A new unrelated selection");
+    QApplication::clipboard()->setMimeData(newerClipboard);
+    CHECK(until([&]{return !f.busy()&&!f.loading();}));
+    CHECK(!QFileInfo::exists(source+"/clipboard-move.txt"));CHECK(read(dest+"/clipboard-move.txt")=="move while clipboard changes");
+    CHECK(QApplication::clipboard()->mimeData()->text()=="A new unrelated selection");
+    CHECK(QApplication::clipboard()->mimeData()->urls()==QList<QUrl>{QUrl::fromLocalFile(dest+"/renamed.txt")});
+    // Duplication preserves the extension and never replaces an existing copy.
+    f.select(row(f,"second.txt"));f.duplicateSelected();CHECK(until([&]{return !f.busy()&&!f.loading();}));
+    CHECK(read(dest+"/second — copia.txt")=="Do not replace\n");
+    f.select(row(f,"second.txt"));f.duplicateSelected();CHECK(until([&]{return !f.busy()&&!f.loading();}));
+    CHECK(read(dest+"/second — copia 2.txt")=="Do not replace\n");CHECK(read(dest+"/second — copia.txt")=="Do not replace\n");
+    // A mixed/oversized external clipboard cannot silently copy only a subset.
+    auto *mixed=new QMimeData;mixed->setUrls({QUrl::fromLocalFile(source+"/renamed.txt"),QUrl("https://example.test/unsupported")});
+    QApplication::clipboard()->setMimeData(mixed);CHECK(!f.hasClipboard());
+    const QList<QUrl> tooMany(10001,QUrl::fromLocalFile(source+"/renamed.txt"));
+    auto *oversized=new QMimeData;oversized->setUrls(tooMany);QApplication::clipboard()->setMimeData(oversized);CHECK(!f.hasClipboard());
+    f.transferUrls(QStringList(10001,QUrl::fromLocalFile(source+"/renamed.txt").toString()),false,dest);
+    CHECK(!f.busy());CHECK(f.messageError());CHECK(read(dest+"/renamed.txt")=="keep this destination");
     CHECK(f.navigate(source));CHECK(until([&]{return !f.loading();}));
     CHECK(::mkfifo(QFile::encodeName(source+"/pipe.txt").constData(),0600)==0);
     CHECK(::mkfifo(QFile::encodeName(source+"/pipe.png").constData(),0600)==0);
@@ -91,6 +117,11 @@ int main(int argc,char **argv){
     CHECK(QFileInfo::exists(source+"/Tree/Sub/deep.txt"));
     // Parent-inside-descendant transfers are rejected before any bytes move.
     f.transferUrls({QUrl::fromLocalFile(source+"/Tree").toString()},true,source+"/Tree/Sub");CHECK(!f.busy());CHECK(QFileInfo::exists(source+"/Tree/Sub/deep.txt"));
+    // FileManager1 selection accepts trailing directory slashes and symlinked
+    // parent paths without opening the wrong folder or losing the selection.
+    f.reveal(QUrl::fromLocalFile(source+"/Tree/").toString());CHECK(until([&]{return !f.loading();}));CHECK(f.folder()==source);CHECK(f.selection().value("name")=="Tree");
+    CHECK(::symlink(QFile::encodeName(source).constData(),QFile::encodeName(temp.path()+"/Alias").constData())==0);
+    f.reveal(QUrl::fromLocalFile(temp.path()+"/Alias/renamed.txt").toString());CHECK(until([&]{return !f.loading();}));CHECK(f.selection().value("name")=="renamed.txt");
     // Clipboard selection interoperates with other applications (URLs + cut flag).
     write(source+"/multi-a.txt","one");write(source+"/multi-b.txt","two");
     CHECK(f.navigate(source));CHECK(until([&]{return !f.loading();}));
