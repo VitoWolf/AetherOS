@@ -113,9 +113,32 @@ class RecoverySessionTests(unittest.TestCase):
         self.receipt['to_version'] = '1.0.0~rc5'
         status, commands, _ = self.invoke(installed='1.0.0~rc4')
         self.assertEqual(status, 0)
-        self.assertEqual(len(commands), 5)
+        self.assertEqual(len(commands), 6)
         self.assertEqual(commands[1][-4:], ['active', '--type', 'bool', 'false'])
         self.assertEqual(json.loads((self.root / 'state/desktop-v5.json').read_text())['version'], '1.0.0~rc4')
+
+    def test_rc5_recovery_refreshes_activation_after_removal_and_retries_reload(self):
+        self.receipt.update(from_version='1.0.0~rc4', to_version='1.0.0~rc5')
+        data = self.root / 'data'
+        service = data / 'dbus-1/services/org.freedesktop.FileManager1.service'
+        service.parent.mkdir(parents=True)
+        service.write_text('# Aether RC5 user presentation\n[D-BUS Service]\nExec=/usr/bin/aether-control --app files\n')
+        attempts = []
+        def command(argv, **kwargs):
+            if argv[-1] == 'org.freedesktop.DBus.ReloadConfig':
+                self.assertFalse(service.exists(), 'reload must follow removal')
+                attempts.append(argv)
+                if len(attempts) == 1:
+                    raise RuntimeError('fixture: reload unavailable')
+            return json.dumps({'changed': [2], 'remaining': 0})
+        with mock.patch.dict(recovery.os.environ, {'XDG_DATA_HOME': str(data)}), \
+             mock.patch.object(recovery, 'config_directory', return_value=self.root / 'config'), \
+             mock.patch.object(recovery, 'command', side_effect=command):
+            with self.assertRaisesRegex(RuntimeError, 'reload unavailable'):
+                recovery.complete(self.receipt, '/usr/bin/qdbus6')
+            result = recovery.complete(self.receipt, '/usr/bin/qdbus6')
+        self.assertTrue(result['ok'])
+        self.assertEqual(len(attempts), 2, 'retry must refresh even though the override is already gone')
 
     @unittest.skipUnless(shutil.which('node'), 'Node is required for the isolated Plasma script model')
     def test_rc5_inverse_keeps_launchers_and_personal_panels(self):
