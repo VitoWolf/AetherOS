@@ -65,6 +65,19 @@ Il commit [18134fcf](https://github.com/VitoWolf/AetherOS/commit/18134fcf617e2b7
 
 L'immagine nuova richiede anche il collaudo di installazione e boot dal disco. Nessun manifesto di promozione positivo è stato creato. RC4 rimane il rilascio pubblico.
 
+## Rilevamento grafico corretto — ultimo candidato
+
+Il collaudo OTA [49630786077](https://github.com/VitoWolf/AetherOS/actions/runs/49630786077) è terminato con successo per il candidato 18134fcf. I due collaudi grafici 49630425113 sono invece falliti perché il guest ha ancora avviato Wayland. Il report energetico del guest identifica card0 con driver `virtio-pci`, non escluso dalla precedente lista di driver virtuali. Questo rende non affidabile l'euristica precedente.
+
+Il commit [0a7af7a2](https://github.com/VitoWolf/AetherOS/commit/0a7af7a2f6f2b4788e277a6f595d890051dcfd49) seleziona Wayland solo per driver grafici noti con render node presente e collegamento valido; driver di trasporto, sconosciuti e link non validi ricadono in X11. Aggiunti test espliciti per virtio-pci e gli altri driver virtuali, nonché per i driver fisici riconosciuti. Rimangono gli override espliciti del menu. È un criterio conservativo, non una certificazione dell'accelerazione fisica.
+
+- [Build pacchetti](https://github.com/VitoWolf/AetherOS/actions/runs/49633231455).
+- [Build ISO](https://github.com/VitoWolf/AetherOS/actions/runs/49633231517).
+- [Verifica grafica](https://github.com/VitoWolf/AetherOS/actions/runs/49633341544): registra il marker della scelta pre-SDDM e i driver sysfs, e richiede X11 effettivo e framebuffer stabile.
+- [Verifica OTA](https://github.com/VitoWolf/AetherOS/actions/runs/49633378317): sui nuovi artefatti, senza modifiche al motore OTA.
+
+Esito dei nuovi collaudi non ancora stabilito; nessuna promozione pubblica. RC4 rimane ufficiale.
+
 ## Gate aperti
 
 Installazione completa della ISO corretta e boot senza supporto Live; scelta account, desktop renderizzato e servizi automatici; aggiornamento protetto RC4 -> RC5 con gli esatti sei pacchetti e rollback; verifica di pubblicazione firmata. I precedenti test end-to-end del candidato preliminare non vengono trasferiti automaticamente ai byte corretti. Restano separati i test fisici di periferiche, sospensione e consumi.
