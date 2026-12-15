@@ -1,0 +1,93 @@
+name: RC5 exact candidate release gate
+on:
+  push:
+    branches: ['development/rc5-experience']
+    paths: ['.github/workflows/rc5-release-gate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: aether-rc5-exact-promotion
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc5-experience'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Require actual successful results and verified evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/rc5_prepare_promotion.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc5-qualified-manifests
+          path: |
+            docs/releases/RC5-QUALIFICATION.it.md
+            docs/releases/rc5-image.json
+            docs/releases/rc5-packages.json
+          if-no-files-found: error
+  promote:
+    needs: qualify
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc5-experience'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rc5-qualified-manifests
+          path: docs/releases
+      - name: Promote only the exact qualified candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          source=57da8970fe4c7ae94e6af0db5092b62f7053e086
+          old=190f5e7a8d9ecd9805929b43dc4f43d1bb878e8e
+          test "$(git ls-remote origin refs/heads/development/rc5-experience | cut -f1)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/release/preview | cut -f1)" = "$old"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$old"
+          git merge-base --is-ancestor "$source" HEAD
+          git merge-base --is-ancestor "$old" HEAD
+          git diff --name-only "$source" HEAD | python3 -c 'import sys; assert all(x.startswith(("docs/",".github/")) for x in sys.stdin.read().splitlines())'
+          python3 -B -m unittest discover -s .github/scripts -p 'test_*.py' -v
+          git config user.name "Aether release automation"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- docs/releases/RC5-QUALIFICATION.it.md docs/releases/rc5-image.json docs/releases/rc5-packages.json
+          git commit -m 'Qualify exact RC5 packages and ISO from successful VM evidence'
+          release=$(git rev-parse HEAD)
+          git push origin HEAD:refs/heads/release/preview
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ota-release.yml/dispatches" -f ref=release/preview
+          for i in $(seq 1 180); do
+            run=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ota-release.yml/runs" -f head_sha="$release" -f event=workflow_dispatch -f per_page=20 --jq '.workflow_runs[0].id // empty')
+            if test -n "$run"; then
+              echo "Official publication workflow: https://github.com/$GITHUB_REPOSITORY/actions/runs/$run"
+              break
+            fi
+            sleep 5
+          done
+          test -n "$run"
+          for i in $(seq 1 180); do
+            info=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")
+            test "$(jq -r .head_sha <<< "$info")" = "$release"
+            if test "$(jq -r .status <<< "$info")" = completed; then
+              test "$(jq -r .conclusion <<< "$info")" = success
+              break
+            fi
+            sleep 20
+          done
+          test "$(jq -r .conclusion <<< "$info")" = success
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.0.0-rc.5" | jq -e '.draft==false and .prerelease==true and ([.assets[].name]|length)==4'
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$old"
+          git push origin HEAD:refs/heads/main
+          echo 'Official signed Preview and exact ISO published and verified.' >> "$GITHUB_STEP_SUMMARY"

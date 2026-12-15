@@ -78,6 +78,21 @@ Il commit [0a7af7a2](https://github.com/VitoWolf/AetherOS/commit/0a7af7a2f6f2b47
 
 Esito dei nuovi collaudi non ancora stabilito; nessuna promozione pubblica. RC4 rimane ufficiale.
 
+## Ultimo candidato — Qt Quick software in modalità compatibilità
+
+Il test 49633341544 ha effettivamente selezionato `plasmax11.desktop`, driver `virtio-pci`, processo kwin_x11 e compositing disattivato. La risposta di KWin all'interrogazione dell'effetto blur non disponibile ha contaminato la riga seriale, causando il timeout. La decodifica della risposta originale e la schermata UEFI finale mostrano però che Plasma ha subito un crash anche in X11. Non è stato attribuito un falso PASS al timeout.
+
+Il sorgente [57da8970](https://github.com/VitoWolf/AetherOS/commit/57da8970fe4c7ae94e6af0db5092b62f7053e086) applica `QT_QUICK_BACKEND=software` e `QSG_RENDER_LOOP=basic` mediante drop-in del solo servizio plasmashell nelle installazioni di compatibilità; non modifica globalmente il rendering delle applicazioni o le nuove installazioni Wayland. È una correzione candidata, non ancora un esito grafico verificato.
+
+- Build pacchetti [49639483190](https://github.com/VitoWolf/AetherOS/actions/runs/49639483190): PASS, 334 test (7 native, 165 sistema, 62 desktop, 26 updater, 51 installer, 23 build), artifact 16925954718, ZIP SHA256 `dcf53d07daf115bb80e1a9cc8a79b222ac8b316dbd1067ea9325211df3d80756`.
+- Build ISO [49639483378](https://github.com/VitoWolf/AetherOS/actions/runs/49639483378): PASS, artifact 16928116331, ZIP SHA256 `e7b1521b41e54fc17b6446879e371b1701b01dcabec8eb8b17ea4701c000cf49`.
+- OTA [49639953481](https://github.com/VitoWolf/AetherOS/actions/runs/49639953481): PASS.
+- Boot BIOS/UEFI [49639700307](https://github.com/VitoWolf/AetherOS/actions/runs/49639700307): verifica backend software nel processo effettivo, sessione X11, stabilità dei frame e assenza di crash.
+- Installer [49641212351](https://github.com/VitoWolf/AetherOS/actions/runs/49641212351): nuova prova automatizzata della UI Calamares, disco QCOW2 vuoto, avvio senza ISO, prova di sessione utente e verifica offline del filesystem. Non si presume il risultato.
+- Prova locale del candidato precedente: desktop installato su QCOW2 avviato senza ISO (QMP query-block: lettore CD senza medium). La schermata del desktop riattivato è visibile; non qualifica i byte del candidato corrente.
+
+La promozione rimane subordinata ai tre collaudi reali del candidato esatto. L'eventuale promozione usa i controlli di firma e pubblicazione già presenti, senza ricompilare i byte pubblicati. RC4 rimane ufficiale fino alla pubblicazione.
+
 ## Gate aperti
 
 Installazione completa della ISO corretta e boot senza supporto Live; scelta account, desktop renderizzato e servizi automatici; aggiornamento protetto RC4 -> RC5 con gli esatti sei pacchetti e rollback; verifica di pubblicazione firmata. I precedenti test end-to-end del candidato preliminare non vengono trasferiti automaticamente ai byte corretti. Restano separati i test fisici di periferiche, sospensione e consumi.
