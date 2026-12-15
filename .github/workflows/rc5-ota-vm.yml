@@ -37,9 +37,24 @@ jobs:
         run: |
           set -Eeuo pipefail
           curl --fail --location --retry 3 --silent --show-error https://github.com/VitoWolf/AetherOS/releases/download/v1.0.0-rc.4/Aether-OS-1.0.0-rc.4-amd64.iso -o qa/rc4.iso
-          test "$(gh api repos/VitoWolf/AetherOS/actions/runs/49626368332 --jq '.head_sha + ":" + .conclusion')" = '7ac18296127e89e95f8d9cc6fe2e32b73cdea623:success'
-          gh api repos/VitoWolf/AetherOS/actions/artifacts/16920604370/zip > qa/rc5.zip
-          printf '%s\n' '71f07434b07d6d4adc0f272da1bf470fa1774d39074c590e15801457573fab82  qa/rc4.iso' 'd67261afe7ed4561c0ccab46cf44ec97ad92214f11fe2c3730cdf4cbec5268a9  qa/rc5.zip' | sha256sum -c
+          for i in $(seq 1 120); do
+            info=$(gh api repos/VitoWolf/AetherOS/actions/runs/49630247092)
+            test "$(jq -r .head_sha <<< "$info")" = '18134fcf617e2b75b227a963cf3e9bef75b3bb54'
+            if test "$(jq -r .status <<< "$info")" = completed; then
+              test "$(jq -r .conclusion <<< "$info")" = success
+              break
+            fi
+            sleep 5
+          done
+          test "$(jq -r .conclusion <<< "$info")" = success
+          meta=$(gh api 'repos/VitoWolf/AetherOS/actions/runs/49630247092/artifacts?per_page=100' | jq -ce '[.artifacts[] | select(.name=="aether-upgrade-packages" and .expired==false)] | if length==1 then .[0] else error("Expected one artifact") end')
+          id=$(jq -er .id <<< "$meta")
+          digest=$(jq -er '.digest | sub("^sha256:";"")' <<< "$meta")
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s\n' "$meta" > qa/evidence/candidate-artifact.json
+          gh api "repos/VitoWolf/AetherOS/actions/artifacts/$id/zip" > qa/rc5.zip
+          printf '%s  %s\n' "$digest" qa/rc5.zip | sha256sum -c
+          printf '%s\n' '71f07434b07d6d4adc0f272da1bf470fa1774d39074c590e15801457573fab82  qa/rc4.iso' | sha256sum -c
           python3 - <<'PY'
           import hashlib,json,pathlib,shutil,stat,zipfile
           root=pathlib.Path('qa')
