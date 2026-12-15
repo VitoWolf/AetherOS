@@ -83,7 +83,7 @@ ApplicationWindow {
                                     Rectangle {x:parent.width*.37;y:parent.height*.44;width:parent.width*.23;height:parent.height*.36;radius:6;color:theme.modelData.surface}
                                     Rectangle {x:parent.width*.65;y:parent.height*.44;width:parent.width*.23;height:parent.height*.36;radius:6;color:theme.modelData.surface}
                                 }
-                                RowLayout {Text {text:theme.modelData.label;color:window.c.text;font.pixelSize:14;font.weight:Font.DemiBold;Layout.fillWidth:true}Icon {name:"check";tint:window.c.accent;width:17;height:17;visible:backend.theme===theme.modelData.key}}
+                                RowLayout {Text {text:theme.modelData.label;color:window.c.text;font.pixelSize:14;font.weight:Font.DemiBold;Layout.fillWidth:true}Icon {name:"check";tint:window.c.accent;Layout.preferredWidth:17;Layout.preferredHeight:17;visible:backend.theme===theme.modelData.key}}
                             }
                         }
                     }
@@ -95,7 +95,7 @@ ApplicationWindow {
                             Accessible.name:modelData.name
                             background:GlassCard {highlighted:backend.power.profile===profile.modelData.key||profile.activeFocus}
                             contentItem:ColumnLayout {spacing:10
-                                RowLayout {Icon {name:profile.modelData.icon;tint:window.c.green;width:19;height:19}Text {text:profile.modelData.name;color:window.c.text;font.pixelSize:13;font.weight:Font.DemiBold;Layout.fillWidth:true;wrapMode:Text.WordWrap}}
+                                RowLayout {Icon {name:profile.modelData.icon;tint:window.c.green;Layout.preferredWidth:19;Layout.preferredHeight:19}Text {text:profile.modelData.name;color:window.c.text;font.pixelSize:13;font.weight:Font.DemiBold;Layout.fillWidth:true;wrapMode:Text.WordWrap}}
                                 Text {text:profile.modelData.detail;color:window.c.secondary;font.pixelSize:12;Layout.fillWidth:true;wrapMode:Text.WordWrap}
                             }
                             onClicked:backend.setProfile(modelData.key)

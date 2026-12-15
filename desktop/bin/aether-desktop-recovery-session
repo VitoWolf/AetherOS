@@ -35,13 +35,16 @@ for (var index = 0; index < all.length; index++) {
         if (old.type !== "org.aetheros.launchpad") continue;
         old.currentConfigGroup = ["General"];
         var favorites = old.readConfig("favorites", []);
-        var fallback = panel.addWidget("org.kde.plasma.kickoff");
+        // The live geometry overload also works on Plasma 6.3, where the
+        // scripting Widget.index accessor returns -1 for every panel item.
+        var box = old.geometry;
+        var fallback = panel.addWidget("org.kde.plasma.kickoff",
+            Math.max(0, box.x), Math.max(0, box.y), Math.max(1, box.width), Math.max(1, box.height));
         if (!fallback) throw new Error("Il launcher di ripristino non è disponibile");
         fallback.currentConfigGroup = ["General"];
         fallback.writeConfig("icon", "aether");
         if (favorites && favorites.length > 0) fallback.writeConfig("favorites", favorites);
         fallback.writeConfig("favoritesPortedToKAstats", false);
-        fallback.index = old.index;
         old.remove();
         changed.push(panel.id);
     }
@@ -53,6 +56,15 @@ for (var index = 0; index < all.length; index++) {
         if (panel.widgetById(panel.widgetIds[next]).type === "org.aetheros.launchpad") remaining++;
 }
 print(JSON.stringify({changed: changed, remaining: remaining}));
+'''
+VERIFY_LAYOUT = r'''
+var remaining = 0;
+panels().forEach(function(panel) {
+    panel.widgets().forEach(function(widget) {
+        if (widget.type === "org.aetheros.launchpad") remaining++;
+    });
+});
+print(JSON.stringify({remaining: remaining}));
 '''
 
 
@@ -114,7 +126,11 @@ def complete(receipt: dict, tool: str) -> dict:
         return {"ok": True, "changed": False, "reason": "No RC3 shell handoff required"}
     result = json.loads(command([tool, "org.kde.plasmashell", "/PlasmaShell",
                                  "org.kde.PlasmaShell.evaluateScript", INVERSE_LAYOUT]))
-    if not isinstance(result, dict) or result.get("remaining") != 0:
+    # Plasma defers Widget.remove() until evaluateScript returns. Verify the
+    # resulting shell in a separate call rather than reading the stale list.
+    verified = json.loads(command([tool, "org.kde.plasmashell", "/PlasmaShell",
+                                   "org.kde.PlasmaShell.evaluateScript", VERIFY_LAYOUT]))
+    if not isinstance(result, dict) or not isinstance(verified, dict) or verified.get("remaining") != 0:
         raise RuntimeError("Il launcher non risulta ripristinato")
     config = configparser.ConfigParser(interpolation=None, strict=False)
     config.read(config_directory() / "plasmarc", encoding="utf-8")
@@ -156,6 +172,12 @@ def main() -> int:
         for attempt in range(6):
             try:
                 result = complete(receipt, tool)
+                if receipt.get("from_version") == "1.0.0~rc3":
+                    # Permit the next RC4 login to migrate the restored RC3
+                    # launcher again. The old success marker must not suppress
+                    # a later upgrade after a valid compensating downgrade.
+                    atomic_json(state_directory() / "desktop-v4.json",
+                                {"version": "1.0.0-rc.3", "restoredTransaction": ident})
                 atomic_json(marker, {"transaction": ident, "version": installed, **result})
                 print(json.dumps(result, ensure_ascii=False))
                 return 0

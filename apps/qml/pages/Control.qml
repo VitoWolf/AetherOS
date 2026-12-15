@@ -52,7 +52,7 @@ Column {
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 22; spacing: 13
                 RowLayout {
-                    Icon { name: page.controls.muted ? "audio-volume-muted" : "audio-volume-high"; tint: page.c.accent; width: 25; height: 25 }
+                    Icon { name: page.controls.muted ? "audio-volume-muted" : "audio-volume-high"; tint: page.c.accent; Layout.preferredWidth: 25; Layout.preferredHeight: 25 }
                     Text { text: "Audio"; color: page.c.text; font.pixelSize: 18; font.weight: Font.DemiBold; Layout.fillWidth: true }
                     Text { text: page.controls.volumeSupported ? (page.controls.muted ? "Muto" : Math.round(volumeSlider.value) + "%") : "—"; color: page.c.secondary; font.pixelSize: 15 }
                 }
@@ -77,7 +77,7 @@ Column {
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 22; spacing: 13
                 RowLayout {
-                    Icon { name: "brightness-high"; tint: page.c.amber; width: 25; height: 25 }
+                    Icon { name: "brightness-high"; tint: page.c.amber; Layout.preferredWidth: 25; Layout.preferredHeight: 25 }
                     Text { text: "Luminosità"; color: page.c.text; font.pixelSize: 18; font.weight: Font.DemiBold; Layout.fillWidth: true }
                     Text { text: page.controls.brightnessSupported ? Math.round(brightnessSlider.value) + "%" : "—"; color: page.c.secondary; font.pixelSize: 15 }
                 }

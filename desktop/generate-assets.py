@@ -446,6 +446,7 @@ def make_icon_theme() -> None:
 Name=Aether
 Comment=Aether application icons with the complete Breeze fallback
 Inherits=breeze,hicolor
+FollowsColorScheme=true
 Directories=scalable/apps
 
 [scalable/apps]

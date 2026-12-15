@@ -70,7 +70,7 @@ Column {
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 21; spacing: 12
                     RowLayout {
-                        Icon { name: componentCard.modelData.icon; tint: componentCard.modelData.installed ? page.c.green : page.c.accent; width: 27; height: 27 }
+                        Icon { name: componentCard.modelData.icon; tint: componentCard.modelData.installed ? page.c.green : page.c.accent; Layout.preferredWidth: 27; Layout.preferredHeight: 27 }
                         Item { Layout.fillWidth: true }
                         Text { text: page.compatibility.checking ? "Verifica…" : componentCard.modelData.installed ? "Installato" : "Opzionale"; color: componentCard.modelData.installed ? page.c.green : page.c.tertiary; font.pixelSize: 11 }
                     }

@@ -74,11 +74,14 @@ class RecoverySessionTests(unittest.TestCase):
     def test_validated_restoration_runs_as_user_and_records_exact_transaction_once(self):
         status, commands, _ = self.invoke()
         self.assertEqual(status, 0)
-        self.assertEqual(len(commands), 2)
+        self.assertEqual(len(commands), 3)
         marker = json.loads((self.root / 'state/recovered-desktop.json').read_text())
         self.assertEqual(marker['transaction'], self.receipt['id'])
         self.assertEqual(marker['version'], self.receipt['from_version'])
         self.assertEqual(marker['panels'], [2, 4])
+        desktop_marker = json.loads((self.root / 'state/desktop-v4.json').read_text())
+        self.assertEqual(desktop_marker['version'], '1.0.0-rc.3',
+                         'a later RC4 login must migrate the recovered launcher again')
         status, commands, _ = self.invoke()
         self.assertEqual(status, 0)
         self.assertEqual(len(commands), 1)
@@ -87,7 +90,16 @@ class RecoverySessionTests(unittest.TestCase):
         status, commands, _ = self.invoke(result={'changed': [], 'remaining': 1})
         self.assertEqual(status, 1)
         self.assertFalse((self.root / 'state/recovered-desktop.json').exists())
-        self.assertEqual(len(commands), 7)  # one version query, six bounded attempts.
+        self.assertEqual(len(commands), 13)  # one version query, six mutation/verification pairs.
+
+    def test_deferred_widget_removal_is_verified_after_script_returns(self):
+        results = iter([json.dumps({'changed': [2], 'remaining': 1}),
+                        json.dumps({'remaining': 0})])
+        with mock.patch.object(recovery, 'command', side_effect=lambda *a, **k: next(results)), \
+             mock.patch.object(recovery, 'config_directory', return_value=self.root / 'config'):
+            result = recovery.complete(self.receipt, '/usr/bin/qdbus6')
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['panels'], [2])
 
     def test_unsupported_target_leaves_its_shell_unchanged(self):
         self.receipt['from_version'] = '1.0.0~rc4'

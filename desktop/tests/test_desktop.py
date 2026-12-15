@@ -174,6 +174,13 @@ class PackagingTests(unittest.TestCase):
                 self.assertEqual(data['KPackageStructure'], structure)
                 self.assertEqual(data['X-Plasma-API-Minimum-Version'], '6.0')
 
+    def test_icon_overlay_keeps_breeze_symbolic_palette_support(self):
+        theme = configparser.ConfigParser(interpolation=None)
+        theme.read(BASE / 'share/icons/Aether/index.theme')
+        self.assertTrue(theme.getboolean('Icon Theme', 'FollowsColorScheme'),
+                        'fallback tray icons must follow the selected light/dark palette')
+        self.assertIn('breeze', theme['Icon Theme']['Inherits'].split(','))
+
     def test_the_plasma_widget_does_not_poll_or_spawn_shells(self):
         qml = (BASE / 'share/plasma/plasmoids/org.aetheros.island/contents/ui/main.qml').read_text()
         self.assertIn('Mpris.Mpris2Model', qml)

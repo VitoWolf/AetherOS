@@ -42,19 +42,19 @@ Column {
             Divider {Layout.fillWidth:true}
             RowLayout {Layout.fillWidth:true;spacing:16
                 ColumnLayout {Layout.fillWidth:true;Layout.preferredWidth:1;spacing:7
-                    RowLayout {Icon {name:"battery";tint:page.c.green;width:16;height:16} Text {text:page.battery.present?"Batteria":"Alimentazione";color:page.c.secondary;font.pixelSize:12}}
+                    RowLayout {Icon {name:"battery";tint:page.c.green;Layout.preferredWidth:16;Layout.preferredHeight:16} Text {text:page.battery.present?"Batteria":"Alimentazione";color:page.c.secondary;font.pixelSize:12}}
                     Text {text:page.battery.present?F.number(page.battery.percent,0,"%"):(backend.power.profile?F.profile(backend.power.profile):"—");color:page.c.text;font.pixelSize:page.battery.present?27:18;font.weight:Font.DemiBold;font.letterSpacing:-.7;Layout.fillWidth:true;elide:Text.ElideRight}
                     Text {text:page.battery.present?F.batteryState(page.battery.status):"Profilo energetico attivo";color:page.c.tertiary;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                 }
                 Rectangle {Layout.preferredWidth:1;Layout.preferredHeight:52;color:page.c.border;opacity:.7}
                 ColumnLayout {Layout.fillWidth:true;Layout.preferredWidth:1;spacing:7
-                    RowLayout {Icon {name:"preferences-system-power-management";tint:page.c.amber;width:16;height:16} Text {text:"Assorbimento";color:page.c.secondary;font.pixelSize:12}}
+                    RowLayout {Icon {name:"preferences-system-power-management";tint:page.c.amber;Layout.preferredWidth:16;Layout.preferredHeight:16} Text {text:"Assorbimento";color:page.c.secondary;font.pixelSize:12}}
                     Text {text:F.number(page.battery.power_w,1,"W");color:page.c.text;font.pixelSize:27;font.weight:Font.DemiBold;font.letterSpacing:-.7}
                     Text {text:F.known(page.battery.power_w)?"Misurato dalla batteria":"Disponibile durante la scarica";color:page.c.tertiary;font.pixelSize:11;Layout.fillWidth:true;elide:Text.ElideRight}
                 }
                 Rectangle {Layout.preferredWidth:1;Layout.preferredHeight:52;color:page.c.border;opacity:.7}
                 ColumnLayout {Layout.fillWidth:true;Layout.preferredWidth:1;spacing:7
-                    RowLayout {Icon {name:"media-flash-sd-mmc";tint:page.c.violet;width:16;height:16} Text {text:"Memoria in uso";color:page.c.secondary;font.pixelSize:12}}
+                    RowLayout {Icon {name:"media-flash-sd-mmc";tint:page.c.violet;Layout.preferredWidth:16;Layout.preferredHeight:16} Text {text:"Memoria in uso";color:page.c.secondary;font.pixelSize:12}}
                     Text {text:F.gib(backend.monitor.usedMiB);color:page.c.text;font.pixelSize:27;font.weight:Font.DemiBold;font.letterSpacing:-.7}
                     Text {text:"Di "+F.gib(backend.monitor.totalMiB);color:page.c.tertiary;font.pixelSize:11}
                 }

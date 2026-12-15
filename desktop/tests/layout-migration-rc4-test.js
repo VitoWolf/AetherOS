@@ -15,14 +15,19 @@ function panel(id, location, plugins, role = '') {
         writeConfig(key, value) { this.settings[key] = value; },
         get widgetIds() { return this.widgets.map(w => w.id); },
         widgetById(id) { return this.widgets.find(w => w.id === id); },
-        addWidget(type) {
+        addWidget(type, x, y, width, height) {
             const w = {id: nextId++, type, currentConfigGroup: [], settings: {},
                 readConfig(key, fallback) { return this.settings[key] ?? fallback; },
                 writeConfig(key, value) { this.settings[key] = value; },
-                get index() { return p.widgets.indexOf(this); },
-                set index(position) { p.widgets.splice(p.widgets.indexOf(this), 1); p.widgets.splice(position, 0, this); },
+                // Match the observed Plasma 6.3 panel API regression. An
+                // index-based implementation must not silently pass this test.
+                get index() { return -1; },
+                set index(position) {},
+                get geometry() { return {x:p.widgets.indexOf(this)*100, y:0, width:100, height:32}; },
                 remove() { p.widgets.splice(p.widgets.indexOf(this), 1); }};
-            this.widgets.push(w); return w;
+            if (x === undefined) this.widgets.push(w);
+            else this.widgets.splice(Math.max(0,Math.floor(x/100)),0,w);
+            return w;
         }};
     plugins.forEach(plugin => p.addWidget(plugin)); return p;
 }
@@ -72,6 +77,9 @@ for (const p of [menu, legacy]) {
     assert.equal(p.widgets.some(w => w.type === 'org.kde.plasma.kickoff'), false);
 }
 assert.deepEqual(menu.widgets[0].settings.favorites, ['org.kde.kate.desktop', 'personal.desktop']);
+assert.equal(menu.widgets[0].type, 'org.aetheros.launchpad');
+assert.equal(dock.widgets[0].type, 'org.aetheros.launchpad');
+assert.equal(legacy.widgets[legacy.widgets.length-2].type, 'org.aetheros.quickcenter');
 assert.equal(dock.widgets.find(w => w.type === 'org.kde.plasma.icontasks').settings.launchers[0], 'applications:org.aetheros.Files.desktop');
 assert.equal(snapshot(personalDock.widgets.find(w => w.type === 'org.kde.plasma.icontasks').settings.launchers), personalPins);
 const migrated = snapshot(all);
@@ -94,5 +102,12 @@ if (process.argv[3]) {
     vm.runInNewContext(fs.readFileSync(process.argv[3], 'utf8'), {panels: () => all, print: value => result = JSON.parse(value)});
     assert.deepEqual(result.changed, []);
     assert.equal(snapshot(all), restored, 'inverse migration must also be idempotent');
+    execute(true);
+    for (const p of [menu, legacy, dock, personalDock]) {
+        assert.equal(p.widgets.filter(w => w.type === 'org.aetheros.launchpad').length, 1);
+        assert.equal(p.widgets.filter(w => w.type === 'org.kde.plasma.kickoff').length, 0,
+            'a subsequent upgrade must replace the recovery launcher in the dock too');
+    }
+    assert.equal(snapshot(personalDock.widgets.find(w => w.type === 'org.kde.plasma.icontasks').settings.launchers), personalPins);
 }
 console.log('RC4_LAYOUT_MIGRATION_OK');
