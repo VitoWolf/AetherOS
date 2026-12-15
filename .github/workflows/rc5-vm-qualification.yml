@@ -11,7 +11,7 @@ jobs:
   boot:
     if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc5-experience'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 7ac18296127e89e95f8d9cc6fe2e32b73cdea623
+          ref: 18134fcf617e2b75b227a963cf3e9bef75b3bb54
           persist-credentials: false
       - name: Install isolated VM prerequisites
         run: |
@@ -31,9 +31,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          gh api repos/VitoWolf/AetherOS/actions/artifacts/16920812969/zip > qa/iso.zip
-          gh api repos/VitoWolf/AetherOS/actions/artifacts/16920604370/zip > qa/debs.zip
-          printf '%s\n' 'eb663e049d14460612529366124fe8d2db4329e7568d056ba8729dd948d7ad41  qa/iso.zip' 'd67261afe7ed4561c0ccab46cf44ec97ad92214f11fe2c3730cdf4cbec5268a9  qa/debs.zip' | sha256sum -c
+          # Pin the source and build runs. Resolve each immutable artifact's
+          # actual digest through GitHub only after the build succeeds.
+          retrieve() {
+            local run="$1" name="$2" output="$3" meta id digest info
+            for i in $(seq 1 120); do
+              info=$(gh api "repos/VitoWolf/AetherOS/actions/runs/$run")
+              test "$(jq -r .head_sha <<< "$info")" = '18134fcf617e2b75b227a963cf3e9bef75b3bb54'
+              if test "$(jq -r .status <<< "$info")" = completed; then
+                test "$(jq -r .conclusion <<< "$info")" = success
+                break
+              fi
+              sleep 5
+            done
+            test "$(jq -r .conclusion <<< "$info")" = success
+            meta=$(gh api "repos/VitoWolf/AetherOS/actions/runs/$run/artifacts?per_page=100" | jq -ce --arg name "$name" '[.artifacts[] | select(.name==$name and .expired==false)] | if length==1 then .[0] else error("Expected one artifact") end')
+            id=$(jq -er .id <<< "$meta")
+            digest=$(jq -er '.digest | sub("^sha256:";"")' <<< "$meta")
+            [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+            printf '%s\n' "$meta" > "qa/evidence/build-artifact-$run.json"
+            gh api "repos/VitoWolf/AetherOS/actions/artifacts/$id/zip" > "$output"
+            printf '%s  %s\n' "$digest" "$output" | sha256sum -c
+          }
+          retrieve 49630247212 'Aether-OS-1.0.0-rc.5-amd64' qa/iso.zip
+          retrieve 49630247092 'aether-upgrade-packages' qa/debs.zip
           python3 - <<'PY'
           import hashlib, json, pathlib, stat, zipfile
           root = pathlib.Path('qa')
@@ -51,7 +72,7 @@ jobs:
           iso = root/'iso'/(stem+'.iso')
           p = json.loads((root/'iso'/(stem+'-provenance.json')).read_text())
           with iso.open('rb') as f: digest = hashlib.file_digest(f,'sha256').hexdigest()
-          assert p['source']['git_commit'] == '7ac18296127e89e95f8d9cc6fe2e32b73cdea623'
+          assert p['source']['git_commit'] == '18134fcf617e2b75b227a963cf3e9bef75b3bb54'
           assert p['source']['git_worktree_dirty'] is False
           assert p['iso_sha256'] == digest and p['iso_size'] == iso.stat().st_size
           assert (root/'iso'/(stem+'.iso.sha256')).read_text() == f'{digest}  {iso.name}\n'
@@ -145,14 +166,14 @@ jobs:
               for name in ('power','maintenance'):
                   assert result[name]['exit'] == 0, (name,result[name])
               # Query the real session bus without modifying the running desktop.
-              command = "printf '\\nAETHER_%s ' GRAPHICS; { export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; /usr/lib/qt6/bin/qdbus org.kde.KWin /KWin supportInformation | grep -i 'OpenGL renderer'; /usr/lib/qt6/bin/qdbus org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded blur; } | base64 -w0; printf '\\n'"
+              command = "printf '\\nAETHER_%s ' GRAPHICS; { export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; if pgrep -x kwin_x11 >/dev/null; then echo GRAPHICS_X11; else echo GRAPHICS_NOT_X11; fi; /usr/lib/qt6/bin/qdbus org.kde.KWin /KWin supportInformation; /usr/lib/qt6/bin/qdbus org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded blur; } | base64 -w0; printf '\\n'"
               send(5, command)
               marker = until(lambda t: re.search(r'AETHER_GRAPHICS ([A-Za-z0-9+/=]+)[\r\n]',t), 180)
               graphics = base64.b64decode(marker.group(1),validate=True).decode()
               (out/'graphics.txt').write_text(graphics)
               print(graphics,flush=True)
-              assert 'llvmpipe' in graphics.lower() or 'softpipe' in graphics.lower(), graphics
-              assert graphics.strip().splitlines()[-1].strip() == 'false', graphics
+              assert 'GRAPHICS_X11' in graphics.splitlines(), graphics
+              assert 'compositing is not active' in graphics.lower(), graphics
               # A serial login is not graphical readiness. Preserve the actual
               # framebuffer and session diagnostics before/after ordinary input.
               def capture(label, events=None):
@@ -199,7 +220,7 @@ jobs:
                   if good: break
                   time.sleep(5)
                   good=capture(f'{20+i:02}-settle')
-              command = "printf '\\nAETHER_%s ' SESSION; { export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; loginctl list-sessions --no-pager; cat /sys/class/tty/tty0/active; /usr/lib/qt6/bin/qdbus org.kde.KWin /KWin supportInformation; /usr/lib/qt6/bin/qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(desktops().length)'; systemctl --user status aether-appearance.service aether-desktop-migration.service plasma-plasmashell.service --no-pager; journalctl --user -b -u plasma-kwin_wayland.service -u plasma-plasmashell.service -u aether-appearance.service -u aether-desktop-migration.service --no-pager -n 120; } 2>&1 | base64 -w0; printf '\\n'"
+              command = "printf '\\nAETHER_%s ' SESSION; { export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; loginctl list-sessions --no-pager; cat /sys/class/tty/tty0/active; /usr/lib/qt6/bin/qdbus org.kde.KWin /KWin supportInformation; /usr/lib/qt6/bin/qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(desktops().length)'; systemctl --user status aether-appearance.service aether-desktop-migration.service plasma-plasmashell.service --no-pager; journalctl --user -b -u plasma-kwin_wayland.service -u plasma-kwin_x11.service -u plasma-plasmashell.service -u aether-appearance.service -u aether-desktop-migration.service --no-pager -n 120; } 2>&1 | base64 -w0; printf '\\n'"
               send(6,command)
               marker=until(lambda t: re.search(r'AETHER_SESSION ([A-Za-z0-9+/=]+)[\r\n]',t),180)
               session=base64.b64decode(marker.group(1),validate=True).decode()
@@ -213,6 +234,18 @@ jobs:
                   assert props.get('Result')=='success' and props.get('ExecMainStatus')=='0', (name,props)
                   if name=='plasma-plasmashell.service':
                       assert props.get('ActiveState')=='active' and props.get('NRestarts')=='0', props
+              # A briefly rendered image followed by a crash is not a pass.
+              # Observe the same actual desktop for another minute, without
+              # restarting Plasma or changing guest settings.
+              for i in range(6):
+                  time.sleep(10)
+                  assert capture(f'{40+i:02}-stable'), 'Desktop lost framebuffer during stability observation'
+              command = "printf '\\nAETHER_%s ' STABLE; { export XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus; systemctl --user show plasma-plasmashell.service -p ActiveState -p NRestarts -p Result; pgrep -x kwin_x11; } | base64 -w0; printf '\\n'"
+              send(8,command)
+              marker=until(lambda t: re.search(r'AETHER_STABLE ([A-Za-z0-9+/=]+)[\r\n]',t),90)
+              stable=base64.b64decode(marker.group(1),validate=True).decode()
+              (out/'stability.txt').write_text(stable)
+              assert 'ActiveState=active' in stable and 'NRestarts=0' in stable and 'Result=success' in stable, stable
               print('PASS: exact RC5 live ISO guest diagnostics on '+mode,flush=True)
           finally:
               (out/'stop').touch()
