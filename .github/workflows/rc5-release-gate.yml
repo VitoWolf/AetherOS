@@ -2,6 +2,7 @@ name: RC5 exact candidate release gate
 on:
   push:
     branches: ['development/rc5-experience']
+    # Deliberately trigger promotion only after the new run ID is pinned.
     paths: ['.github/workflows/rc5-release-gate.yml']
   workflow_dispatch:
 permissions:
@@ -19,7 +20,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Require actual successful results and verified evidence
+      - name: Require actual successful results including corrected fresh-install run 49758592060
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -I .github/scripts/rc5_prepare_promotion.py
