@@ -2,7 +2,7 @@ name: RC5 real fresh-install qualification
 on:
   push:
     branches: ['development/rc5-experience']
-    paths: ['.github/workflows/rc5-install-vm.yml']
+    paths: ['.github/workflows/rc5-install-vm.yml', '.github/scripts/rc5_install_vm.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,7 +39,8 @@ jobs:
           printf '%s\n' "$meta" > qa/install-evidence/iso-artifact.json
           id=$(jq -er .id <<< "$meta")
           digest=$(jq -er '.digest | sub("^sha256:";"")' <<< "$meta")
-          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          test "$id" = 16928116331
+          test "$digest" = e7b1521b41e54fc17b6446879e371b1701b01dcabec8eb8b17ea4701c000cf49
           gh api "repos/VitoWolf/AetherOS/actions/artifacts/$id/zip" > qa/iso.zip
           printf '%s  %s\n' "$digest" qa/iso.zip | sha256sum -c
           python3 - <<'PY'
