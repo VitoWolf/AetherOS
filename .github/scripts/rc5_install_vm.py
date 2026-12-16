@@ -291,7 +291,11 @@ def main():
     finally:live.close()
     guest=Guest("installed",live.out/"OVMF_VARS.fd")
     try:
-        blocks=guest.qmp({"execute":"query-block"})
+        # vm-control queues even one QMP command as a list of responses.
+        responses=guest.qmp({"execute":"query-block"})
+        assert isinstance(responses,list) and len(responses)==1,responses
+        blocks=responses[0]
+        assert isinstance(blocks,list) and all(isinstance(b,dict) for b in blocks),blocks
         (guest.out/"block-devices.json").write_text(json.dumps(blocks,indent=2))
         assert not any(b.get("inserted",{}).get("file","").endswith(".iso") for b in blocks)
         assert any(b.get("inserted",{}).get("file")==str(DISK) for b in blocks)
