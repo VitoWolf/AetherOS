@@ -134,9 +134,9 @@ def page(g,box,n,name,seconds=180):
     def probe():
         im=g.shot("current-page")
         assert im.size==(1440,900)
-        rows=[r for r in range(y+72,min(y+440,y+h))
+        rows=[r for r in range(y+72,min(y+480,y+h))
               if all(max(abs(a-b) for a,b in zip(im.getpixel((x+xx,r)),(216,232,253)))<=6 for xx in (12,20,28))]
-        if rows and abs((min(rows)+max(rows))/2-y-(106+41*n))<=19:
+        if rows and abs((min(rows)+max(rows))/2-y-(106+39*n))<=19:
             im.save(g.out/(name+".png"))
             return True
     wait(probe,seconds,name)
