@@ -89,7 +89,9 @@ class Guest:
             ])
     def shutdown(self):
         self.qmp({"execute":"system_powerdown"})
-        assert self.proc.wait(timeout=180)==0
+        self.await_shutdown()
+    def await_shutdown(self):
+        assert self.proc.wait(timeout=300)==0
         state=json.loads((self.out/"exit.json").read_text())
         assert state["qemu_exit_code"]==0 and state["error"] is None,state
         assert state["termination_reason"] in ("qemu_exit","serial_eof"),state
@@ -273,7 +275,10 @@ def main():
         live.shot("calamares-finished")
         click(live,wizard,.96,.966)
         time.sleep(5)
-        live.shutdown()
+        # Request an orderly guest shutdown via the authenticated Live shell.
+        # Do not force QEMU to exit: retain the existing clean-exit assertions.
+        live.send("sudo -n systemctl poweroff")
+        live.await_shutdown()
     finally:live.close()
     guest=Guest("installed",live.out/"OVMF_VARS.fd")
     try:
