@@ -132,17 +132,49 @@ def visible(im):
     pixels=list(im.resize((144,90)).getdata())
     return im.size==(1440,900) and len(set(pixels))>100 and sum(max(p)>32 for p in pixels)>len(pixels)*.20
 
+def preinstall_ready(g,seconds=420):
+    """Wait for actual desktop initialization, never restart guest services."""
+    command=ENV+"""cat /run/aether-graphics-session
+lsblk -dn -o NAME,TYPE,SIZE
+if pgrep -x kwin_x11 >/dev/null; then echo GRAPHICS_X11; fi
+for service in plasma-plasmashell aether-appearance aether-desktop-migration; do
+    echo SERVICE=$service
+    systemctl --user show "$service.service" -p ActiveState -p NRestarts -p Result -p ExecMainStatus
+done
+test ! -f ~/.local/state/aether/desktop-v5.json || echo migration-marker-present
+p=$(systemctl --user show plasma-plasmashell.service -p MainPID --value)
+if test "$p" -gt 0 && grep -zqx QT_QUICK_BACKEND=software /proc/$p/environ && grep -zqx QSG_RENDER_LOOP=basic /proc/$p/environ; then echo PLASMA_SOFTWARE_BACKEND; fi
+"""
+    def probe():
+        report=g.shell(command)
+        (g.out/"preinstall.txt").write_text(report)
+        print("Preinstall readiness:",report,flush=True)
+        assert "plasmax11.desktop" in report.splitlines(),report
+        assert re.search(r"^vda\s+disk\s+24G$",report,re.M),report
+        assert re.findall(r"^(\S+)\s+disk\s+",report,re.M)==["vda"],report
+        services={}
+        for section in report.split("SERVICE=")[1:]:
+            name,*lines=section.splitlines()
+            services[name]=dict(line.split("=",1) for line in lines if "=" in line)
+        plasma=services.get("plasma-plasmashell",{})
+        assert plasma.get("NRestarts")=="0",report
+        assert plasma.get("ActiveState")!="failed" and plasma.get("Result")=="success",report
+        for name in ("aether-appearance","aether-desktop-migration"):
+            props=services.get(name,{})
+            assert props.get("ActiveState")!="failed" and props.get("Result")=="success",report
+            if props.get("ActiveState")!="inactive" or props.get("ExecMainStatus")!="0":return None
+        if plasma.get("ActiveState")!="active" or plasma.get("ExecMainStatus")!="0":return None
+        if not {"migration-marker-present","GRAPHICS_X11","PLASMA_SOFTWARE_BACKEND"}<=set(report.splitlines()):return None
+        return report
+    return wait(probe,seconds,"stable Plasma and completed desktop migration")
+
 def main():
     assert os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and not DISK.exists()
     subprocess.run(["qemu-img","create","-f","qcow2",str(DISK),"24G"],check=True)
     live=Guest("live")
     try:
         live.login()
-        report=live.shell(ENV+"cat /run/aether-graphics-session; lsblk -dn -o NAME,TYPE,SIZE; pgrep -x kwin_x11; systemctl --user show plasma-plasmashell.service -p ActiveState -p NRestarts")
-        (live.out/"preinstall.txt").write_text(report)
-        assert "plasmax11.desktop" in report and re.search(r"^vda\s+disk\s+24G$",report,re.M),report
-        assert re.findall(r"^(\S+)\s+disk\s+",report,re.M)==["vda"],report
-        assert "ActiveState=active" in report and "NRestarts=0" in report,report
+        preinstall_ready(live)
         wait(lambda:visible(live.shot("live-desktop")),120,"rendered Live desktop")
         live.click(60,75)
         time.sleep(.15)
