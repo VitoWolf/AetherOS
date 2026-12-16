@@ -277,8 +277,17 @@ def main():
         time.sleep(5)
         # Request an orderly guest shutdown via the authenticated Live shell.
         # Do not force QEMU to exit: retain the existing clean-exit assertions.
-        live.send("sudo -n systemctl poweroff")
-        live.await_shutdown()
+        # Verify the Live user's unattended poweroff authorization first.
+        # If unavailable, keep the genuine ACPI fallback and its exit checks.
+        privilege=live.shell("sudo -n true && echo LIVE_POWEROFF_AUTHORIZED || echo LIVE_POWEROFF_DENIED")
+        (live.out/"poweroff-authorization.txt").write_text(privilege)
+        if "LIVE_POWEROFF_AUTHORIZED" in privilege.splitlines():
+            live.send("sudo -n systemctl poweroff")
+            (live.out/"poweroff-method.txt").write_text("guest-systemd\\n")
+            live.await_shutdown()
+        else:
+            (live.out/"poweroff-method.txt").write_text("qmp-acpi-fallback\\n")
+            live.shutdown()
     finally:live.close()
     guest=Guest("installed",live.out/"OVMF_VARS.fd")
     try:
