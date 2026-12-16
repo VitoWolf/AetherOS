@@ -235,7 +235,19 @@ def main():
         click(live,choice,.866,.895)
         wizard=window(live,"Aether OS Installer",240)
         assert wizard[2]>=1000 and wizard[3]>=650,wizard
-        def next_page():click(live,wizard,.873,.966)
+        def next_page():
+            # Calamares shows the sidebar before its asynchronous checks finish.
+            # The captured disabled button is blue-grey; enabled is near white.
+            x,y,w,h=wizard
+            def ready():
+                im=live.shot("next-readiness")
+                px=round(x+.873*w)
+                py=round(y+.966*h)
+                samples=[im.getpixel((px+dx,py+dy)) for dx in (-20,20) for dy in (-8,8)]
+                return all(min(p)>=245 for p in samples)
+            wait(ready,300,"enabled Calamares Next button")
+            live.shot("next-enabled")
+            click(live,wizard,.873,.966)
         for n,name in enumerate(("welcome","locale","keyboard")):
             page(live,wizard,n,name)
             next_page()
