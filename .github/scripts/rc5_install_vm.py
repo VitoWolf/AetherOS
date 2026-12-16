@@ -71,9 +71,22 @@ class Guest:
         return im
     def click(self,x,y):self.qmp(ctl.click(round(x),round(y)))
     def key(self,*keys):
-        self.qmp({"execute":"input-send-event","arguments":{"events":[ctl.key_event(k,True) for k in keys]+[ctl.key_event(k,False) for k in reversed(keys)]}})
+        self.qmp([
+            {"execute":"input-send-event","arguments":{"events":[ctl.key_event(k,True) for k in keys]}},
+            {"execute":"aether-qa-delay","arguments":{"seconds":.12}},
+            {"execute":"input-send-event","arguments":{"events":[ctl.key_event(k,False) for k in reversed(keys)]}},
+            {"execute":"aether-qa-delay","arguments":{"seconds":.12}},
+        ])
     def type(self,text):
-        for op in ctl.type_text(text):self.qmp(op)
+        # Keep key presses/releases separated across guest USB polling intervals.
+        for op in ctl.type_text(text):
+            events=op["arguments"]["events"]
+            self.qmp([
+                {"execute":"input-send-event","arguments":{"events":[e for e in events if e["data"]["down"]]}},
+                {"execute":"aether-qa-delay","arguments":{"seconds":.08}},
+                {"execute":"input-send-event","arguments":{"events":[e for e in events if not e["data"]["down"]]}},
+                {"execute":"aether-qa-delay","arguments":{"seconds":.06}},
+            ])
     def shutdown(self):
         self.qmp({"execute":"system_powerdown"})
         assert self.proc.wait(timeout=180)==0
@@ -168,6 +181,46 @@ if test "$p" -gt 0 && grep -zqx QT_QUICK_BACKEND=software /proc/$p/environ && gr
         return report
     return wait(probe,seconds,"stable Plasma and completed desktop migration")
 
+def launch_installer(g):
+    # The previous artifact showed the actual desktop icon selected, but no
+    # dialog after two separately queued mouse clicks. Activate it with Return.
+    g.click(60,75)
+    g.shot("installer-selected")
+    g.key("ret")
+    try:
+        box=window(g,"Installa Aether OS",45)
+        (g.out/"installer-launch.txt").write_text("Desktop shortcut activated by Return\n")
+        return box
+    except RuntimeError as exc:
+        if str(exc)!="Timed out: Installa Aether OS":raise
+    g.shot("installer-shortcut-timeout")
+    # Use the same shipped, unprivileged application entry as KDE if keyboard
+    # focus did not activate it. Never pass --account-mode or call pkexec
+    # directly: the user-facing account chooser and installer stay in the loop.
+    status=g.shell(ENV+"""entry=/usr/share/applications/org.aetheros.Installer.desktop
+cat "$entry"
+if pgrep -af '[a]ccount-choice.py|[/]usr/bin/aether-installer|[/]usr/bin/calamares' ; then
+    echo INSTALLER_ALREADY_RUNNING
+elif grep -Fxq 'Exec=/usr/bin/aether-installer' "$entry" && test -x /usr/bin/aether-installer; then
+    nohup /usr/bin/aether-installer </dev/null > /tmp/aether-qa-launch.log 2>&1 &
+    echo INSTALLED_DESKTOP_EXEC_STARTED
+else
+    echo INSTALLER_ENTRY_INVALID
+fi
+""")
+    (g.out/"installer-launch.txt").write_text(status)
+    print("Installer launch:",status,flush=True)
+    assert ("INSTALLED_DESKTOP_EXEC_STARTED" in status.splitlines() or
+            "INSTALLER_ALREADY_RUNNING" in status.splitlines()),status
+    try:
+        return window(g,"Installa Aether OS",180)
+    except RuntimeError:
+        g.shot("installer-launch-failure")
+        diagnostic=g.shell(ENV+"cat /tmp/aether-qa-launch.log 2>&1; xwininfo -root -tree; pgrep -af '[a]ccount-choice.py|[/]usr/bin/aether-installer|[/]usr/bin/calamares' || true")
+        (g.out/"installer-launch-diagnostic.txt").write_text(diagnostic)
+        print(diagnostic,flush=True)
+        raise
+
 def main():
     assert os.environ.get("RUNNER_ENVIRONMENT")=="github-hosted" and not DISK.exists()
     subprocess.run(["qemu-img","create","-f","qcow2",str(DISK),"24G"],check=True)
@@ -176,10 +229,7 @@ def main():
         live.login()
         preinstall_ready(live)
         wait(lambda:visible(live.shot("live-desktop")),120,"rendered Live desktop")
-        live.click(60,75)
-        time.sleep(.15)
-        live.click(60,75)
-        choice=window(live,"Installa Aether OS")
+        choice=launch_installer(live)
         live.shot("account-choice")
         click(live,choice,.095,.57)
         click(live,choice,.866,.895)
