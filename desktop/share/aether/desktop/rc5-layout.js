@@ -58,7 +58,7 @@ function setClock(clock) {
 }
 function menu(screen) {
     var panel = new Panel;
-    panel.screen = screen; panel.location = "top"; panel.height = 38;
+    panel.screen = screen; panel.location = "top"; panel.height = 30;
     panel.floating = false; panel.lengthMode = "fill"; panel.hiding = "none"; panel.opacity = "translucent";
     panel.currentConfigGroup = ["Aether"]; panel.writeConfig("role", "menu"); panel.writeConfig("layoutVersion", 5);
     add(panel, "org.aetheros.launchpad"); add(panel, "org.aetheros.activeapp"); add(panel, "org.kde.plasma.appmenu");
@@ -108,7 +108,7 @@ inventory.forEach(function(entry) {
             add(panel,"org.aetheros.quickcenter",oldControl || get(panel,"org.kde.plasma.digitalclock"));
             if (oldControl) oldControl.remove(); changed(panel);
         }
-        if (options.layout === "mac" && panel.height === 30) { panel.height = 38; changed(panel); }
+        if (panel.height === 36 || panel.height === 40) { panel.height = 30; changed(panel); }
         if (version < 5) panel.opacity = "translucent";
     }
     if (role === "dock") {
@@ -132,7 +132,7 @@ inventory.forEach(function(entry) {
         if ([68,78].indexOf(panel.height) >= 0) { panel.height = 84; changed(panel); }
         if (options.layout === "mac" || options.layout === "windows") {
             var windows = options.layout === "windows";
-            panel.location = "bottom"; panel.height = windows ? 56 : 100;
+            panel.location = "bottom"; panel.height = windows ? 56 : 84;
             panel.floating = !windows; panel.lengthMode = windows ? "fill" : "fit";
             panel.alignment = "center"; panel.hiding = windows ? "none" : "dodgewindows";
             panel.opacity = "translucent";
@@ -200,7 +200,7 @@ if (AETHER_APPLY) {
                 var clock = get(created,"org.kde.plasma.digitalclock"); clock.currentConfigGroup = ["Appearance"];
                 Object.keys(saved.clock).forEach(function(key) { if (saved.clock[key] !== "") clock.writeConfig(key,saved.clock[key]); });
             }
-            if (saved.height >= 30 && saved.height <= 200 && saved.height !== 30) created.height = saved.height;
+            if (saved.height >= 30 && saved.height <= 200) created.height = saved.height;
         });
     }
     if (typeof options.stage === "boolean") {
