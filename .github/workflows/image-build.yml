@@ -1,4 +1,4 @@
-name: Aether RC5 ISO from source
+name: Aether development ISO from source
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ on:
         default: ''
         type: string
   push:
-    branches: ['development/rc5-experience']
+    branches: ['development/rc5-experience', 'development/rc6-visual-redesign']
     paths:
       - 'apps/**'
       - 'desktop/**'
@@ -34,7 +34,7 @@ jobs:
   image:
     # The privileged builder runs only on the owner's explicit development ref,
     # never on a pull request, main, Stable or the signing environment.
-    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc5-experience'
+    if: github.repository == 'VitoWolf/AetherOS' && (github.ref == 'refs/heads/development/rc5-experience' || github.ref == 'refs/heads/development/rc6-visual-redesign')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
