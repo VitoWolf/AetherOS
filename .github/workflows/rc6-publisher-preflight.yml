@@ -38,7 +38,6 @@ jobs:
           assert image.QA_REPORT=='docs/releases/RC6-QUALIFICATION.it.md'
           assert packages.VERSION==image.VERSION
           assert packages.MANIFEST=='docs/releases/rc6-packages.json'
-          assert packages.DEb_VERSION if False else True
           assert packages.DEB_VERSION=='1.0.0~rc6'
           assert packages.guards.VERSION==image.VERSION
           assert not Path(image.MANIFEST).exists()
