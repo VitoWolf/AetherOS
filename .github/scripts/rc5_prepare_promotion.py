@@ -18,7 +18,7 @@ RUNS={
     49639483378:(SOURCE,{"image"}),
     49639700307:("b7b6f55b1828d5d6133d1a41b8015ae70942efb3",{"boot (bios)","boot (uefi)"}),
     49639953481:("56f88344201a9cd171c94e438f97c1f7468addff",{"ota"}),
-    50013450632:("372deb47c12b9639eab6fa871416c72d25ff79ac",{"fresh-install"}),
+    50021179417:("a6bde2aff25c4f8f896886239bcb721c8b70e0a3",{"fresh-install"}),
 }
 ISO_ART=16928116331
 ISO_DIGEST="sha256:e7b1521b41e54fc17b6446879e371b1701b01dcabec8eb8b17ea4701c000cf49"
@@ -122,7 +122,7 @@ def main():
         check("AETHER_QA_"+marker+"_PASS" in serial,"Missing actual OTA marker "+marker)
     check(not any(l.startswith("AETHER_QA_FAILED ") for l in serial),"OTA failure marker")
     evidence["ota"]={"artifact_id":ota["id"],"digest":ota["digest"]}
-    install=artifact(50013450632,"rc5-real-install-evidence")
+    install=artifact(50021179417,"rc5-real-install-evidence")
     e=read_zip(install)
     ready=e["live/preinstall.txt"].decode()
     check(all(line in ready.splitlines() for line in ("plasmax11.desktop","ActiveState=active","NRestarts=0","migration-marker-present","GRAPHICS_X11","PLASMA_SOFTWARE_BACKEND")),"Missing actual live session readiness evidence")
@@ -151,7 +151,7 @@ Le cinque esecuzioni GitHub Actions vincolate al candidato sono concluse con suc
 - [Compilazione immagine](https://github.com/{REPO}/actions/runs/49639483378).
 - [Avvio BIOS e UEFI, X11 software, stabilità Plasma](https://github.com/{REPO}/actions/runs/49639700307).
 - [OTA RC4→RC5, rollback esplicito, recupero automatico e conservazione dati di prova](https://github.com/{REPO}/actions/runs/49639953481).
-- [Installer reale, avvio senza ISO, sessione utente e verifica offline](https://github.com/{REPO}/actions/runs/50013450632).
+- [Installer reale, avvio senza ISO, sessione utente e verifica offline](https://github.com/{REPO}/actions/runs/50021179417).
 
 Il gate ha verificato le identità degli artifact originali, i due report di avvio, la corrispondenza dei sei DEB effettivi con il test OTA, i cinque marker seriali e il risultato dell'installazione dell'identica ISO.
 
