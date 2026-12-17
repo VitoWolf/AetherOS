@@ -118,7 +118,7 @@ def effective_settings(prefs: dict[str, Any], profile: str, renderer: dict | Non
             "stageEnabled": prefs.get("stageEnabled", False), "stageAvailable": STAGE_SCRIPT.is_file(),
             # Our small, finite icon transforms are independent of the affected
             # Breeze decoration animation. No frame loop runs while idle.
-            "interactionDuration": 0 if choice == "off" or profile == "ultra" else 160 if software or unknown or choice == "reduced" else 210,
+            "interactionDuration": 0 if choice == "off" or profile == "ultra" else 90 if software or unknown or choice == "reduced" else 150,
             "profile": profile, "blurEnabled": blur, "blurStrength": strength,
             "desktopTheme": "aether-glass" if blur else "aether-solid",
             "animationDurationFactor": 0.0, "backgroundContrastEnabled": False,
