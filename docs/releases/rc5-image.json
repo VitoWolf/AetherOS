@@ -1,0 +1,38 @@
+{
+  "architecture": "amd64",
+  "artifact_digest": "sha256:e7b1521b41e54fc17b6446879e371b1701b01dcabec8eb8b17ea4701c000cf49",
+  "artifact_id": 16928116331,
+  "artifact_name": "Aether-OS-1.0.0-rc.5-amd64",
+  "assets": {
+    "Aether-OS-1.0.0-rc.5-amd64-packages.tsv": {
+      "sha256": "9e281584f01206a7f9725bf69d9bfed1dca42b6b86ef601b05ef7055651fb585",
+      "size": 71101
+    },
+    "Aether-OS-1.0.0-rc.5-amd64-provenance.json": {
+      "sha256": "2f401c72c89302f9ebdda63404af352a87d4255f959cd12acaff904ddf000ce7",
+      "size": 2002
+    },
+    "Aether-OS-1.0.0-rc.5-amd64.iso.sha256": {
+      "sha256": "49fb59ae625b8a4084e241874fa301ad5ca02ddfccef95e21949ab030dbc0ac4",
+      "size": 97
+    }
+  },
+  "iso": {
+    "name": "Aether-OS-1.0.0-rc.5-amd64.iso",
+    "sha256": "62b3818b0032589212886cb41983a9eea1353932b559dab5a3e51c765ea6319f",
+    "size": 1618997248
+  },
+  "qualification": {
+    "boot_verified": true,
+    "installation_verified": true,
+    "report": "docs/releases/RC5-QUALIFICATION.it.md",
+    "report_sha256": "49f9e5cf2f5c1071b76eeb311a28114c884ff6e1e629d522ff802b26f62d75c9"
+  },
+  "repository": "VitoWolf/AetherOS",
+  "run_attempt": 1,
+  "run_id": 49639483378,
+  "schema_version": 1,
+  "source_commit": "57da8970fe4c7ae94e6af0db5092b62f7053e086",
+  "tag": "v1.0.0-rc.5",
+  "version": "1.0.0-rc.5"
+}
