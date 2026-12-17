@@ -81,6 +81,19 @@ jobs:
           done
       - name: Real Calamares installation and independent UEFI boot
         run: /usr/bin/python3 .github/scripts/rc5_install_vm.py
+      - name: Preserve installed disk checkpoint
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc5-installed-disk-checkpoint
+          path: |
+            qa/fresh-install.qcow2
+            qa/install-evidence/iso-identity.json
+            qa/install-evidence/live/exit.json
+            qa/install-evidence/installed/exit.json
+            qa/install-evidence/installed/block-devices.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Verify installed disk and GUI-generated proof offline
         run: |
           set -Eeuo pipefail
