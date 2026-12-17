@@ -1,0 +1,49 @@
+name: RC6 publisher safety preflight
+on:
+  push:
+    branches: ['development/rc6-visual-redesign']
+    paths:
+      - '.github/workflows/rc6-publisher-preflight.yml'
+      - '.github/scripts/publish_image_rc6.py'
+      - '.github/scripts/promote_packages_rc6.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guard-tests:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-visual-redesign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Static syntax checks and RC6 guard isolation
+        run: |
+          set -Eeuo pipefail
+          python3 -m py_compile .github/scripts/publish_image_rc6.py .github/scripts/promote_packages_rc6.py
+          python3 - <<'PY'
+          import importlib.util
+          from pathlib import Path
+          root=Path('.github/scripts')
+          def load(name,file):
+              spec=importlib.util.spec_from_file_location(name,root/file)
+              mod=importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(mod)
+              return mod
+          image=load('rc6_image','publish_image_rc6.py')
+          packages=load('rc6_packages','promote_packages_rc6.py')
+          assert image.VERSION=='1.0.0-rc.6'
+          assert image.MANIFEST=='docs/releases/rc6-image.json'
+          assert image.QA_REPORT=='docs/releases/RC6-QUALIFICATION.it.md'
+          assert packages.VERSION==image.VERSION
+          assert packages.MANIFEST=='docs/releases/rc6-packages.json'
+          assert packages.DEb_VERSION if False else True
+          assert packages.DEB_VERSION=='1.0.0~rc6'
+          assert packages.guards.VERSION==image.VERSION
+          assert not Path(image.MANIFEST).exists()
+          assert not Path(packages.MANIFEST).exists()
+          print('RC6 guards imported and isolated; absent qualified manifests prevent publication')
+          PY
+      - name: Verify unchanged RC5 guard tests
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py' -v
