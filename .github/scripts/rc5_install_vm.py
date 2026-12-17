@@ -310,7 +310,14 @@ def main():
         for i in range(6):
             assert visible(guest.shot(f"installed-stable-{i}")),"installed display not visible"
             time.sleep(10)
-        guest.shutdown()
+        # Request normal poweroff from the installed graphical user session,
+        # just as a desktop user would. No forced QEMU termination is allowed.
+        guest.key("alt","f2")
+        time.sleep(3)
+        guest.type("systemctl poweroff")
+        guest.key("ret")
+        (guest.out/"poweroff-method.txt").write_text("installed-session-systemd\n")
+        guest.await_shutdown()
     finally:guest.close()
 
 if __name__=="__main__":main()
