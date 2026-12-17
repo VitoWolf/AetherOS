@@ -42,9 +42,9 @@ PlasmoidItem {
     onExpandedChanged: expanded => { if (expanded) Qt.callLater(function() { if (root.fullRepresentationItem) root.fullRepresentationItem.placePopup(); }); }
     fullRepresentation: Item {
         id: popupContent
-        implicitWidth: 410
-        implicitHeight: Math.min(720, Plasmoid.containment.screenGeometry.height - 100)
-        Layout.minimumWidth: 360
+        implicitWidth: 450
+        implicitHeight: Math.min(740, Plasmoid.containment.screenGeometry.height - 100)
+        Layout.minimumWidth: 380
         Layout.minimumHeight: Math.min(500, Plasmoid.containment.screenGeometry.height - 100)
         function placePopup() {
             const popup = popupContent.Window.window;
