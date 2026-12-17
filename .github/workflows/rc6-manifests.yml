@@ -1,0 +1,72 @@
+name: RC6 generate immutable release manifests
+on:
+  push:
+    branches: ['development/rc6-visual-redesign']
+    paths:
+      - '.github/workflows/rc6-manifests.yml'
+      - '.github/scripts/rc6_build_manifests.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: aether-rc6-manifests
+  cancel-in-progress: false
+jobs:
+  manifests:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-visual-redesign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Verify the qualification gate completed successfully
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          result=$(gh api repos/VitoWolf/AetherOS/actions/runs/50090663594)
+          test "$(jq -r .conclusion <<< "$result")" = success
+          test "$(jq -r .head_branch <<< "$result")" = development/rc6-visual-redesign
+          python3 -I .github/scripts/rc6_qualification_gate.py
+      - name: Generate manifests from immutable signed-off technical QA artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/rc6_build_manifests.py
+      - name: Validate manifest schemas with independent RC6 release guards
+        run: |
+          python3 - <<'PY'
+          import importlib.util
+          import pathlib
+          for script, manifest in (
+              ('publish_image_rc6.py', 'rc6-image.json'),
+              ('promote_packages_rc6.py', 'rc6-packages.json')):
+              spec=importlib.util.spec_from_file_location('rc6_'+manifest.replace('.','_'), '.github/scripts/'+script)
+              mod=importlib.util.module_from_spec(spec)
+              spec.loader.exec_module(mod)
+              doc=pathlib.Path('docs/releases')/manifest
+              mod.load_manifest(doc)
+              print('Validated schema', doc)
+          PY
+      - name: Commit only exact independently verified RC6 release manifests
+        run: |
+          set -Eeuo pipefail
+          test "$(git ls-remote origin refs/heads/development/rc6-visual-redesign | cut -f1)" = "$GITHUB_SHA"
+          test "$(git diff --name-only -- docs/releases)" = ""
+          test -f docs/releases/rc6-image.json
+          test -f docs/releases/rc6-packages.json
+          git config user.name "Aether RC6 qualification bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- docs/releases/rc6-image.json docs/releases/rc6-packages.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Pin RC6 qualified ISO and OTA package identities from real VM evidence"
+            git push origin HEAD:refs/heads/development/rc6-visual-redesign
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc6-pinned-release-manifests
+          path: |
+            docs/releases/rc6-image.json
+            docs/releases/rc6-packages.json
+          if-no-files-found: error
