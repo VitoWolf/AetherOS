@@ -5,6 +5,7 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.taskmanager as TaskManager
+import org.kde.kirigami as Kirigami
 PlasmoidItem {
     id: root
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
@@ -14,16 +15,34 @@ PlasmoidItem {
         if (!active.activeTask.valid) return "Aether";
         return active.data(active.activeTask, TaskManager.AbstractTasksModel.AppName) || "Aether";
     }
-    fullRepresentation: PlasmaComponents.Label {
+    fullRepresentation: Item {
+        implicitWidth: Math.min(activeLabel.implicitWidth + 34, 214)
+        implicitHeight: 28
+        Layout.minimumWidth: 75
+        Layout.preferredWidth: implicitWidth
+        Layout.maximumWidth: 214
+        Rectangle {
+            anchors.fill: parent
+            radius: 11
+            color: Kirigami.Theme.backgroundColor
+            opacity: 0.9
+            border.width: 1
+            border.color: Kirigami.Theme.highlightColor
+        }
+        PlasmaComponents.Label {
+        id: activeLabel
+        anchors.fill: parent
+        anchors.leftMargin: 13
+        anchors.rightMargin: 13
+
         text: root.application
         textFormat: Text.PlainText
         font.weight: Font.DemiBold
         font.pixelSize: 13
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
-        Layout.minimumWidth: 54
-        Layout.preferredWidth: Math.min(implicitWidth + 12, 180)
-        Layout.maximumWidth: 180
+
         Accessible.name: i18n("Applicazione attiva: %1", text)
+        }
     }
 }
