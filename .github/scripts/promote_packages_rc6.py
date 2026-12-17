@@ -92,7 +92,7 @@ def validate_run(manifest, run, artifact):
             run.get("status") == "completed" and run.get("conclusion") == "success" and run.get("head_sha") == manifest["source_commit"],
             "The exact package run attempt must have succeeded at the qualified source commit")
     require(run.get("path", "").split("@", 1)[0] == WORKFLOW and run.get("event") in ("push", "workflow_dispatch") and
-            run.get("head_branch") == "development/rc6-experience", "Unexpected package workflow, event or source branch")
+            run.get("head_branch") == "development/rc6-visual-redesign", "Unexpected package workflow, event or source branch")
     repo, head = run.get("repository", {}), run.get("head_repository", {})
     require(repo.get("full_name") == REPOSITORY and head.get("full_name") == REPOSITORY and
             guards.positive_integer(repo.get("id")) and head.get("id") == repo["id"], "Package run did not originate in the owner's exact repository")
