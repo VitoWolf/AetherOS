@@ -1,0 +1,31 @@
+name: RC6 read-only immutable qualification gate
+on:
+  push:
+    branches: ['development/rc6-visual-redesign']
+    paths:
+      - '.github/workflows/rc6-qualification-gate.yml'
+      - '.github/scripts/rc6_qualification_gate.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify-evidence:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-visual-redesign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check immutable ISO, package, boot and real-install run identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/rc6_qualification_gate.py
+      - name: Preserve independently checked evidence identities
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc6-qualified-technical-evidence
+          path: qa/rc6-gate/qualification.json
+          if-no-files-found: error
+          retention-days: 30
