@@ -30,8 +30,8 @@ FocusScope {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 10
+        anchors.margins: 22
+        spacing: 14
         RowLayout {
             Layout.fillWidth: true
             ColumnLayout {
@@ -39,11 +39,11 @@ FocusScope {
                 spacing: 2
                 PlasmaComponents.Label {
                     text: i18n("Centro di controllo")
-                    font.pixelSize: 21
+                    font.pixelSize: 25
                     font.weight: Font.DemiBold
                     font.letterSpacing: -0.5
                 }
-                PlasmaComponents.Label { text: i18n("Il tuo spazio, a portata di mano."); font.pixelSize: 11; opacity: 0.6 }
+                PlasmaComponents.Label { text: i18n("Connessioni, finestre e dispositivi"); font.pixelSize: 12; opacity: 0.65 }
             }
             Item { Layout.fillWidth: true }
             SymbolButton {
@@ -88,14 +88,14 @@ FocusScope {
                             id: stageTile
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
-                            implicitHeight: 88
+                            implicitHeight: 112
                             hoverEnabled: true
                             Accessible.name: center.stageEnabled ? i18n("Disattiva Aether Stage") : i18n("Attiva Aether Stage")
                             onClicked: { if (stageAction.trigger(0, "", null)) center.dismiss(); }
                             background: GlassSurface { highlighted: center.stageEnabled || stageTile.hovered; border.width: stageTile.activeFocus ? 2 : 1 }
                             contentItem: ColumnLayout {
-                                spacing: 5
-                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 25; Layout.preferredHeight: 25; source: "aether-stage-symbolic"; isMask: true; roundToIconSize: false; color: center.stageEnabled ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor }
+                                spacing: 9
+                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 31; Layout.preferredHeight: 31; source: "aether-stage-symbolic"; isMask: true; roundToIconSize: false; color: center.stageEnabled ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor }
                                 PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: "Aether Stage"; font.pixelSize: 11; font.weight: Font.DemiBold }
                                 PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: center.stageEnabled ? i18n("Attivo") : i18n("Gruppi di finestre"); font.pixelSize: 10; opacity: 0.6 }
                             }
