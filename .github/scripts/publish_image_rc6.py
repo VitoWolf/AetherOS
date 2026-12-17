@@ -155,7 +155,7 @@ def validate_run(manifest, run, artifact):
             run.get("status") == "completed" and run.get("conclusion") == "success" and run.get("head_sha") == manifest["source_commit"],
             "The exact ISO run attempt must have succeeded at the manifest source commit")
     require(run.get("path", "").split("@", 1)[0] == WORKFLOW and run.get("event") in ("push", "workflow_dispatch") and
-            run.get("head_branch") == "development/rc6-experience", "Unexpected ISO workflow, event or branch")
+            run.get("head_branch") == "development/rc6-visual-redesign", "Unexpected ISO workflow, event or branch")
     repo, head = run.get("repository", {}), run.get("head_repository", {})
     require(repo.get("full_name") == REPOSITORY and head.get("full_name") == REPOSITORY and
             positive_integer(repo.get("id")) and head.get("id") == repo["id"], "The ISO must originate in the owner's exact repository")
