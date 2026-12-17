@@ -36,7 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          curl --fail --location --retry 3 --silent --show-error https://github.com/VitoWolf/AetherOS/releases/download/v1.0.0-rc.4/Aether-OS-1.0.0-rc.4-amd64.iso -o qa/rc5.iso
+          curl --fail --location --retry 3 --silent --show-error https://github.com/VitoWolf/AetherOS/releases/download/v1.0.0-rc.5/Aether-OS-1.0.0-rc.5-amd64.iso -o qa/rc5.iso
           for i in $(seq 1 120); do
             info=$(gh api repos/VitoWolf/AetherOS/actions/runs/50056252146)
             test "$(jq -r .head_sha <<< "$info")" = 'd26cdfcd0637228188f3748b2721c510d6dc4b93'
