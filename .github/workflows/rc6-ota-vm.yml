@@ -1,0 +1,202 @@
+name: RC6 protected OTA and rollback VM
+on:
+  push:
+    branches: ['development/rc6-visual-redesign']
+    paths: ['.github/workflows/rc6-ota-vm.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ota:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-visual-redesign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: bd4ff9196e5eb3f41ec988f6b24414094545668c
+          path: rc5
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 72b36beaceb9432bec2f5b862c9eaadf1cf23cbe
+          path: published
+          persist-credentials: false
+      - name: Prepare disposable hosted runner
+        run: |
+          set -Eeuo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo rm -rf -- /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils squashfs-tools xorriso e2fsprogs gnupg gpgv dpkg-dev
+          mkdir -p qa/evidence qa/debs qa/repo qa/media
+      - name: Retrieve and authenticate the exact old and new artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          curl --fail --location --retry 3 --silent --show-error https://github.com/VitoWolf/AetherOS/releases/download/v1.0.0-rc.4/Aether-OS-1.0.0-rc.4-amd64.iso -o qa/rc5.iso
+          for i in $(seq 1 120); do
+            info=$(gh api repos/VitoWolf/AetherOS/actions/runs/50056252146)
+            test "$(jq -r .head_sha <<< "$info")" = 'd26cdfcd0637228188f3748b2721c510d6dc4b93'
+            if test "$(jq -r .status <<< "$info")" = completed; then
+              test "$(jq -r .conclusion <<< "$info")" = success
+              break
+            fi
+            sleep 5
+          done
+          test "$(jq -r .conclusion <<< "$info")" = success
+          meta=$(gh api 'repos/VitoWolf/AetherOS/actions/runs/50056252146/artifacts?per_page=100' | jq -ce '[.artifacts[] | select(.name=="aether-upgrade-packages" and .expired==false)] | if length==1 then .[0] else error("Expected one artifact") end')
+          id=$(jq -er .id <<< "$meta")
+          digest=$(jq -er '.digest | sub("^sha256:";"")' <<< "$meta")
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s\n' "$meta" > qa/evidence/candidate-artifact.json
+          gh api "repos/VitoWolf/AetherOS/actions/artifacts/$id/zip" > qa/rc6.zip
+          printf '%s  %s\n' "$digest" qa/rc6.zip | sha256sum -c
+          printf '%s\n' '62b3818b0032589212886cb41983a9eea1353932b559dab5a3e51c765ea6319f  qa/rc5.iso' | sha256sum -c
+          python3 - <<'PY'
+          import hashlib,json,pathlib,shutil,stat,zipfile
+          root=pathlib.Path('qa')
+          old=json.loads(pathlib.Path('rc5/docs/releases/rc5-packages.json').read_text())['packages']
+          for name,identity in old.items():
+              p=pathlib.Path('published/pool/preview')/name
+              assert p.stat().st_size==identity['size']
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==identity['sha256']
+              shutil.copyfile(p,root/'debs'/name)
+          new={n.replace('~rc5','~rc6') for n in old}
+          with zipfile.ZipFile(root/'rc6.zip') as z:
+              assert len(z.infolist())==8 and set(z.namelist())==new|{'SHA256SUMS','PACKAGE-VALIDATION.json'}
+              for i in z.infolist():
+                  assert not i.is_dir() and stat.S_IFMT(i.external_attr>>16) in (0,stat.S_IFREG)
+                  z.extract(i,root/'debs')
+          result={}
+          for p in sorted((root/'debs').glob('*.deb')):
+              result[p.name]={'size':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
+          (root/'evidence'/'package-identities.json').write_text(json.dumps(result,indent=2)+'\n')
+          PY
+          (cd qa/debs && sha256sum -c SHA256SUMS)
+      - name: Create isolated signed two-version repository
+        run: |
+          set -Eeuo pipefail
+          export GNUPGHOME=$(mktemp -d)
+          trap 'gpgconf --kill all || true; rm -rf "$GNUPGHOME"' EXIT
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Aether disposable VM QA' ed25519 sign 1d
+          pin=$(gpg --batch --with-colons --list-keys | awk -F: '$1=="fpr"{print $10;exit}')
+          python3 rc5/updates/make-repository.py qa/repo preview qa/debs "$pin" --expires 1
+          gpg --batch --export "$pin" > qa/repo/qa-key.gpg
+          printf '%s\n' "$pin" > qa/repo/fingerprint
+          gpgv --keyring "$(realpath qa/repo/qa-key.gpg)" qa/repo/dists/preview/InRelease
+      - name: Prepare an isolated disk from the authenticated RC5 filesystem
+        run: |
+          set -Eeuo pipefail
+          xorriso -osirrox on -indev qa/rc5.iso -extract /live/filesystem.squashfs qa/media/filesystem.squashfs -extract /live/vmlinuz qa/media/vmlinuz -extract /live/initrd.img qa/media/initrd.img
+          sudo unsquashfs -no-progress -d qa/root qa/media/filesystem.squashfs
+          sudo test -f qa/root/usr/bin/aether-system
+          sudo mkdir -p qa/root/opt/aether-qa/system/tests qa/root/opt/aether-qa/repo qa/root/etc/systemd/system/multi-user.target.wants
+          sudo cp -a qa/repo/. qa/root/opt/aether-qa/repo/
+          sudo cp rc5/system/aether_system.py rc5/system/aether_automation.py rc5/system/aether_recovery.py qa/root/opt/aether-qa/system/
+          sudo cp rc5/system/tests/vm-ota-fixture.py qa/root/opt/aether-qa/system/tests/
+          printf '/dev/vda / ext4 defaults 0 1\n' | sudo tee qa/root/etc/fstab >/dev/null
+          # This is an explicitly constructed installed-root fixture, NOT a
+          # Calamares installation test. No host devices are passed to QEMU.
+          sudo tee qa/root/etc/systemd/system/aether-qa-ota.service >/dev/null <<'UNIT'
+          [Unit]
+          Description=Disposable exact artifact OTA qualification
+          After=multi-user.target systemd-logind.service aether-power.service
+          Wants=systemd-logind.service
+          [Service]
+          Type=oneshot
+          ExecStart=/opt/aether-qa/run.sh
+          StandardOutput=append:/dev/ttyS0
+          StandardError=append:/dev/ttyS0
+          TimeoutStartSec=1800
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+          sudo ln -s ../aether-qa-ota.service qa/root/etc/systemd/system/multi-user.target.wants/aether-qa-ota.service
+          sudo tee qa/root/opt/aether-qa/run.sh >/dev/null <<'GUEST'
+          #!/bin/bash
+          set -Eeuo pipefail
+          trap 'rc=$?; echo "AETHER_QA_FAILED $rc line $LINENO"; journalctl -u aether-qa-ota --no-pager -n 100 || true; sync; systemctl --no-block poweroff || true; exit "$rc"' ERR
+          test "$(systemd-detect-virt)" = qemu || test "$(systemd-detect-virt)" = kvm
+          test "$(findmnt -n -o SOURCE /)" = /dev/vda
+          test "$(findmnt -n -o FSTYPE /)" = ext4
+          test ! -e /run/live/medium
+          components=(aether-control aether-desktop aether-power aether-release aether-runtime aether-update)
+          verify_versions() {
+            local version="$1"
+            for p in "${components[@]}"; do
+              test "$(dpkg-query -W -f='${Version} ${db:Status-Status}' "$p")" = "$version installed"
+            done
+            test -z "$(dpkg --audit)"
+            dpkg-query -W -f='${Package} ${Version} ${db:Status-Status}\n' "${components[@]}"
+          }
+          verify_versions '1.0.0~rc5'
+          # Establish exact publicly archived RC5 component bytes in the fixture.
+          # Baseline restoration is not the updater test: the six already
+          # authenticated RC5 archives are local, dependencies already installed.
+          # dpkg avoids APT 3's known --no-download external archive path bug.
+          # Do not alter the production protected APT transaction.
+          dpkg -i /opt/aether-qa/repo/pool/preview/*_1.0.0~rc5_*.deb
+          apt-get check
+          echo AETHER_QA_BASELINE_PASS
+          verify_versions '1.0.0~rc5'
+          useradd --create-home --shell /bin/bash qauser
+          runuser -u qauser -- mkdir -p /home/qauser/Documents /home/qauser/.config
+          printf 'Aether personal QA fixture\n' | runuser -u qauser -- tee /home/qauser/Documents/keep.txt >/dev/null
+          printf '[General]\nColorScheme=BreezeDark\n' | runuser -u qauser -- tee /home/qauser/.config/kdeglobals >/dev/null
+          sha256sum /home/qauser/Documents/keep.txt /home/qauser/.config/kdeglobals > /opt/aether-qa/personal.sha256
+          printf 'DISPOSABLE AETHER VM\n' >/run/aether-qa-fixture
+          fixture() {
+            python3 -I /opt/aether-qa/system/tests/vm-ota-fixture.py --confirm-disposable-vm AETHER-VM-ONLY --repository /opt/aether-qa/repo --public-key /opt/aether-qa/repo/qa-key.gpg --fingerprint "$(cat /opt/aether-qa/repo/fingerprint)" --operation "$1"
+          }
+          fixture upgrade
+          verify_versions '1.0.0~rc6'
+          sha256sum -c /opt/aether-qa/personal.sha256
+          test -x /usr/bin/aether-control
+          test -x /usr/bin/aether-desktop-migrate
+          dpkg-deb --fsys-tarfile /opt/aether-qa/repo/pool/preview/aether-desktop_1.0.0~rc6_all.deb | tar -xOf - ./usr/bin/aether-appearance > /tmp/qa-exact-appearance
+          cmp /tmp/qa-exact-appearance /usr/bin/aether-appearance
+          /usr/bin/aether-system status --json
+          echo AETHER_QA_UPGRADE_PASS
+          fixture rollback
+          verify_versions '1.0.0~rc5'
+          sha256sum -c /opt/aether-qa/personal.sha256
+          echo AETHER_QA_ROLLBACK_PASS
+          fixture fault-after-unpack
+          verify_versions '1.0.0~rc5'
+          sha256sum -c /opt/aether-qa/personal.sha256
+          echo AETHER_QA_AUTOMATIC_RECOVERY_PASS
+          fixture upgrade
+          verify_versions '1.0.0~rc6'
+          sha256sum -c /opt/aether-qa/personal.sha256
+          echo AETHER_QA_FINAL_PASS
+          sync
+          systemctl --no-block poweroff
+          GUEST
+          sudo chmod 755 qa/root/opt/aether-qa/run.sh
+          truncate -s 16G qa/root.img
+          sudo mkfs.ext4 -F -m 0 -d qa/root qa/root.img
+          sudo chown "$(id -u):$(id -g)" qa/root.img
+          sudo rm -rf -- qa/root
+          rm -f qa/rc5.iso qa/media/filesystem.squashfs
+      - name: Run actual APT and recovery inside QEMU
+        run: |
+          set -Eeuo pipefail
+          # Boot the actual RC5 kernel and disk; no boot=live, no host mounts,
+          # no network, no release/signing credentials in the guest.
+          timeout 2100 qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max -smp 2 -m 4096 -display none -serial stdio -monitor none -no-reboot -nic none -drive file=qa/root.img,format=raw,if=virtio -kernel qa/media/vmlinuz -initrd qa/media/initrd.img -append 'root=/dev/vda rootfstype=ext4 rw console=ttyS0,115200 systemd.unit=multi-user.target' 2>&1 | tee qa/evidence/serial.log
+          for marker in BASELINE UPGRADE ROLLBACK AUTOMATIC_RECOVERY FINAL; do
+            grep -aFx "AETHER_QA_${marker}_PASS" <(tr -d '\r' < qa/evidence/serial.log)
+          done
+          if grep -aEq '^AETHER_QA_FAILED ' qa/evidence/serial.log; then exit 1; fi
+          echo 'Protected OTA VM fixture PASS (not a fresh installer test)' >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc6-ota-vm-evidence
+          path: qa/evidence/
+          if-no-files-found: warn
+          retention-days: 14
