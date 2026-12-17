@@ -1,7 +1,7 @@
 name: RC6 real fresh-install qualification
 on:
   push:
-    branches: ['development/rc6-experience']
+    branches: ['development/rc6-visual-redesign']
     paths: ['.github/workflows/rc6-install-vm.yml', '.github/scripts/rc6_install_vm.py']
   workflow_dispatch:
 permissions:
@@ -9,7 +9,7 @@ permissions:
   actions: read
 jobs:
   fresh-install:
-    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-experience'
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-visual-redesign'
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
