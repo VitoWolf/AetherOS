@@ -1,0 +1,38 @@
+{
+  "architecture": "amd64",
+  "artifact_digest": "sha256:f2e27f99cf9efa297c19c72ad6babca0260cca86cee0ea70ef0d721c428da21b",
+  "artifact_id": 17118392876,
+  "artifact_name": "Aether-OS-1.0.0-rc.6-amd64",
+  "assets": {
+    "Aether-OS-1.0.0-rc.6-amd64-packages.tsv": {
+      "sha256": "7c652b6038e76075aae8a5446c1532bf838805f81f2448ebd38e4e8dd8d3e211",
+      "size": 71117
+    },
+    "Aether-OS-1.0.0-rc.6-amd64-provenance.json": {
+      "sha256": "5f87583b1e42201a563342fb5c33ad5c9c1cd1b4b66d13c3b0adf0648fb15b7f",
+      "size": 2021
+    },
+    "Aether-OS-1.0.0-rc.6-amd64.iso.sha256": {
+      "sha256": "38159c69754088f0ea22f9df0fff0bf10c6eb2a18e32fc2777bc2b4f74650337",
+      "size": 97
+    }
+  },
+  "iso": {
+    "name": "Aether-OS-1.0.0-rc.6-amd64.iso",
+    "sha256": "2381b4a54b577afda777fd21db6e22337c89be64d52956c29c36f26b564a61f3",
+    "size": 1619154944
+  },
+  "qualification": {
+    "boot_verified": true,
+    "installation_verified": true,
+    "report": "docs/releases/RC6-QUALIFICATION.it.md",
+    "report_sha256": "156ce9cee5b0ade7a9fbeb2c75054bd7ac6b0a82785efa5a3403b7bdcab7b725"
+  },
+  "repository": "VitoWolf/AetherOS",
+  "run_attempt": 1,
+  "run_id": 50056252111,
+  "schema_version": 1,
+  "source_commit": "d26cdfcd0637228188f3748b2721c510d6dc4b93",
+  "tag": "v1.0.0-rc.6",
+  "version": "1.0.0-rc.6"
+}
