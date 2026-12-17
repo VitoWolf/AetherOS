@@ -1,0 +1,91 @@
+name: RC6 exact candidate signed release promotion gate
+on:
+  push:
+    branches: ['development/rc6-visual-redesign']
+    paths:
+      - '.github/workflows/rc6-release-gate.yml'
+      - '.github/scripts/rc6_release_preflight.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: aether-rc6-exact-release-promotion
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-visual-redesign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install real GUI evidence validator
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-pil
+      - name: Require immutable ISO, installer GUI and RC5-to-RC6 OTA rollback VM proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/rc6_release_preflight.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc6-exact-release-approval-evidence
+          path: qa/rc6-release/qualification.json
+          if-no-files-found: error
+  promote:
+    needs: qualify
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-visual-redesign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Promote exact source only after VM evidence; require signed OTA and ISO before main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          source=d26cdfcd0637228188f3748b2721c510d6dc4b93
+          previous=bd4ff9196e5eb3f41ec988f6b24414094545668c
+          test "$(cat VERSION)" = '1.0.0-rc.6'
+          test "$(git ls-remote origin refs/heads/development/rc6-visual-redesign | cut -f1)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/release/preview | cut -f1)" = "$previous"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$previous"
+          git merge-base --is-ancestor "$previous" HEAD
+          git merge-base --is-ancestor "$source" HEAD
+          git diff --name-only "$source" HEAD | python3 -c 'import sys; assert all(x.startswith(("docs/", ".github/")) for x in sys.stdin.read().splitlines())'
+          python3 -B -m unittest discover -s .github/scripts -p 'test_*.py' -v
+          test -f docs/releases/rc6-image.json
+          test -f docs/releases/rc6-packages.json
+          echo "Promoting only qualified RC6 candidate to Preview; main remains RC5 until signed OTA succeeds."
+          git push origin HEAD:refs/heads/release/preview
+          release="$GITHUB_SHA"
+          run=""
+          for i in $(seq 1 90); do
+            run=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ota-release.yml/runs" -f head_sha="$release" -f event=push -f per_page=20 --jq '.workflow_runs[0].id // empty')
+            if test -n "$run"; then
+              echo "Official signed publication run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$run"
+              break
+            fi
+            sleep 10
+          done
+          test -n "$run"
+          for i in $(seq 1 180); do
+            info=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")
+            test "$(jq -r .head_sha <<< "$info")" = "$release"
+            if test "$(jq -r .status <<< "$info")" = completed; then
+              test "$(jq -r .conclusion <<< "$info")" = success
+              break
+            fi
+            sleep 25
+          done
+          test "$(jq -r .conclusion <<< "$info")" = success
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.0.0-rc.6" | jq -e '.draft==false and .prerelease==true and ([.assets[].name]|length)==4'
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$previous"
+          git push origin HEAD:refs/heads/main
+          echo "PASS: exact RC6 signed OTA published, independently verified online and ISO released; main promoted." >> "$GITHUB_STEP_SUMMARY"
