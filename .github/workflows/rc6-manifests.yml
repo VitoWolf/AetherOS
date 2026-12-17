@@ -54,6 +54,7 @@ jobs:
           set -Eeuo pipefail
           test "$(git ls-remote origin refs/heads/development/rc6-visual-redesign | cut -f1)" = "$GITHUB_SHA"
           test "$(git diff --name-only -- docs/releases)" = ""
+          test "$(cat VERSION)" = 1.0.0-rc.6
           test -f docs/releases/rc6-image.json
           test -f docs/releases/rc6-packages.json
           git config user.name "Aether RC6 qualification bot"
