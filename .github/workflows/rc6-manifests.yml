@@ -52,7 +52,12 @@ jobs:
       - name: Commit only exact independently verified RC6 release manifests
         run: |
           set -Eeuo pipefail
-          test "$(git ls-remote origin refs/heads/development/rc6-visual-redesign | cut -f1)" = "$GITHUB_SHA"
+          # Concurrent qualification-only commits must not invalidate immutable
+          # product bytes. Verify all intervening changes are metadata/workflows.
+          git fetch origin development/rc6-visual-redesign
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD
+          git diff --name-only "$GITHUB_SHA" FETCH_HEAD | python3 -c 'import sys; assert all(p.startswith(("docs/", ".github/")) for p in sys.stdin.read().splitlines())'
+          test "$(git show FETCH_HEAD:docs/releases/RC6-QUALIFICATION.it.md | sha256sum | cut -d' ' -f1)" = "$(sha256sum docs/releases/RC6-QUALIFICATION.it.md | cut -d' ' -f1)"
           test "$(git diff --name-only -- docs/releases)" = ""
           test "$(cat VERSION)" = 1.0.0-rc.6
           test -f docs/releases/rc6-image.json
@@ -62,6 +67,7 @@ jobs:
           git add -- docs/releases/rc6-image.json docs/releases/rc6-packages.json
           if ! git diff --cached --quiet; then
             git commit -m "Pin RC6 qualified ISO and OTA package identities from real VM evidence"
+            git rebase FETCH_HEAD
             git push origin HEAD:refs/heads/development/rc6-visual-redesign
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
