@@ -75,7 +75,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 -B -m unittest discover -s .github/scripts -p 'test_promote_packages.py' -v
-          python3 -I .github/scripts/promote_packages.py --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA"
+          if [ "$(cat VERSION)" = "1.0.0-rc.6" ]; then
+            python3 -I .github/scripts/promote_packages_rc6.py --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA"
+          else
+            python3 -I .github/scripts/promote_packages.py --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA"
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aether-ota-packages
@@ -189,7 +193,11 @@ jobs:
         run: python3 -I updates/ota-online-check.py
       - name: Check for an explicitly qualified RC5 image
         id: qualified-image
-        run: python3 -I .github/scripts/publish_image.py gate >> "$GITHUB_OUTPUT"
+        run: if [ "$(cat VERSION)" = "1.0.0-rc.6" ]; then
+            python3 -I .github/scripts/publish_image_rc6.py gate >> "$GITHUB_OUTPUT"
+          else
+            python3 -I .github/scripts/publish_image.py gate >> "$GITHUB_OUTPUT"
+          fi
 
   publish-image:
     needs: verify
@@ -200,7 +208,7 @@ jobs:
       actions: read
       contents: write
     concurrency:
-      group: aether-qualified-image-v1.0.0-rc.5
+      group: aether-qualified-image-${{ github.ref }}
       cancel-in-progress: false
     # This job has no signing environment and receives no signing secrets.
     steps:
@@ -213,4 +221,8 @@ jobs:
       - name: Publish only the previously qualified image artifact
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -I .github/scripts/publish_image.py publish --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA"
+        run: if [ "$(cat VERSION)" = "1.0.0-rc.6" ]; then
+            python3 -I .github/scripts/publish_image_rc6.py publish --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA"
+          else
+            python3 -I .github/scripts/publish_image.py publish --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA"
+          fi
