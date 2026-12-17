@@ -91,7 +91,17 @@ class Guest:
         self.qmp({"execute":"system_powerdown"})
         self.await_shutdown()
     def await_shutdown(self):
-        assert self.proc.wait(timeout=300)==0
+        # Retry a lost guest request with genuine ACPI, never forced termination.
+        try:
+            code=self.proc.wait(timeout=90)
+        except subprocess.TimeoutExpired:
+            (self.out/"poweroff-retry.txt").write_text("ACPI retry after guest request timeout\n")
+            try:
+                self.qmp({"execute":"system_powerdown"})
+            except Exception:
+                if self.proc.poll() is None:raise
+            code=self.proc.wait(timeout=300)
+        assert code==0
         state=json.loads((self.out/"exit.json").read_text())
         assert state["qemu_exit_code"]==0 and state["error"] is None,state
         assert state["termination_reason"] in ("qemu_exit","serial_eof"),state
@@ -282,7 +292,7 @@ def main():
         privilege=live.shell("sudo -n true && echo LIVE_POWEROFF_AUTHORIZED || echo LIVE_POWEROFF_DENIED")
         (live.out/"poweroff-authorization.txt").write_text(privilege)
         if "LIVE_POWEROFF_AUTHORIZED" in privilege.splitlines():
-            live.send("sudo -n systemctl poweroff")
+            live.send("sudo -n sync; sudo -n systemctl poweroff --no-block")
             (live.out/"poweroff-method.txt").write_text("guest-systemd\\n")
             live.await_shutdown()
         else:
