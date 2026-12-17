@@ -27,8 +27,8 @@ PlasmoidItem {
     property int selectedIndex: -1
     property var selectedTask: null
     property var taskDelegates: null
-    readonly property int slotSize: windowsLayout ? 48 : 62
-    readonly property int baseIconSize: windowsLayout ? 30 : 46
+    readonly property int slotSize: windowsLayout ? 48 : 76
+    readonly property int baseIconSize: windowsLayout ? 30 : 48
     toolTipMainText: ""
 
     TaskManager.VirtualDesktopInfo { id: desktops }
@@ -93,18 +93,31 @@ PlasmoidItem {
         Component.onCompleted: root.taskDelegates = taskRepeater
         Component.onDestruction: root.taskDelegates = null
         implicitWidth: Math.min(taskRepeater.count * root.slotSize, Math.max(240, Plasmoid.containment.screenGeometry.width * 0.78))
-        implicitHeight: root.windowsLayout ? 44 : 66
+        implicitHeight: root.windowsLayout ? 44 : 82
         Layout.minimumWidth: Math.min(implicitWidth, 120)
         Layout.preferredWidth: implicitWidth
         Layout.maximumWidth: implicitWidth
         Layout.minimumHeight: implicitHeight
         Layout.preferredHeight: implicitHeight
         Layout.maximumHeight: implicitHeight
+        // Opaque, rounded dock material: no stacked framebuffer blur.
+        Rectangle {
+            anchors.fill: parent
+            anchors.leftMargin: root.windowsLayout ? 0 : 3
+            anchors.rightMargin: root.windowsLayout ? 0 : 3
+            anchors.topMargin: root.windowsLayout ? 0 : 10
+            anchors.bottomMargin: root.windowsLayout ? 0 : 3
+            radius: root.windowsLayout ? 13 : 25
+            color: Kirigami.Theme.backgroundColor
+            opacity: 0.94
+            border.width: 1
+            border.color: Kirigami.Theme.highlightColor
+        }
         HoverHandler { onHoveredChanged: if (!hovered) root.pointerX = -10000 }
         Flickable {
             id: viewport
             anchors.fill: parent
-            anchors.topMargin: root.windowsLayout ? 0 : -16
+            anchors.topMargin: root.windowsLayout ? 0 : 0
             contentWidth: taskRow.width
             contentHeight: height
             clip: contentWidth > width
@@ -112,7 +125,7 @@ PlasmoidItem {
             flickableDirection: Flickable.HorizontalFlick
             Row {
                 id: taskRow
-                y: root.windowsLayout ? 0 : 16
+                y: root.windowsLayout ? 0 : 0
                 height: strip.height
                 Repeater {
                     id: taskRepeater
@@ -172,8 +185,8 @@ PlasmoidItem {
                                 id: appIcon
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
-                                anchors.bottomMargin: root.windowsLayout ? 8 : 9 + task.influence * 4 + task.lift
-                                width: root.baseIconSize + task.influence * 15
+                                anchors.bottomMargin: root.windowsLayout ? 8 : 14 + task.influence * 8 + task.lift
+                                width: root.baseIconSize + task.influence * 22
                                 height: width
                                 source: task.model.decoration
                                 active: false
