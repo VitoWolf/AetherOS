@@ -30,8 +30,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          run=50054155247
-          source=f39f12c3581425f94f7f8427740d862e4620140c
+          run=50056252111
+          source=d26cdfcd0637228188f3748b2721c510d6dc4b93
           name=Aether-OS-1.0.0-rc.6-amd64
           info=$(gh api "repos/VitoWolf/AetherOS/actions/runs/$run")
           test "$(jq -r .head_sha <<< "$info")" = "$source"
@@ -56,7 +56,7 @@ jobs:
           with iso.open('rb') as stream: digest=hashlib.file_digest(stream,'sha256').hexdigest()
           assert (root/'iso'/(stem+'.iso.sha256')).read_text() == f'{digest}  {iso.name}\n'
           provenance=json.loads((root/'iso'/(stem+'-provenance.json')).read_text())
-          assert provenance['source']['git_commit'] == 'f39f12c3581425f94f7f8427740d862e4620140c'
+          assert provenance['source']['git_commit'] == 'd26cdfcd0637228188f3748b2721c510d6dc4b93'
           assert provenance['iso_sha256'] == digest
           assert provenance['iso_size'] == iso.stat().st_size
           (root/'evidence'/'iso-identity.json').write_text(json.dumps({'source':provenance['source']['git_commit'],'sha256':digest,'size':iso.stat().st_size},indent=2)+'\n')
