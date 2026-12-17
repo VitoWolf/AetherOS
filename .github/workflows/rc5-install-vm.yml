@@ -73,6 +73,7 @@ jobs:
           loop=$(sudo losetup --find --show --read-only --partscan "$(realpath qa/fresh-install.raw)")
           [[ "$loop" =~ ^/dev/loop[0-9]+$ ]]
           cleanup() {
+            sudo umount qa/mount-top 2>/dev/null || true
             sudo umount qa/mount-home 2>/dev/null || true
             sudo umount qa/mount-root 2>/dev/null || true
             sudo losetup -d "$loop"
@@ -82,8 +83,20 @@ jobs:
           lsblk -nrpo NAME,FSTYPE,SIZE "$loop" | tee qa/install-evidence/partitions.txt
           root=$(lsblk -nrpo NAME,FSTYPE "$loop" | awk '$2=="btrfs"{print $1}')
           [[ "$root" == "$loop"p* && "$root" != *$'\n'* ]]
-          sudo mount -o ro,nologreplay,subvol=@ "$root" qa/mount-root
-          sudo mount -o ro,nologreplay,subvol=@home "$root" qa/mount-home
+          sudo modprobe btrfs
+          sudo btrfs inspect-internal dump-super "$root" > qa/install-evidence/btrfs-super.txt
+          mount_checked() {
+            if ! sudo mount -t btrfs -o "ro,nologreplay,subvol=$1" "$root" "$2"; then
+              sudo dmesg | tail -100 | tee qa/install-evidence/mount-error.txt
+              return 1
+            fi
+          }
+          mkdir -p qa/mount-top
+          mount_checked / qa/mount-top
+          sudo btrfs subvolume list qa/mount-top | tee qa/install-evidence/subvolumes.txt
+          sudo umount qa/mount-top
+          mount_checked @ qa/mount-root
+          mount_checked @home qa/mount-home
           sudo python3 - <<'PY'
           import json,pathlib,stat
           r=pathlib.Path('qa/mount-root')
