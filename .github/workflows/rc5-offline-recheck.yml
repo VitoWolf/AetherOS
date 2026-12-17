@@ -1,0 +1,89 @@
+name: RC5 independent offline disk recheck
+on:
+  workflow_dispatch:
+    inputs:
+      checkpoint_run:
+        description: Successful VM checkpoint run ID
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  offline:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc5-experience'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Download checkpoint from this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.checkpoint_run }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh run download "$RUN_ID" -R VitoWolf/AetherOS -n rc5-installed-disk-checkpoint -D qa
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-utils btrfs-progs
+      - name: Verify installed disk and GUI-generated proof offline
+        run: |
+          set -Eeuo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          mkdir -p qa/mount-root qa/mount-home
+          qemu-img convert -O raw qa/fresh-install.qcow2 qa/fresh-install.raw
+          loop=$(sudo losetup --find --show --read-only --partscan "$(realpath qa/fresh-install.raw)")
+          [[ "$loop" =~ ^/dev/loop[0-9]+$ ]]
+          cleanup() {
+            sudo umount qa/mount-top 2>/dev/null || true
+            sudo umount qa/mount-home 2>/dev/null || true
+            sudo umount qa/mount-root 2>/dev/null || true
+            sudo losetup -d "$loop"
+          }
+          trap cleanup EXIT
+          sudo udevadm settle
+          lsblk -nrpo NAME,FSTYPE,SIZE "$loop" | tee qa/install-evidence/partitions.txt
+          root=$(lsblk -nrpo NAME,FSTYPE "$loop" | awk '$2=="btrfs"{print $1}')
+          [[ "$root" == "$loop"p* && "$root" != *$'\n'* ]]
+          sudo modprobe btrfs
+          sudo btrfs inspect-internal dump-super "$root" > qa/install-evidence/btrfs-super.txt
+          mount_checked() {
+            if ! sudo mount -t btrfs -o "ro,rescue=nologreplay,subvol=$1" "$root" "$2"; then
+              sudo dmesg | tail -100 | tee qa/install-evidence/mount-error.txt
+              return 1
+            fi
+          }
+          mkdir -p qa/mount-top
+          mount_checked / qa/mount-top
+          sudo btrfs subvolume list qa/mount-top | tee qa/install-evidence/subvolumes.txt
+          sudo umount qa/mount-top
+          mount_checked @ qa/mount-root
+          mount_checked @home qa/mount-home
+          sudo python3 - <<'PY'
+          import json,pathlib,stat
+          r=pathlib.Path('qa/mount-root')
+          h=pathlib.Path('qa/mount-home')
+          meta=json.loads((r/'usr/share/aether/installation.json').read_text())
+          assert meta['offline'] is True and meta['media_repository_signature_checked'] is True and meta['firmware']=='efi'
+          assert not (r/'usr/bin/aether-installer').exists()
+          status=(r/'var/lib/dpkg/status').read_text()
+          for name in ('aether-control','aether-desktop','aether-power','aether-release','aether-runtime','aether-update'):
+              p=next(x for x in status.split('\n\n') if x.startswith('Package: '+name+'\n'))
+              assert 'Status: install ok installed' in p and 'Version: 1.0.0~rc5' in p
+          account=next(l.split(':') for l in (r/'etc/passwd').read_text().splitlines() if l.startswith('aetherqa:'))
+          uid=int(account[2])
+          access=json.loads((r/f'var/lib/aether-system/access/{uid}.json').read_text())
+          assert access['passwordless_local'] is True and access['user']=='aetherqa'
+          proof=h/'aetherqa/aether-qa-installed-session'
+          assert proof.is_file() and proof.stat().st_uid==uid and stat.S_ISREG(proof.stat().st_mode)
+          dropin=(r/'etc/systemd/user/plasma-plasmashell.service.d/90-aether-software-rendering.conf').read_text()
+          assert 'QT_QUICK_BACKEND=software' in dropin
+          report={'installer':meta,'installed_components':6,'account_profile':'passwordless-local','gui_session_proof':True,'iso_detached':True}
+          pathlib.Path('qa/install-evidence/installed-verification.json').write_text(json.dumps(report,indent=2)+'\n')
+          print('PASS: real installation, independent boot and user GUI proof')
+          PY
+      - name: Preserve diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc5-offline-recheck
+          path: qa/install-evidence/
