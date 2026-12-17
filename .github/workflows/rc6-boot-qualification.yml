@@ -33,9 +33,21 @@ jobs:
           run=50056252111
           source=d26cdfcd0637228188f3748b2721c510d6dc4b93
           name=Aether-OS-1.0.0-rc.6-amd64
-          info=$(gh api "repos/VitoWolf/AetherOS/actions/runs/$run")
-          test "$(jq -r .head_sha <<< "$info")" = "$source"
-          test "$(jq -r .conclusion <<< "$info")" = success
+          # The ISO build and VM qualification may overlap; wait for its
+          # immutable successful artifact instead of failing on a CI race.
+          for attempt in $(seq 1 120); do
+            info=$(gh api "repos/VitoWolf/AetherOS/actions/runs/$run")
+            test "$(jq -r .head_sha <<< "$info")" = "$source"
+            status=$(jq -r .status <<< "$info")
+            conclusion=$(jq -r .conclusion <<< "$info")
+            if test "$status" = completed; then
+              test "$conclusion" = success
+              break
+            fi
+            sleep 10
+          done
+          test "$status" = completed
+          test "$conclusion" = success
           meta=$(gh api "repos/VitoWolf/AetherOS/actions/runs/$run/artifacts?per_page=100" | jq -ce --arg name "$name" '[.artifacts[] | select(.name==$name and .expired==false)] | if length==1 then .[0] else error("Expected exactly one RC6 ISO") end')
           id=$(jq -er .id <<< "$meta")
           digest=$(jq -er '.digest | sub("^sha256:";"")' <<< "$meta")
