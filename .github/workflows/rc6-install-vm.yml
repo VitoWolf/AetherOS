@@ -35,7 +35,7 @@ jobs:
             sleep 5
           done
           test "$(jq -r .conclusion <<< "$info")" = success
-          meta=$(gh api 'repos/VitoWolf/AetherOS/actions/runs/50056252111/artifacts?per_page=100' | jq -ce '[.artifacts[] | select(.name=="Aether-OS-1.0.0-rc.5-amd64" and .expired==false)] | if length==1 then .[0] else error("Expected one artifact") end')
+          meta=$(gh api 'repos/VitoWolf/AetherOS/actions/runs/50056252111/artifacts?per_page=100' | jq -ce '[.artifacts[] | select(.name=="Aether-OS-1.0.0-rc.6-amd64" and .expired==false)] | if length==1 then .[0] else error("Expected one artifact") end')
           printf '%s\n' "$meta" > qa/install-evidence/iso-artifact.json
           id=$(jq -er .id <<< "$meta")
           digest=$(jq -er '.digest | sub("^sha256:";"")' <<< "$meta")
@@ -46,7 +46,7 @@ jobs:
           python3 - <<'PY'
           import hashlib,json,pathlib,stat,zipfile
           root=pathlib.Path('qa')
-          stem='Aether-OS-1.0.0-rc.5-amd64'
+          stem='Aether-OS-1.0.0-rc.6-amd64'
           names={stem+'.iso',stem+'.iso.sha256',stem+'-packages.tsv',stem+'-provenance.json'}
           with zipfile.ZipFile(root/'iso.zip') as archive:
               assert len(archive.infolist())==4 and set(archive.namelist())==names
