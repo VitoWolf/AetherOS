@@ -104,14 +104,14 @@ FocusScope {
                             id: displayTile
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
-                            implicitHeight: 88
+                            implicitHeight: 112
                             hoverEnabled: true
                             Accessible.name: i18n("Apri le impostazioni dello schermo")
                             onClicked: { KCMUtils.KCMLauncher.openSystemSettings("kcm_kscreen"); center.dismiss(); }
                             background: GlassSurface { highlighted: displayTile.hovered; border.width: displayTile.activeFocus ? 2 : 1 }
                             contentItem: ColumnLayout {
-                                spacing: 5
-                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 25; Layout.preferredHeight: 25; source: "aether-display-symbolic"; isMask: true; roundToIconSize: false }
+                                spacing: 9
+                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 31; Layout.preferredHeight: 31; source: "aether-display-symbolic"; isMask: true; roundToIconSize: false }
                                 PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: i18n("Schermi"); font.pixelSize: 11; font.weight: Font.DemiBold }
                                 PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: i18n("Risoluzione e disposizione"); font.pixelSize: 10; opacity: 0.6 }
                             }
