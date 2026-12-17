@@ -62,6 +62,23 @@ jobs:
           (root/'install-evidence'/'iso-identity.json').write_text(json.dumps({'sha256':digest,'size':iso.stat().st_size,'source':p['source']['git_commit']},indent=2))
           PY
           rm qa/iso.zip
+      - name: Preflight read-only Btrfs verification on disposable fixture
+        run: |
+          set -Eeuo pipefail
+          mkdir -p qa/btrfs-preflight
+          truncate -s 256M qa/btrfs-preflight.img
+          sudo mkfs.btrfs -f qa/btrfs-preflight.img
+          dev=$(sudo losetup --find --show "$(realpath qa/btrfs-preflight.img)")
+          trap 'sudo umount qa/btrfs-preflight 2>/dev/null || true; sudo losetup -d "$dev"' EXIT
+          sudo mount -t btrfs "$dev" qa/btrfs-preflight
+          sudo btrfs subvolume create qa/btrfs-preflight/@
+          sudo btrfs subvolume create qa/btrfs-preflight/@home
+          sudo umount qa/btrfs-preflight
+          sudo blockdev --setro "$dev"
+          for sub in / @ @home; do
+            sudo mount -t btrfs -o "ro,rescue=nologreplay,subvol=$sub" "$dev" qa/btrfs-preflight
+            sudo umount qa/btrfs-preflight
+          done
       - name: Real Calamares installation and independent UEFI boot
         run: /usr/bin/python3 .github/scripts/rc5_install_vm.py
       - name: Verify installed disk and GUI-generated proof offline
@@ -86,7 +103,7 @@ jobs:
           sudo modprobe btrfs
           sudo btrfs inspect-internal dump-super "$root" > qa/install-evidence/btrfs-super.txt
           mount_checked() {
-            if ! sudo mount -t btrfs -o "ro,nologreplay,subvol=$1" "$root" "$2"; then
+            if ! sudo mount -t btrfs -o "ro,rescue=nologreplay,subvol=$1" "$root" "$2"; then
               sudo dmesg | tail -100 | tee qa/install-evidence/mount-error.txt
               return 1
             fi
