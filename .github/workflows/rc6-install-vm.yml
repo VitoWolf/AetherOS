@@ -1,0 +1,160 @@
+name: RC6 real fresh-install qualification
+on:
+  push:
+    branches: ['development/rc6-experience']
+    paths: ['.github/workflows/rc6-install-vm.yml', '.github/scripts/rc6_install_vm.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  fresh-install:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-experience'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare disposable VM and exact immutable ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf seabios python3-pil btrfs-progs
+          mkdir -p qa/iso qa/install-evidence
+          for i in $(seq 1 180); do
+            info=$(gh api repos/VitoWolf/AetherOS/actions/runs/50056252111)
+            test "$(jq -r .head_sha <<< "$info")" = 'd26cdfcd0637228188f3748b2721c510d6dc4b93'
+            if test "$(jq -r .status <<< "$info")" = completed; then
+              test "$(jq -r .conclusion <<< "$info")" = success
+              break
+            fi
+            sleep 5
+          done
+          test "$(jq -r .conclusion <<< "$info")" = success
+          meta=$(gh api 'repos/VitoWolf/AetherOS/actions/runs/50056252111/artifacts?per_page=100' | jq -ce '[.artifacts[] | select(.name=="Aether-OS-1.0.0-rc.5-amd64" and .expired==false)] | if length==1 then .[0] else error("Expected one artifact") end')
+          printf '%s\n' "$meta" > qa/install-evidence/iso-artifact.json
+          id=$(jq -er .id <<< "$meta")
+          digest=$(jq -er '.digest | sub("^sha256:";"")' <<< "$meta")
+          test "$id" = 17118392876
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/VitoWolf/AetherOS/actions/artifacts/$id/zip" > qa/iso.zip
+          printf '%s  %s\n' "$digest" qa/iso.zip | sha256sum -c
+          python3 - <<'PY'
+          import hashlib,json,pathlib,stat,zipfile
+          root=pathlib.Path('qa')
+          stem='Aether-OS-1.0.0-rc.5-amd64'
+          names={stem+'.iso',stem+'.iso.sha256',stem+'-packages.tsv',stem+'-provenance.json'}
+          with zipfile.ZipFile(root/'iso.zip') as archive:
+              assert len(archive.infolist())==4 and set(archive.namelist())==names
+              for item in archive.infolist():
+                  assert not item.is_dir() and stat.S_IFMT(item.external_attr>>16) in (0,stat.S_IFREG)
+                  archive.extract(item,root/'iso')
+          iso=root/'iso'/(stem+'.iso')
+          p=json.loads((root/'iso'/(stem+'-provenance.json')).read_text())
+          with iso.open('rb') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
+          assert p['source']['git_commit']=='d26cdfcd0637228188f3748b2721c510d6dc4b93'
+          assert not p['source']['git_worktree_dirty'] and p['iso_sha256']==digest and p['iso_size']==iso.stat().st_size
+          assert (root/'iso'/(stem+'.iso.sha256')).read_text()==f'{digest}  {iso.name}\n'
+          (root/'install-evidence'/'iso-identity.json').write_text(json.dumps({'sha256':digest,'size':iso.stat().st_size,'source':p['source']['git_commit']},indent=2))
+          PY
+          rm qa/iso.zip
+      - name: Preflight read-only Btrfs verification on disposable fixture
+        run: |
+          set -Eeuo pipefail
+          mkdir -p qa/btrfs-preflight
+          truncate -s 256M qa/btrfs-preflight.img
+          sudo mkfs.btrfs -f qa/btrfs-preflight.img
+          dev=$(sudo losetup --find --show "$(realpath qa/btrfs-preflight.img)")
+          trap 'sudo umount qa/btrfs-preflight 2>/dev/null || true; sudo losetup -d "$dev"' EXIT
+          sudo mount -t btrfs "$dev" qa/btrfs-preflight
+          sudo btrfs subvolume create qa/btrfs-preflight/@
+          sudo btrfs subvolume create qa/btrfs-preflight/@home
+          sudo umount qa/btrfs-preflight
+          sudo blockdev --setro "$dev"
+          for sub in / @ @home; do
+            sudo mount -t btrfs -o "ro,rescue=nologreplay,subvol=$sub" "$dev" qa/btrfs-preflight
+            sudo umount qa/btrfs-preflight
+          done
+      - name: Real Calamares installation and independent UEFI boot
+        run: /usr/bin/python3 .github/scripts/rc6_install_vm.py
+      - name: Preserve installed disk checkpoint
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc6-installed-disk-checkpoint
+          path: |
+            qa/fresh-install.qcow2
+            qa/install-evidence/iso-identity.json
+            qa/install-evidence/live/exit.json
+            qa/install-evidence/installed/exit.json
+            qa/install-evidence/installed/block-devices.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Verify installed disk and GUI-generated proof offline
+        run: |
+          set -Eeuo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          mkdir -p qa/mount-root qa/mount-home
+          qemu-img convert -O raw qa/fresh-install.qcow2 qa/fresh-install.raw
+          loop=$(sudo losetup --find --show --read-only --partscan "$(realpath qa/fresh-install.raw)")
+          [[ "$loop" =~ ^/dev/loop[0-9]+$ ]]
+          cleanup() {
+            sudo umount qa/mount-top 2>/dev/null || true
+            sudo umount qa/mount-home 2>/dev/null || true
+            sudo umount qa/mount-root 2>/dev/null || true
+            sudo losetup -d "$loop"
+          }
+          trap cleanup EXIT
+          sudo udevadm settle
+          lsblk -nrpo NAME,FSTYPE,SIZE "$loop" | tee qa/install-evidence/partitions.txt
+          root=$(lsblk -nrpo NAME,FSTYPE "$loop" | awk '$2=="btrfs"{print $1}')
+          [[ "$root" == "$loop"p* && "$root" != *$'\n'* ]]
+          sudo modprobe btrfs
+          sudo btrfs inspect-internal dump-super "$root" > qa/install-evidence/btrfs-super.txt
+          mount_checked() {
+            if ! sudo mount -t btrfs -o "ro,rescue=nologreplay,subvol=$1" "$root" "$2"; then
+              sudo dmesg | tail -100 | tee qa/install-evidence/mount-error.txt
+              return 1
+            fi
+          }
+          mkdir -p qa/mount-top
+          mount_checked / qa/mount-top
+          sudo btrfs subvolume list qa/mount-top | tee qa/install-evidence/subvolumes.txt
+          sudo umount qa/mount-top
+          mount_checked @ qa/mount-root
+          mount_checked @home qa/mount-home
+          sudo python3 - <<'PY'
+          import json,pathlib,stat
+          r=pathlib.Path('qa/mount-root')
+          h=pathlib.Path('qa/mount-home')
+          meta=json.loads((r/'usr/share/aether/installation.json').read_text())
+          assert meta['offline'] is True and meta['media_repository_signature_checked'] is True and meta['firmware']=='efi'
+          assert not (r/'usr/bin/aether-installer').exists()
+          status=(r/'var/lib/dpkg/status').read_text()
+          for name in ('aether-control','aether-desktop','aether-power','aether-release','aether-runtime','aether-update'):
+              p=next(x for x in status.split('\n\n') if x.startswith('Package: '+name+'\n'))
+              assert 'Status: install ok installed' in p and 'Version: 1.0.0~rc6' in p
+          account=next(l.split(':') for l in (r/'etc/passwd').read_text().splitlines() if l.startswith('aetherqa:'))
+          uid=int(account[2])
+          access=json.loads((r/f'var/lib/aether-system/access/{uid}.json').read_text())
+          assert access['passwordless_local'] is True and access['user']=='aetherqa'
+          proof=h/'aetherqa/aether-qa-installed-session'
+          assert proof.is_file() and proof.stat().st_uid==uid and stat.S_ISREG(proof.stat().st_mode)
+          dropin=(r/'etc/systemd/user/plasma-plasmashell.service.d/90-aether-software-rendering.conf').read_text()
+          assert 'QT_QUICK_BACKEND=software' in dropin
+          report={'installer':meta,'installed_components':6,'account_profile':'passwordless-local','gui_session_proof':True,'iso_detached':True}
+          pathlib.Path('qa/install-evidence/installed-verification.json').write_text(json.dumps(report,indent=2)+'\n')
+          print('PASS: real installation, independent boot and user GUI proof')
+          PY
+      - name: Preserve real evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc6-real-install-evidence
+          path: qa/install-evidence/
+          if-no-files-found: warn
+          retention-days: 14
