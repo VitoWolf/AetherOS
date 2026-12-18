@@ -102,16 +102,21 @@ PlasmoidItem {
         Layout.maximumHeight: implicitHeight
         // Opaque, rounded dock material: no stacked framebuffer blur.
         Rectangle {
+            id: dockMaterial
             anchors.fill: parent
             anchors.leftMargin: root.windowsLayout ? 0 : 3
             anchors.rightMargin: root.windowsLayout ? 0 : 3
             anchors.topMargin: root.windowsLayout ? 0 : 10
             anchors.bottomMargin: root.windowsLayout ? 0 : 3
-            radius: root.windowsLayout ? 13 : 25
-            color: Kirigami.Theme.backgroundColor
-            opacity: 0.94
+            radius: root.windowsLayout ? 8 : 29
+            color: root.windowsLayout ? Kirigami.Theme.backgroundColor : Qt.tint(Kirigami.Theme.backgroundColor, Qt.rgba(0.65, 0.72, 0.85, 0.18))
+            opacity: 0.98
             border.width: 1
-            border.color: Kirigami.Theme.highlightColor
+            border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.22)
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.lighter(dockMaterial.color, 1.12) }
+                GradientStop { position: 1; color: dockMaterial.color }
+            }
         }
         HoverHandler { onHoveredChanged: if (!hovered) root.pointerX = -10000 }
         Flickable {
@@ -165,11 +170,11 @@ PlasmoidItem {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: root.windowsLayout ? 0 : 1
-                                width: task.model.IsActive ? 12 : 4
+                                width: root.windowsLayout && task.model.IsActive ? 16 : 5
                                 height: root.windowsLayout ? 3 : 4
                                 radius: 2
                                 visible: !task.model.IsLauncher && !task.model.IsStartup
-                                color: task.model.IsActive ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
+                                color: root.windowsLayout && task.model.IsActive ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
                                 opacity: task.model.IsActive ? 1 : 0.55
                             }
                             Rectangle {
