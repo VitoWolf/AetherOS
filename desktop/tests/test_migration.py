@@ -44,7 +44,7 @@ class MigrationTests(unittest.TestCase):
         self.layout = b'[Containments][9][Applets][12][Configuration][General]\nlaunchers=personal.desktop\n'
         (self.config / 'plasma-org.kde.plasma.desktop-appletsrc').write_bytes(self.layout)
         self.before = {'recognized': [{'id': 2, 'role': 'menu', 'layoutVersion': 3, 'hasQuickCenter': False, 'hasLaunchpad': False}], 'changed': [], 'otherPanels': 2}
-        self.after = {'recognized': [{'id': 2, 'role': 'menu', 'layoutVersion': 5, 'hasQuickCenter': True, 'hasLaunchpad': True, 'hasActiveApp': True}], 'changed': [2], 'otherPanels': 2}
+        self.after = {'recognized': [{'id': 2, 'role': 'menu', 'layoutVersion': 6, 'hasQuickCenter': True, 'hasLaunchpad': True, 'hasActiveApp': True}], 'changed': [2], 'otherPanels': 2}
 
     def migrate(self, layouts=None, command=None, login=False):
         with mock.patch.object(migration.os, 'geteuid', return_value=1000), \
@@ -93,8 +93,13 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(commands, [])
         self.assertFalse((self.state / 'desktop-backups').exists())
 
+    def test_rc5_marker_does_not_skip_rc6_migration(self):
+        migration.write_json(self.state / 'desktop-v5.json', {'version': '1.0.0-rc.5'})
+        self.assertTrue(self.migrate(login=True)['changed'])
+        self.assertEqual(migration.read_state(self.state)['version'], migration.VERSION)
+
     def test_repeat_apply_is_a_noop(self):
-        migration.write_json(self.state / 'desktop-v5.json', {'version': migration.VERSION})
+        migration.write_json(self.state / 'desktop-v6.json', {'version': migration.VERSION})
         commands = []
         result = self.migrate(layouts=[self.after], command=lambda args: commands.append(args) or '')
         self.assertTrue(result['ok'])
@@ -120,13 +125,13 @@ class MigrationTests(unittest.TestCase):
         result = self.migrate(command=fail)
         self.assertFalse(result['ok'])
         self.assertTrue(Path(result['backup']).is_dir())
-        self.assertFalse((self.state / 'desktop-v5.json').exists())
+        self.assertFalse((self.state / 'desktop-v6.json').exists())
 
     def test_success_requires_live_widget_verification(self):
         result = self.migrate(layouts=[self.before, self.after, self.before])
         self.assertFalse(result['ok'])
         self.assertTrue(Path(result['backup']).is_dir())
-        self.assertFalse((self.state / 'desktop-v5.json').exists())
+        self.assertFalse((self.state / 'desktop-v6.json').exists())
 
     def test_root_cannot_modify_a_desktop_profile(self):
         with mock.patch.object(migration.os, 'geteuid', return_value=0):
@@ -153,7 +158,7 @@ class MigrationTests(unittest.TestCase):
         self.assertFalse((self.state / 'desktop-backups').exists())
 
     def test_completed_login_does_not_contact_plasma_again(self):
-        migration.write_json(self.state / 'aether/desktop-v5.json', {'version': migration.VERSION})
+        migration.write_json(self.state / 'aether/desktop-v6.json', {'version': migration.VERSION})
         with mock.patch.object(migration, 'xdg_path', return_value=self.state), \
              mock.patch.object(migration, 'dbus_tool', side_effect=AssertionError('unexpected D-Bus work')), \
              mock.patch('sys.stdout', new_callable=io.StringIO) as output:
@@ -215,7 +220,7 @@ class MigrationTests(unittest.TestCase):
         def command(argv):
             if argv[-1] == 'org.freedesktop.DBus.ReloadConfig':
                 self.assertIn('Exec=/usr/bin/aether-control --app files', service.read_text())
-                self.assertFalse((self.state / 'desktop-v5.json').exists())
+                self.assertFalse((self.state / 'desktop-v6.json').exists())
                 attempts.append(argv)
                 if len(attempts) == 1:
                     raise RuntimeError('fixture: session reload failed')
@@ -227,7 +232,7 @@ class MigrationTests(unittest.TestCase):
                 failed = migration.migrate(self.config, self.state, '/usr/bin/qdbus6', data_dir=data)
             self.assertFalse(failed['ok'])
             self.assertTrue(Path(failed['backup']).is_dir())
-            self.assertFalse((self.state / 'desktop-v5.json').exists())
+            self.assertFalse((self.state / 'desktop-v6.json').exists())
             with mock.patch.object(migration, 'inspect_layout', side_effect=[self.before, self.after, self.after]):
                 retried = migration.migrate(self.config, self.state, '/usr/bin/qdbus6', data_dir=data)
         self.assertTrue(retried['ok'])
@@ -236,7 +241,7 @@ class MigrationTests(unittest.TestCase):
                                       '/org/freedesktop/DBus', 'org.freedesktop.DBus.ReloadConfig'])
 
     def test_completed_login_refreshes_owned_activation_without_rewriting_plasma(self):
-        migration.write_json(self.state / 'aether/desktop-v5.json', {'version': migration.VERSION})
+        migration.write_json(self.state / 'aether/desktop-v6.json', {'version': migration.VERSION})
         service = self.state / migration.DATA_FILES[0]
         migration.atomic_text(service, migration.PRESENTATION_MARKER + '[D-BUS Service]\n')
         before = service.read_bytes()
