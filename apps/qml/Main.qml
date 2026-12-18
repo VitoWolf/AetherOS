@@ -29,7 +29,7 @@ ApplicationWindow {
     palette.placeholderText: c.tertiary
     readonly property var c: backend.colors
     readonly property bool compact: width < 960
-    readonly property int sidebarWidth: compact ? 76 : 230
+    readonly property int sidebarWidth: compact ? 76 : 252
     readonly property var pages: ({overview:"Overview", control:"Control", power:"Power", monitor:"Monitor", storage:"Storage", updates:"Updates", apps:"Apps", appearance:"Appearance", security:"Security", about:"About", recovery:"Recovery", gaming:"Gaming"})
     readonly property var navigation: [
         {key:"overview", name:"Panoramica", icon:"view-grid", accent:"#6676dc", category:""},
@@ -94,8 +94,8 @@ ApplicationWindow {
                 Image { source:"qrc:/data/aether.svg"; Layout.preferredWidth:window.compact?38:47; Layout.preferredHeight:window.compact?38:47; sourceSize.width:94; sourceSize.height:94 }
                 Column {
                     visible:!window.compact; spacing:4
-                    Text { text:"Aether OS"; color:window.c.text; font.pixelSize:19; font.weight:Font.DemiBold; font.letterSpacing:-.6 }
-                    Text { text:"Il tuo spazio personale"; color:window.c.secondary; font.pixelSize:11 }
+                    Text { text:"Aether OS"; color:window.c.text; font.pixelSize:22; font.weight:Font.Bold; font.letterSpacing:-.6 }
+                    Text { text:"Impostazioni di sistema"; color:window.c.secondary; font.pixelSize:11 }
                 }
             }
             Button {
@@ -129,7 +129,7 @@ ApplicationWindow {
                                 Text { x:10;anchors.bottom:parent.bottom;anchors.bottomMargin:4;text:modelData.category;color:window.c.tertiary;font.pixelSize:10;font.weight:Font.Medium;font.letterSpacing:.8 }
                             }
                             Button {
-                                id:nav;width:parent.width;height:37;hoverEnabled:true;padding:0
+                                id:nav;width:parent.width;height:40;hoverEnabled:true;padding:0
                                 readonly property bool selected:backend.page===modelData.key
                                 function ensureVisible() {
                                     if(!selected)return;
@@ -143,7 +143,7 @@ ApplicationWindow {
                                 Accessible.name:modelData.name
                                 ToolTip.visible:window.compact&&hovered;ToolTip.text:modelData.name;ToolTip.delay:450
                                 onClicked:backend.page=modelData.key
-                                background:Rectangle { radius:9;color:nav.selected?window.c.selection:nav.hovered?window.c.hover:"transparent";border.width:nav.activeFocus?1:0;border.color:window.c.accent }
+                                background:Rectangle { radius:12;color:nav.selected?window.c.selection:nav.hovered?window.c.hover:"transparent";border.width:nav.activeFocus?1:0;border.color:window.c.accent }
                                 contentItem:RowLayout {
                                     spacing:9
                                     Item {Layout.preferredWidth:window.compact?6:8}
