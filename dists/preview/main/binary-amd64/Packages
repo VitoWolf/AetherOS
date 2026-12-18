@@ -46,6 +46,22 @@ Description: Native Aether Control with recovery, gaming and system diagnostics
  Native Aether OS components for Debian 13.
  Release candidate: see the accompanying validation report.
 
+Package: aether-control
+Version: 1.0.0~rc6
+Architecture: amd64
+Maintainer: Aether OS project <build@localhost>
+Depends: aether-power (= 1.0.0~rc6), aether-desktop (= 1.0.0~rc6), aether-runtime (= 1.0.0~rc6), libqt6core6t64 (>= 6.8), libqt6gui6 (>= 6.8), libqt6quick6 (>= 6.8), libqt6qml6 (>= 6.8), libqt6dbus6 (>= 6.8), libqt6widgets6 (>= 6.8), libqt6quickcontrols2-6 (>= 6.8), libkf6windowsystem6, libkf6kiocore6, libkf6kiogui6, libkf6kiowidgets6, libkf6solid6, rsync
+Filename: pool/preview/aether-control_1.0.0~rc6_amd64.deb
+Size: 315612
+MD5sum: a7e4e0bca7b0d7535c924570a4c301ed
+SHA1: 3673ace54eae60a6055186c74ee9c10063cc9ce2
+SHA256: f881d5cbafc9b7122be1297dde92b57e7be32e56ee04ba2e651ca46965161846
+Section: x11
+Priority: optional
+Description: Native Aether Control with recovery, gaming and system diagnostics
+ Native Aether OS components for Debian 13.
+ Release candidate: see the accompanying validation report.
+
 Package: aether-desktop
 Version: 1.0.0~rc3
 Architecture: all
@@ -88,6 +104,22 @@ Size: 76548
 MD5sum: 7a40966ddb13eb27be572c18ec2f7943
 SHA1: a2e7dd163707642eeaf1f4ccf5592a1dc60759d6
 SHA256: fadfdbfcebb2697e8c741902bd2a8031f599c1f62ee33058b1f0004ea44d5a95
+Section: x11
+Priority: optional
+Description: Aether glass desktop, quick center and preserved user migration
+ Native Aether OS components for Debian 13.
+ Release candidate: see the accompanying validation report.
+
+Package: aether-desktop
+Version: 1.0.0~rc6
+Architecture: all
+Maintainer: Aether OS project <build@localhost>
+Depends: aether-release (= 1.0.0~rc6), plasma-desktop (>= 4:6.3), plasma-workspace, kwin-wayland, breeze, python3, qdbus-qt6, fonts-inter, qml6-module-org-kde-kcmutils
+Filename: pool/preview/aether-desktop_1.0.0~rc6_all.deb
+Size: 76700
+MD5sum: 6cbe38c6a25ad7ce3b34ee14eafca114
+SHA1: a5dd6af26f3963ab62e4ffdf0a52b4fdda596b77
+SHA256: 1235ea2ec2ff574238f138f728209c09c5d7287b9697591a480f3fa81dde4a9a
 Section: x11
 Priority: optional
 Description: Aether glass desktop, quick center and preserved user migration
@@ -145,6 +177,23 @@ Description: Power policy, verified maintenance and real telemetry
  Native Aether OS components for Debian 13.
  Release candidate: see the accompanying validation report.
 
+Package: aether-power
+Version: 1.0.0~rc6
+Architecture: all
+Maintainer: Aether OS project <build@localhost>
+Pre-Depends: python3
+Depends: python3, tlp (>= 1.8), pkexec, polkitd, util-linux, btrfs-progs, gpgv, ca-certificates
+Filename: pool/preview/aether-power_1.0.0~rc6_all.deb
+Size: 74500
+MD5sum: 3b02fc9ea194c05377de64c8168e00ff
+SHA1: 1a12dc9af8baeb4676a5ca26b5f9e684c3cb5611
+SHA256: a2d919d608c296162def7baf4cd2296e507804f2274f8f1738c3076e5819fa51
+Section: x11
+Priority: optional
+Description: Power policy, verified maintenance and real telemetry
+ Native Aether OS components for Debian 13.
+ Release candidate: see the accompanying validation report.
+
 Package: aether-release
 Version: 1.0.0~rc3
 Architecture: all
@@ -193,6 +242,22 @@ Description: Coordinated Aether release identity
  Native Aether OS components for Debian 13.
  Release candidate: see the accompanying validation report.
 
+Package: aether-release
+Version: 1.0.0~rc6
+Architecture: all
+Maintainer: Aether OS project <build@localhost>
+Depends: aether-runtime (= 1.0.0~rc6), python3
+Filename: pool/preview/aether-release_1.0.0~rc6_all.deb
+Size: 15088
+MD5sum: 3a03424363015d52d6e1980ecb8f0b8c
+SHA1: 0b9c90c4d937e338efda150ba36831369ca6742d
+SHA256: 6bb84c9ae65574b469b4ce30fd3581d75217f6627df9632f583f5b867e4f5209
+Section: x11
+Priority: optional
+Description: Coordinated Aether release identity
+ Native Aether OS components for Debian 13.
+ Release candidate: see the accompanying validation report.
+
 Package: aether-runtime
 Version: 1.0.0~rc3
 Architecture: all
@@ -235,6 +300,22 @@ Size: 12516
 MD5sum: 6f509aacd61262343464679237bc6168
 SHA1: ae7cd83213da26e26de7c5c6d6f3560860ae5f11
 SHA256: 319e3fb47b5672477611eae1dffaa2b0598129dff71004571c0ab3e31370e6ea
+Section: x11
+Priority: optional
+Description: Runtime libraries, multimedia and connectivity integration
+ Native Aether OS components for Debian 13.
+ Release candidate: see the accompanying validation report.
+
+Package: aether-runtime
+Version: 1.0.0~rc6
+Architecture: all
+Maintainer: Aether OS project <build@localhost>
+Depends: qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-dialogs, qml6-module-qtquick-window, qml6-module-qtquick-templates, qml6-module-qtqml-workerscript, qml6-module-org-kde-kcmutils, qml6-module-org-kde-bluezqt, qml6-module-org-kde-kitemmodels, plasma-pa, plasma-nm, powerdevil, qt6-image-formats-plugins, qt6-svg-plugins, libqt6svg6, libspa-0.2-bluetooth, pipewire-audio, wireplumber, ffmpeg, 7zip, unzip, zip, unrar-free, kio-extras, kio-fuse, openssh-client, network-manager-openvpn, wireguard-tools, python3-pyqt6, gnupg, libkf6kiocore6, libkf6kiogui6, libkf6kiowidgets6, libkf6solid6, qml6-module-qtquick-effects, libqt6widgets6, kio6
+Filename: pool/preview/aether-runtime_1.0.0~rc6_all.deb
+Size: 12520
+MD5sum: b79c32d918c69d722c946982e02f9a1c
+SHA1: 9dfd91720676cd514217ca51655f7dcb6cb4264b
+SHA256: c86f001c25f2fb3612d2095a291c592863696a99b6b64a0521d1b31eb3a68d8a
 Section: x11
 Priority: optional
 Description: Runtime libraries, multimedia and connectivity integration
@@ -311,6 +392,21 @@ Size: 25500
 MD5sum: 6b89d43919d411c72f05c7939e861b7b
 SHA1: 8f24d9ef98e6a3becd1b7844cbee46f9ea30939e
 SHA256: 30f17395191482f04d8dd218f1bc98dd575737b4c9b54db5f9a1221e2d6fb869
+Section: admin
+Priority: optional
+Description: Aether update infrastructure and compatibility center
+ Native Qt frontend, signed APT channel configuration and optional compatibility actions.
+
+Package: aether-update
+Version: 1.0.0~rc6
+Architecture: all
+Maintainer: Aether OS project <build@localhost>
+Depends: aether-control (= 1.0.0~rc6), aether-power (= 1.0.0~rc6), aether-desktop (= 1.0.0~rc6), aether-release (= 1.0.0~rc6), python3, python3-pyqt6, pkexec, gnupg
+Filename: pool/preview/aether-update_1.0.0~rc6_all.deb
+Size: 25472
+MD5sum: 0adc33817486d98cb68e2d155dd9b554
+SHA1: 4be231f61a5e5da77c5957163d6b6a2bf19acb73
+SHA256: 88108178d93c81e3f2292973f296ae6bd7b18f0dda8c4a37b0b9c9b7513a5ffc
 Section: admin
 Priority: optional
 Description: Aether update infrastructure and compatibility center
