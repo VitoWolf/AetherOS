@@ -129,7 +129,7 @@ inventory.forEach(function(entry) {
             var before = dock.readConfig("launchers", defaultPins); var after = pins(before);
             if (String(before) !== String(after)) { dock.writeConfig("launchers", after); changed(panel); }
         }
-        if (version < 6 && [68,78,84].indexOf(panel.height) >= 0 && String(panel.readConfig("selectedLayout", "mac")) === "mac") { panel.floating = true; panel.lengthMode = "fit"; panel.alignment = "center"; changed(panel); }
+        if (version < 6 && [68,78,84].indexOf(panel.height) >= 0 && (function() { panel.currentConfigGroup = ["Aether"]; return String(panel.readConfig("selectedLayout", "mac")) === "mac"; })()) { panel.floating = true; panel.lengthMode = "fit"; panel.alignment = "center"; changed(panel); }
         if ([68,78].indexOf(panel.height) >= 0) { panel.height = 84; changed(panel); }
         if (options.layout === "mac" || options.layout === "windows") {
             var windows = options.layout === "windows";
