@@ -2,7 +2,7 @@ name: RC7 live Plasma migration
 on:
   push:
     branches: ['development/rc6-migration-fix']
-    paths: ['.github/workflows/rc7-plasma.yml','desktop/tests/runtime-rc7.py']
+    paths: ['.github/workflows/rc7-plasma.yml','desktop/tests/runtime-rc7.py','desktop/share/plasma/**','desktop/share/aether/desktop/**']
   workflow_dispatch:
 permissions:
   contents: read
