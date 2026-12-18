@@ -19,7 +19,10 @@ jobs:
           apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 python3-pil qt6-base-dev libkf6config-dev libkf6svg-dev plasma-desktop plasma-workspace kwin-x11 kio-extras xvfb xauth xdotool dbus-x11 fonts-inter qml6-module-qtquick-effects qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-org-kde-kcmutils libgl1-mesa-dri qdbus-qt6
       - name: Install desktop and build graphical fixtures
         run: |
-          bash desktop/install-desktop.sh /
+          mkdir -p /tmp/aether-desktop-stage
+          bash desktop/install-desktop.sh /tmp/aether-desktop-stage
+          cp -a /tmp/aether-desktop-stage/usr/. /usr/
+          cp -a /tmp/aether-desktop-stage/etc/. /etc/
           cmake -S desktop/tests -B .build/desktop-qa -G Ninja
           cmake --build .build/desktop-qa
       - name: Exercise actual Plasma and capture migration screenshots
@@ -29,4 +32,5 @@ jobs:
         with:
           name: rc7-live-plasma-evidence
           path: .build/rc7-plasma/
+          include-hidden-files: true
           if-no-files-found: warn
