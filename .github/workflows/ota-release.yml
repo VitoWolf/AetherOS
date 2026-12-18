@@ -191,9 +191,10 @@ jobs:
           EXPECTED_RELEASE_HASH: ${{ needs.sign.outputs.release_hash }}
           EXPECTED_VERSION: ${{ needs.sign.outputs.version }}
         run: python3 -I updates/ota-online-check.py
-      - name: Check for an explicitly qualified RC5 image
+      - name: Check for an explicitly qualified release image
         id: qualified-image
-        run: if [ "$(cat VERSION)" = "1.0.0-rc.6" ]; then
+        run: |
+          if [ "$(cat VERSION)" = "1.0.0-rc.6" ]; then
             python3 -I .github/scripts/publish_image_rc6.py gate >> "$GITHUB_OUTPUT"
           else
             python3 -I .github/scripts/publish_image.py gate >> "$GITHUB_OUTPUT"
@@ -221,7 +222,8 @@ jobs:
       - name: Publish only the previously qualified image artifact
         env:
           GH_TOKEN: ${{ github.token }}
-        run: if [ "$(cat VERSION)" = "1.0.0-rc.6" ]; then
+        run: |
+          if [ "$(cat VERSION)" = "1.0.0-rc.6" ]; then
             python3 -I .github/scripts/publish_image_rc6.py publish --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA"
           else
             python3 -I .github/scripts/publish_image.py publish --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA"
