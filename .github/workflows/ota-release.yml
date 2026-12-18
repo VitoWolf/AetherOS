@@ -226,3 +226,5 @@ jobs:
           else
             python3 -I .github/scripts/publish_image.py publish --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA"
           fi
+
+# RC6: explicit connector push after successful qualification and OTA rollback VM.
