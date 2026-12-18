@@ -277,7 +277,7 @@ class MigrationTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'Node is only needed for the isolated Plasma script model')
     def test_actual_migration_script_preserves_custom_panels_and_is_idempotent(self):
         subprocess.run(['node', str(BASE / 'tests/layout-migration-rc5-test.js'),
-                        str(BASE / 'share/aether/desktop/rc5-layout.js')], check=True,
+                        str(BASE / 'share/aether/desktop/rc6-layout.js')], check=True,
                        stdout=subprocess.DEVNULL)
 
 
