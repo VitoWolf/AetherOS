@@ -16,28 +16,20 @@ PlasmoidItem {
         return active.data(active.activeTask, TaskManager.AbstractTasksModel.AppName) || "Aether";
     }
     fullRepresentation: Item {
-        implicitWidth: Math.min(activeLabel.implicitWidth + 34, 214)
+        implicitWidth: Math.min(activeLabel.implicitWidth + 20, 214)
         implicitHeight: 28
         Layout.minimumWidth: 75
         Layout.preferredWidth: implicitWidth
         Layout.maximumWidth: 214
-        Rectangle {
-            anchors.fill: parent
-            radius: 11
-            color: Kirigami.Theme.backgroundColor
-            opacity: 0.9
-            border.width: 1
-            border.color: Kirigami.Theme.highlightColor
-        }
         PlasmaComponents.Label {
         id: activeLabel
         anchors.fill: parent
-        anchors.leftMargin: 13
-        anchors.rightMargin: 13
+        anchors.leftMargin: 10
+        anchors.rightMargin: 10
 
         text: root.application
         textFormat: Text.PlainText
-        font.weight: Font.DemiBold
+        font.weight: Font.Bold
         font.pixelSize: 13
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
