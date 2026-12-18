@@ -24,8 +24,8 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = "1.0.0-rc.5"
-SCRIPT = Path("/usr/share/aether/desktop/rc5-layout.js")
+VERSION = "1.0.0-rc.6"
+SCRIPT = Path("/usr/share/aether/desktop/rc6-layout.js")
 FILES = ("plasma-org.kde.plasma.desktop-appletsrc", "kdeglobals", "kwinrc",
          "plasmarc", "kglobalshortcutsrc", "konsolerc", "mimeapps.list", "aether/appearance.json")
 DATA_FILES = ("dbus-1/services/org.freedesktop.FileManager1.service",
@@ -84,7 +84,7 @@ def inspect_layout(tool: str, *, apply: bool = False, script_path: Path = SCRIPT
 
 def read_state(state_dir: Path) -> dict:
     try:
-        value = json.loads((state_dir / "desktop-v5.json").read_text(encoding="utf-8"))
+        value = json.loads((state_dir / "desktop-v6.json").read_text(encoding="utf-8"))
         return value if isinstance(value, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -282,7 +282,7 @@ def current_kde_settings(config_dir: Path) -> tuple[str, str]:
 
 
 def current_panel(panel: dict) -> bool:
-    if panel.get("layoutVersion") != 5:
+    if panel.get("layoutVersion") != 6:
         return False
     if panel.get("role") == "stage":
         return "org.aetheros.stage" in panel.get("widgets", [])
@@ -316,7 +316,7 @@ def migrate(config_dir: Path, state_dir: Path, tool: str, *, script_path: Path =
     if os.geteuid() == 0:
         raise RuntimeError("Esegui l'aggiornamento come utente desktop, senza sudo.")
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    lock_fd = os.open(state_dir / "desktop-v5.lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    lock_fd = os.open(state_dir / "desktop-v6.lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(lock_fd, "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -326,22 +326,22 @@ def migrate(config_dir: Path, state_dir: Path, tool: str, *, script_path: Path =
         count = len(before["recognized"])
         if not count:
             if login and before.get("otherPanels", 0) > 0:
-                write_json(state_dir / "desktop-v5.json", {"version": VERSION, "preservedCustomLayout": True})
+                write_json(state_dir / "desktop-v6.json", {"version": VERSION, "preservedCustomLayout": True})
                 return {"ok": True, "changed": False, "panels": 0, "backup": None,
                         "message": "Layout personale preservato: nessun pannello Aether da migrare."}
             return {"ok": False, "changed": False, "panels": 0, "backup": None,
                     "message": "Nessun pannello Aether riconosciuto: il layout personale è stato preservato. Puoi aggiungere Centro rapido dal menu Widget di Plasma."}
         if login and all(current_panel(panel) for panel in before["recognized"]):
-            # A newly created RC5 session already uses current assets. Record
+            # A newly created RC6 session already uses current assets. Record
             # completion without a redundant backup or preference rewrite.
             refresh_native_activation(data_dir, tool)
-            write_json(state_dir / "desktop-v5.json", {"version": VERSION, "panels": before["recognized"]})
+            write_json(state_dir / "desktop-v6.json", {"version": VERSION, "panels": before["recognized"]})
             return {"ok": True, "changed": False, "panels": count, "backup": None,
-                    "message": "Il desktop usa già il layout Aether RC5."}
+                    "message": "Il desktop usa già il layout Aether RC6."}
         if not explicit and not pending(before, state_dir):
             refresh_native_activation(data_dir, tool)
             return {"ok": True, "changed": False, "panels": count, "backup": None,
-                    "message": "Il desktop Aether RC5 è già aggiornato."}
+                    "message": "Il desktop Aether RC6 è già aggiornato."}
         backup = backup_config(config_dir, state_dir, before, data_dir)
         try:
             # Keep the proven Breeze animation workaround before notifying any
@@ -382,13 +382,13 @@ def migrate(config_dir: Path, state_dir: Path, tool: str, *, script_path: Path =
             verified = inspect_layout(tool, script_path=script_path)
             if not verified["recognized"] or any(not current_panel(panel) for panel in verified["recognized"]):
                 raise RuntimeError("Il nuovo layout non risulta completo in tutti i pannelli Aether.")
-            write_json(state_dir / "desktop-v5.json", {"version": VERSION, "backup": str(backup),
+            write_json(state_dir / "desktop-v6.json", {"version": VERSION, "backup": str(backup),
                                                        "panels": verified["recognized"]})
         except Exception as error:
             return {"ok": False, "changed": True, "panels": count, "backup": str(backup),
                     "message": f"Aggiornamento incompleto. Il backup è disponibile: {error}"}
         return {"ok": True, "changed": True, "panels": count, "backup": str(backup),
-                "message": "Desktop RC5 aggiornato. Dock, pannelli personali e preferenze sono stati preservati. La nuova disposizione è già attiva."}
+                "message": "Desktop RC6 aggiornato. Dock, pannelli personali e preferenze sono stati preservati. La nuova disposizione è già attiva."}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -407,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.login and read_state(state_dir).get("version") == VERSION:
             refresh_native_activation(data_dir)
             result = {"ok": True, "changed": False, "panels": 0, "backup": None,
-                      "message": "Migrazione RC5 già completata per questo utente."}
+                      "message": "Migrazione RC6 già completata per questo utente."}
         else:
             tool = dbus_tool()
             if args.apply or args.login or args.layout is not None or args.stage is not None:
