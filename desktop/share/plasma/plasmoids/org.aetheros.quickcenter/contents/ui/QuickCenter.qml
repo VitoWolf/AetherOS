@@ -30,8 +30,8 @@ FocusScope {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 22
-        spacing: 14
+        anchors.margins: 18
+        spacing: 12
         RowLayout {
             Layout.fillWidth: true
             ColumnLayout {
@@ -39,7 +39,7 @@ FocusScope {
                 spacing: 2
                 PlasmaComponents.Label {
                     text: i18n("Centro di controllo")
-                    font.pixelSize: 25
+                    font.pixelSize: 22
                     font.weight: Font.DemiBold
                     font.letterSpacing: -0.5
                 }
@@ -88,15 +88,15 @@ FocusScope {
                             id: stageTile
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
-                            implicitHeight: 112
+                            implicitHeight: 96
                             hoverEnabled: true
                             Accessible.name: center.stageEnabled ? i18n("Disattiva Aether Stage") : i18n("Attiva Aether Stage")
                             onClicked: { if (stageAction.trigger(0, "", null)) center.dismiss(); }
                             background: GlassSurface { highlighted: center.stageEnabled || stageTile.hovered; border.width: stageTile.activeFocus ? 2 : 1 }
                             contentItem: ColumnLayout {
                                 spacing: 9
-                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 31; Layout.preferredHeight: 31; source: "aether-stage-symbolic"; isMask: true; roundToIconSize: false; color: center.stageEnabled ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor }
-                                PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: "Aether Stage"; font.pixelSize: 11; font.weight: Font.DemiBold }
+                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 34; Layout.preferredHeight: 34; source: "aether-stage-symbolic"; isMask: true; roundToIconSize: false; color: center.stageEnabled ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor }
+                                PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: "Aether Stage"; font.pixelSize: 13; font.weight: Font.DemiBold }
                                 PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: center.stageEnabled ? i18n("Attivo") : i18n("Gruppi di finestre"); font.pixelSize: 10; opacity: 0.6 }
                             }
                         }
@@ -104,15 +104,15 @@ FocusScope {
                             id: displayTile
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
-                            implicitHeight: 112
+                            implicitHeight: 96
                             hoverEnabled: true
                             Accessible.name: i18n("Apri le impostazioni dello schermo")
                             onClicked: { KCMUtils.KCMLauncher.openSystemSettings("kcm_kscreen"); center.dismiss(); }
                             background: GlassSurface { highlighted: displayTile.hovered; border.width: displayTile.activeFocus ? 2 : 1 }
                             contentItem: ColumnLayout {
                                 spacing: 9
-                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 31; Layout.preferredHeight: 31; source: "aether-display-symbolic"; isMask: true; roundToIconSize: false }
-                                PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: i18n("Schermi"); font.pixelSize: 11; font.weight: Font.DemiBold }
+                                Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 34; Layout.preferredHeight: 34; source: "aether-display-symbolic"; isMask: true; roundToIconSize: false }
+                                PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: i18n("Schermi"); font.pixelSize: 13; font.weight: Font.DemiBold }
                                 PlasmaComponents.Label { Layout.alignment: Qt.AlignHCenter; text: i18n("Risoluzione e disposizione"); font.pixelSize: 10; opacity: 0.6 }
                             }
                         }
