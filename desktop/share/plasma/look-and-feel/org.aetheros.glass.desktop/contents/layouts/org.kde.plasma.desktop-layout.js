@@ -28,7 +28,7 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     menuBar.opacity = "translucent";
     menuBar.currentConfigGroup = ["Aether"];
     menuBar.writeConfig("role", "menu");
-    menuBar.writeConfig("layoutVersion", 5);
+    menuBar.writeConfig("layoutVersion", 6);
 
     var menu = menuBar.addWidget("org.aetheros.launchpad");
     menu.currentConfigGroup = ["General"];
@@ -97,7 +97,7 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     dock.opacity = "translucent";
     dock.currentConfigGroup = ["Aether"];
     dock.writeConfig("role", "dock");
-    dock.writeConfig("layoutVersion", 5);
+    dock.writeConfig("layoutVersion", 6);
 
     dock.addWidget("org.aetheros.launchpad");
 
