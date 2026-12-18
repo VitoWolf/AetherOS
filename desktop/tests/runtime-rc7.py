@@ -133,6 +133,7 @@ try:
     time.sleep(2)
     before=inventory();(out/'panels-initial.json').write_text(json.dumps(before,indent=2))
     script('panels().forEach(function(p){p.currentConfigGroup=["Aether"];if(p.readConfig("role", "")){p.writeConfig("layoutVersion",5);if(p.readConfig("role", "")==="dock"){p.floating=false;p.lengthMode="fill";}}});print(JSON.stringify({ok:true}));')
+    time.sleep(2)
     screenshot('desktop-before-migration.png')
     log=(out/'plasma.log').read_text()
     bad=[line for line in log.splitlines() if ('org.aetheros.' in line or 'QuickCenter' in line) and any(word in line for word in ('TypeError','ReferenceError','is not a type','Cannot assign','Expected token','Cannot read'))]
@@ -140,13 +141,17 @@ try:
     # Exercise exact production migration idempotency before changing layout.
     first=layout(True); second=layout(True)
     if second['changed']: raise RuntimeError('RC5 migration was not idempotent')
+    time.sleep(2)
     screenshot('desktop-after-migration.png')
+    if (out/'desktop-before-migration.png').read_bytes() == (out/'desktop-after-migration.png').read_bytes():
+        raise RuntimeError('No visible migration difference: inspect live panel geometry')
     migrated=layout()
     assert all(p['layoutVersion']==6 for p in migrated['recognized'])
     # Software compositing still receives finite hover magnification.
     panels=inventory();dock=next(x for x in panels if x['role']=='dock')
     dock_widget=next(x for x in dock['widgets'] if x['type']=='org.aetheros.dock')
-    command(['xdotool','mousemove','800','968'])
+    geometry=dock_widget['geometry']
+    command(['xdotool','mousemove',str(int(geometry['x']+geometry['width']/2)),str(int(geometry['y']+geometry['height']/2))])
     time.sleep(.5);screenshot('dock-hover.png')
     # Popup through the actual widget's activation signal, not a mock view.
     menu=next(x for x in panels if x['role']=='menu')
