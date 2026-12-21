@@ -154,8 +154,15 @@ try:
     dock_widget=next(x for x in dock['widgets'] if x['type']=='org.aetheros.dock')
     (out/'panels-after-migration.json').write_text(json.dumps(panels,indent=2))
     geometry=dock_widget['geometry']
-    command(['xdotool','mousemove',str(int(geometry['x']+geometry['width']/2)),str(int(geometry['y']+geometry['height']/2))])
-    time.sleep(.5);screenshot('dock-hover.png')
+    # Widget geometry is relative to the centered Plasma panel, not global X11.
+    # Previous QA hovered a location near x=314, outside the actual Dock.
+    panel_width=max(float(w['geometry']['x'])+float(w['geometry']['width']) for w in dock['widgets'])+20
+    hover_x=int(1600/2-panel_width/2+float(geometry['x'])+float(geometry['width'])/2)
+    hover_y=int(1000-float(dock['height'])/2)
+    command(['xdotool','mousemove',str(hover_x),str(hover_y)])
+    time.sleep(.7);screenshot('dock-hover.png')
+    if (out/'dock-hover.png').read_bytes() == (out/'desktop-after-migration.png').read_bytes():
+        raise RuntimeError('Dock did not visibly respond to actual global pointer hover')
     # Popup through the actual widget's activation signal, not a mock view.
     menu=next(x for x in panels if x['role']=='menu')
     center=next(x for x in menu['widgets'] if x['type']=='org.aetheros.quickcenter')
