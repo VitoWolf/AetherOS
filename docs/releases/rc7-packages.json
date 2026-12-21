@@ -1,0 +1,54 @@
+{
+  "architecture": "amd64",
+  "artifact_digest": "sha256:be67700971ea596182de324072f5978708180dced8efaf97906bb0fdcd31293b",
+  "artifact_id": 17417995969,
+  "artifact_name": "aether-upgrade-packages",
+  "artifact_size": 521612,
+  "packages": {
+    "aether-control_1.0.0~rc7_amd64.deb": {
+      "sha256": "ad37488222e06324742da30476a0c0ec82d80d09a45b960d9c2a914d0772b6f6",
+      "size": 315048
+    },
+    "aether-desktop_1.0.0~rc7_all.deb": {
+      "sha256": "7e6661b306ec04e69931dc77b5c0f7d731aae67d55fa33a5a85148efcdcbe8b5",
+      "size": 77272
+    },
+    "aether-power_1.0.0~rc7_all.deb": {
+      "sha256": "3159d9702feb93b0f8ad0b695da351c5120d1c64a01ba566cce3a0076e96c3bb",
+      "size": 74488
+    },
+    "aether-release_1.0.0~rc7_all.deb": {
+      "sha256": "608659a53710c0d16c0119e8376ca795b2127fb4911f7990f1b2c155e9d3cf5a",
+      "size": 15096
+    },
+    "aether-runtime_1.0.0~rc7_all.deb": {
+      "sha256": "717fd7225e5af73946df06640a342fb7e2c76e26a64ae9d964213738ce3bd1dd",
+      "size": 12536
+    },
+    "aether-update_1.0.0~rc7_all.deb": {
+      "sha256": "3737fdf5b2e0df316bb4c820992acce5ed323401c6b60598b3d173a79cbdf35d",
+      "size": 25484
+    }
+  },
+  "qualification": {
+    "report": "docs/releases/RC7-QUALIFICATION.it.md",
+    "report_sha256": "b299b890945772f6debf903a4381f7a89661b8bb315d5da4956b2d965b005395",
+    "vm_verified": true
+  },
+  "repository": "VitoWolf/AetherOS",
+  "run_attempt": 1,
+  "run_id": 50753547020,
+  "schema_version": 1,
+  "sidecars": {
+    "PACKAGE-VALIDATION.json": {
+      "sha256": "5312674f0089ad3b94d23ffb852dbfe60cdd676fd65f78aaeb8fe006275eddca",
+      "size": 2502
+    },
+    "SHA256SUMS": {
+      "sha256": "ee9f68173b9f8118d306fe9179873114a02b18a9a9a3c81945acd335eded6967",
+      "size": 605
+    }
+  },
+  "source_commit": "33fa6f4d03116b33204192182daac50f2b8febde",
+  "version": "1.0.0-rc.7"
+}
