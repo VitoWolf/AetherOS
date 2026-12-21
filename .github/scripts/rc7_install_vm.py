@@ -166,7 +166,7 @@ for service in plasma-plasmashell aether-appearance aether-desktop-migration; do
     echo SERVICE=$service
     systemctl --user show "$service.service" -p ActiveState -p NRestarts -p Result -p ExecMainStatus
 done
-python3 -c 'import json,pathlib; assert json.loads((pathlib.Path.home()/".local/state/aether/desktop-v7.json").read_text())["version"] == 7' 2>/dev/null && echo migration-marker-present
+python3 -c 'import json,pathlib; assert json.loads((pathlib.Path.home()/".local/state/aether/desktop-v7.json").read_text())["version"] == "1.0.0-rc.7"' 2>/dev/null && echo migration-marker-present
 p=$(systemctl --user show plasma-plasmashell.service -p MainPID --value)
 if test "$p" -gt 0 && grep -zqx QT_QUICK_BACKEND=software /proc/$p/environ && grep -zqx QSG_RENDER_LOOP=basic /proc/$p/environ; then echo PLASMA_SOFTWARE_BACKEND; fi
 """
