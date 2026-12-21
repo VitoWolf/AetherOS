@@ -70,7 +70,7 @@ def script(source):
     return json.loads(command(['qdbus6','org.kde.plasmashell','/PlasmaShell','org.kde.PlasmaShell.evaluateScript',source]))
 
 def layout(apply=False, **options):
-    return script('var AETHER_APPLY='+json.dumps(apply)+'; var AETHER_OPTIONS='+json.dumps(options)+';\n'+(project/'desktop/share/aether/desktop/rc6-layout.js').read_text())
+    return script('var AETHER_APPLY='+json.dumps(apply)+'; var AETHER_OPTIONS='+json.dumps(options)+';\n'+(project/'desktop/share/aether/desktop/rc7-layout.js').read_text())
 
 def screenshot(name):
     command([args.fixtures/'capture-screen',out/name])
@@ -132,7 +132,7 @@ try:
     wait_for(lambda:layout().get('recognized'),'Aether panels')
     time.sleep(2)
     before=inventory();(out/'panels-initial.json').write_text(json.dumps(before,indent=2))
-    script('panels().forEach(function(p){p.currentConfigGroup=["Aether"];if(p.readConfig("role", "")){p.writeConfig("layoutVersion",5);if(p.readConfig("role", "")==="dock"){p.floating=false;p.lengthMode="fill";}}});print(JSON.stringify({ok:true}));')
+    script('panels().forEach(function(p){p.currentConfigGroup=["Aether"];if(p.readConfig("role", "")){p.writeConfig("layoutVersion",6);if(p.readConfig("role", "")==="dock"){p.floating=false;p.lengthMode="fill";}}});print(JSON.stringify({ok:true}));')
     time.sleep(2)
     screenshot('desktop-before-migration.png')
     log=(out/'plasma.log').read_text()
@@ -148,7 +148,7 @@ try:
     if not first['changed']:
         raise RuntimeError('RC7 migration did not report changing the downgraded panels')
     migrated=layout()
-    assert all(p['layoutVersion']==6 for p in migrated['recognized'])
+    assert all(p['layoutVersion']==7 for p in migrated['recognized'])
     # Software compositing still receives finite hover magnification.
     panels=inventory();dock=next(x for x in panels if x['role']=='dock')
     dock_widget=next(x for x in dock['widgets'] if x['type']=='org.aetheros.dock')
