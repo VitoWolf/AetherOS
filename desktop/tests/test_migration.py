@@ -98,6 +98,21 @@ class MigrationTests(unittest.TestCase):
         self.assertTrue(self.migrate(login=True)['changed'])
         self.assertEqual(migration.read_state(self.state)['version'], migration.VERSION)
 
+    def test_rc6_installation_must_upgrade_to_rc7_with_backup(self):
+        old = {'recognized': [{'id': 2, 'role': 'menu', 'layoutVersion': 6,
+                              'hasLaunchpad': True, 'hasQuickCenter': True,
+                              'hasActiveApp': True}], 'changed': [], 'otherPanels': 2}
+        migration.write_json(self.state / 'desktop-v6.json', {'version': '1.0.0-rc.6'})
+        commands = []
+        result = self.migrate(layouts=[old, self.after, self.after],
+                              command=lambda args: commands.append(args) or '', login=True)
+        self.assertTrue(result['ok'])
+        self.assertTrue(result['changed'])
+        self.assertIsNotNone(result['backup'])
+        self.assertTrue((self.state / 'desktop-v7.json').exists())
+        self.assertTrue((self.state / 'desktop-v6.json').exists())
+        self.assertEqual((self.config / 'aether/appearance.json').read_bytes(), self.preferences)
+
     def test_repeat_apply_is_a_noop(self):
         migration.write_json(self.state / 'desktop-v7.json', {'version': migration.VERSION})
         commands = []
