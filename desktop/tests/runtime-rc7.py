@@ -158,7 +158,7 @@ try:
     # Previous QA hovered a location near x=314, outside the actual Dock.
     panel_width=max(float(w['geometry']['x'])+float(w['geometry']['width']) for w in dock['widgets'])+20
     hover_x=int(1600/2-panel_width/2+float(geometry['x'])+float(geometry['width'])/2)
-    hover_y=int(1000-float(dock['height'])/2)
+    hover_y=int(1000-float(dock['height']))
     command(['xdotool','mousemove',str(hover_x),str(hover_y)])
     time.sleep(.7);screenshot('dock-hover.png')
     if (out/'dock-hover.png').read_bytes() == (out/'desktop-after-migration.png').read_bytes():
