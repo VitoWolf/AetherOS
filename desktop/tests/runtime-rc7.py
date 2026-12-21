@@ -89,7 +89,7 @@ def stage_card_click(index, join=False):
         if join: command(['xdotool','keyup','ctrl'])
 
 def inventory():
-    return script('''var result=[];panels().forEach(function(p){p.currentConfigGroup=["Aether"];result.push({id:p.id,role:p.readConfig("role",""),screen:p.screen,height:p.height,location:p.location,widgets:p.widgetIds.map(function(id){var w=p.widgetById(id);return {id:w.id,type:w.type,geometry:w.geometry};})});});print(JSON.stringify(result));''')
+    return script('''var result=[];panels().forEach(function(p){p.currentConfigGroup=["Aether"];result.push({id:p.id,role:p.readConfig("role",""),screen:p.screen,height:p.height,location:p.location,lengthMode:p.lengthMode,alignment:p.alignment,floating:p.floating,widgets:p.widgetIds.map(function(id){var w=p.widgetById(id);return {id:w.id,type:w.type,geometry:w.geometry};})});});print(JSON.stringify(result));''')
 
 def kwin_script(code, filename):
     path=home/filename;path.write_text(code)
@@ -152,6 +152,7 @@ try:
     # Software compositing still receives finite hover magnification.
     panels=inventory();dock=next(x for x in panels if x['role']=='dock')
     dock_widget=next(x for x in dock['widgets'] if x['type']=='org.aetheros.dock')
+    (out/'panels-after-migration.json').write_text(json.dumps(panels,indent=2))
     geometry=dock_widget['geometry']
     command(['xdotool','mousemove',str(int(geometry['x']+geometry['width']/2)),str(int(geometry['y']+geometry['height']/2))])
     time.sleep(.5);screenshot('dock-hover.png')
@@ -167,12 +168,12 @@ try:
     if (out/'desktop-windows.png').read_bytes() == (out/'desktop-after-migration.png').read_bytes():
         raise RuntimeError('Mac/Windows layouts rendered identically')
     windows_dock=next(x for x in windows if x['role']=='dock')
-    if int(windows_dock['height']) != 56:
+    if windows_dock['lengthMode'] != 'fill' or int(windows_dock['height']) != 56:
         raise RuntimeError('Windows dock does not have taskbar height: '+json.dumps(windows_dock))
     if any(x['role']=='menu' for x in windows): raise RuntimeError('Stock Windows layout left the menu bar')
     layout(True,layout='mac');time.sleep(1)
     mac_dock=next(x for x in inventory() if x['role']=='dock')
-    if int(mac_dock['height']) != 84:
+    if mac_dock['lengthMode'] != 'fit' or mac_dock['alignment'] != 'center' or int(mac_dock['height']) != 84:
         raise RuntimeError('Mac dock does not have floating-dock height: '+json.dumps(mac_dock))
     if not any(x['role']=='menu' for x in inventory()): raise RuntimeError('Mac menu was not restored')
     # Two real native application groups, plus a pre-minimized window.
