@@ -2,7 +2,7 @@ name: RC7 real fresh-install qualification
 on:
   push:
     branches: ['development/rc6-migration-fix']
-    paths: ['.github/workflows/rc7-install-vm.yml', '.github/scripts/rc6_install_vm.py']
+    paths: ['.github/workflows/rc7-install-vm.yml', '.github/scripts/rc7_install_vm.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -81,7 +81,7 @@ jobs:
             sudo umount qa/btrfs-preflight
           done
       - name: Real Calamares installation and independent UEFI boot
-        run: /usr/bin/python3 .github/scripts/rc6_install_vm.py
+        run: /usr/bin/python3 .github/scripts/rc7_install_vm.py
       - name: Preserve installed disk checkpoint
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
