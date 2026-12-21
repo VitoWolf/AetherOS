@@ -1,0 +1,122 @@
+name: RC7 exact ISO BIOS and UEFI boot qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: ['development/rc6-migration-fix']
+    paths: ['.github/workflows/rc7-boot-qualification.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  boot:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-migration-fix'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install isolated QEMU dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf seabios
+          mkdir -p qa/iso qa/evidence
+      - name: Retrieve and verify exact successful RC7 ISO artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          run=50756294939
+          source=2f8ea05b7488e054f6f105ee3796d3b43e3522c3
+          name=Aether-OS-1.0.0-rc.7-amd64
+          # The ISO build and VM qualification may overlap; wait for its
+          # immutable successful artifact instead of failing on a CI race.
+          for attempt in $(seq 1 120); do
+            info=$(gh api "repos/VitoWolf/AetherOS/actions/runs/$run")
+            test "$(jq -r .head_sha <<< "$info")" = "$source"
+            status=$(jq -r .status <<< "$info")
+            conclusion=$(jq -r .conclusion <<< "$info")
+            if test "$status" = completed; then
+              test "$conclusion" = success
+              break
+            fi
+            sleep 10
+          done
+          test "$status" = completed
+          test "$conclusion" = success
+          meta=$(gh api "repos/VitoWolf/AetherOS/actions/runs/$run/artifacts?per_page=100" | jq -ce --arg name "$name" '[.artifacts[] | select(.name==$name and .expired==false)] | if length==1 then .[0] else error("Expected exactly one RC7 ISO") end')
+          id=$(jq -er .id <<< "$meta")
+          digest=$(jq -er '.digest | sub("^sha256:";"")' <<< "$meta")
+          test "$id" = 17419416513
+          test "$digest" = 3aacf8c226fc7141fc2c8f6f89d03eb6bc9783e99d54cb02ea13eafa5161842c
+          gh api "repos/VitoWolf/AetherOS/actions/artifacts/$id/zip" > qa/iso.zip
+          printf '%s  %s\n' "$digest" qa/iso.zip | sha256sum -c
+          python3 - <<'PY'
+          import hashlib, json, pathlib, stat, zipfile
+          root=pathlib.Path('qa')
+          stem='Aether-OS-1.0.0-rc.7-amd64'
+          allowed={stem+'.iso',stem+'.iso.sha256',stem+'-packages.tsv',stem+'-provenance.json'}
+          with zipfile.ZipFile(root/'iso.zip') as archive:
+              assert set(archive.namelist()) == allowed
+              for item in archive.infolist():
+                  assert not item.is_dir() and stat.S_IFMT(item.external_attr >> 16) in (0,stat.S_IFREG)
+                  archive.extract(item,root/'iso')
+          iso=root/'iso'/(stem+'.iso')
+          with iso.open('rb') as stream: digest=hashlib.file_digest(stream,'sha256').hexdigest()
+          assert (root/'iso'/(stem+'.iso.sha256')).read_text() == f'{digest}  {iso.name}\n'
+          provenance=json.loads((root/'iso'/(stem+'-provenance.json')).read_text())
+          assert provenance['source']['git_commit'] == '2f8ea05b7488e054f6f105ee3796d3b43e3522c3'
+          assert provenance['iso_sha256'] == digest
+          assert provenance['iso_size'] == iso.stat().st_size
+          (root/'evidence'/'iso-identity.json').write_text(json.dumps({'source':provenance['source']['git_commit'],'sha256':digest,'size':iso.stat().st_size},indent=2)+'\n')
+          PY
+      - name: Boot the exact ISO and require guest smoke evidence
+        env:
+          FIRMWARE: ${{ matrix.firmware }}
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, time
+          mode=os.environ['FIRMWARE']
+          out=pathlib.Path('qa/evidence')/mode
+          out.mkdir()
+          cmd=['python3','build-tools/test-vm.py','--iso','qa/iso/Aether-OS-1.0.0-rc.7-amd64.iso','--mode',mode,'--output',str(out),'--seconds','1500','--cpus','2','--memory','4096']
+          proc=subprocess.Popen(cmd)
+          try:
+              deadline=time.monotonic()+1050
+              report=None
+              while time.monotonic()<deadline:
+                  if proc.poll() is not None: raise RuntimeError(f'VM terminated before smoke evidence: {proc.returncode}')
+                  serial=out/'serial.log'
+                  if serial.exists():
+                      for line in serial.read_bytes().splitlines():
+                          if b'AETHER_SMOKE ' not in line: continue
+                          try: candidate=json.loads(line.split(b'AETHER_SMOKE ',1)[1])
+                          except (ValueError,UnicodeError): continue
+                          if isinstance(candidate,dict) and 'desktop_process' in candidate: report=candidate
+                      if report is not None: break
+                  time.sleep(3)
+              if report is None: raise RuntimeError('No real guest smoke report')
+              assert report['mode'] == mode.upper(), report
+              assert report['live'] is True and report['desktop_process'] is True, report
+              assert report['aether_files_launcher'] is True, report
+              for service in ('NetworkManager','sddm','dbus'):
+                  assert report[service]['exit']==0 and report[service]['stdout']=='active', (service,report[service])
+              for binary in ('aether-control','aether-terminal','calamares','kwin_wayland','plasmashell'):
+                  assert report['binary_'+binary] is True, binary
+              (out/'guest-smoke.json').write_text(json.dumps(report,indent=2)+'\n')
+          finally:
+              proc.terminate()
+              try: proc.wait(timeout=12)
+              except subprocess.TimeoutExpired: proc.kill();proc.wait()
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rc7-boot-evidence-${{ matrix.firmware }}
+          path: qa/evidence/
+          retention-days: 30
