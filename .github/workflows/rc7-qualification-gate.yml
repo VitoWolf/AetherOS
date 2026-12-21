@@ -1,0 +1,52 @@
+name: RC7 exact bundle release preflight
+on:
+  push:
+    branches: ['development/rc6-migration-fix']
+    paths: ['docs/releases/rc7-packages.json']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-migration-fix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch exact final qualified package bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test -f docs/releases/rc7-packages.json
+          test "$(cat VERSION)" = '1.0.0-rc.7'
+          mkdir -p dist/upgrade
+          gh api 'repos/VitoWolf/AetherOS/actions/artifacts/17417995969/zip' > /tmp/rc7-qualified.zip
+          printf '%s  %s\n' 'be67700971ea596182de324072f5978708180dced8efaf97906bb0fdcd31293b' /tmp/rc7-qualified.zip | sha256sum -c
+          python3 - <<'PY'
+          import json, pathlib, stat, zipfile
+          destination=pathlib.Path('dist/upgrade')
+          with zipfile.ZipFile('/tmp/rc7-qualified.zip') as archive:
+              names=archive.infolist()
+              assert len(names)==8
+              assert all('/' not in e.filename and not e.is_dir() and stat.S_IFMT(e.external_attr >> 16) in (0,stat.S_IFREG) for e in names)
+              assert len({e.filename for e in names})==8
+              for entry in names:
+                  (destination/entry.filename).write_bytes(archive.read(entry.filename))
+          PY
+      - name: Exercise exact manifest, provenance, report SHA and six DEB promotion without signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B -m unittest discover -s .github/scripts -p test_promote_packages_rc7.py -v
+          python3 -I .github/scripts/promote_packages_rc7.py --checkout "$GITHUB_WORKSPACE" --release-sha "$GITHUB_SHA" | tee /tmp/rc7-preflight.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('/tmp/rc7-preflight.json'))
+          assert r['promoted'] is True and r['packages']==6, 'The six signed-candidate packages were not promoted from exact qualified bytes'
+          print('RC7 PRE-SIGNING GATE PASS: qualified exact package bytes only')
+          PY
