@@ -1,6 +1,8 @@
 # Aether OS · Prism
 
-**1.0.0-rc.5 — Dock animato, Aether File completo, scelta Mac/Windows e accesso personale.**
+**OTA 1.0.0-rc.7 pubblicato e verificato — Dock aggiornato, migrazione RC6→RC7, Centro rapido e Stage qualificati.**
+
+**Download ISO:** resta disponibile la [RC6](https://github.com/VitoWolf/AetherOS/releases/tag/v1.0.0-rc.6). **OTA firmato:** sei pacchetti `1.0.0~rc7` pubblicati nel canale Preview e verificati online il 21 dicembre 2026 ([run 50755011989](https://github.com/VitoWolf/AetherOS/actions/runs/50755011989)). Non esiste ancora una nuova ISO RC7 qualificata.
 
 Aether OS è una distribuzione Live e installabile per PC **x86-64**, basata su
 Debian 13, Plasma 6 e applicazioni native. Il progetto comprende un desktop
@@ -34,7 +36,7 @@ aggiornamenti, energia, diagnosi hardware e ripristino.
 
 ## Aggiornamenti senza reinstallare
 
-Su un'installazione Aether RC3/RC4 già iscritta al canale firmato, aprire **Aether
+Su un'installazione Aether già iscritta al canale firmato, aprire **Aether
 Control → Aggiornamenti → Controlla online**. Una versione diventa disponibile
 quando la pubblicazione OTA è completata e verificata. Le release modificano
 sei pacchetti coordinati; impostazioni personali e documenti vengono mantenuti.
@@ -51,8 +53,10 @@ non acquisisce retroattivamente le garanzie introdotte dal nuovo client. Il
 recupero protegge i sei componenti Aether; kernel, pacchetti Debian e dati
 personali richiedono le rispettive procedure di backup e ripristino.
 
-- [Novità, aggiornamento e limiti RC5](docs/RC5-UPGRADE.it.md)
-- [Rapporto di qualifica RC5](docs/releases/RC5-QUALIFICATION.it.md)
+- [Aggiornamento OTA RC7: novità e limiti](docs/RC7-UPGRADE.it.md)
+- [Qualificazione esatta RC7](docs/releases/RC7-QUALIFICATION.it.md)
+- [Storico RC5](docs/RC5-UPGRADE.it.md)
+- [Qualificazione storica RC5](docs/releases/RC5-QUALIFICATION.it.md)
 - [Qualifica storica RC4](docs/releases/RC4-QUALIFICATION.it.md)
 - [Automazione e recupero dei pacchetti](system/AUTOMATION.it.md)
 - [Rapporto storico di collaudo RC3](docs/RC3-COLLAUDO.it.md)
