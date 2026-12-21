@@ -1,6 +1,6 @@
 # AetherOS 1.0.0-rc.7 — aggiornamento OTA della scrivania
 
-**Stato:** candidato in qualificazione. Non seguire questi passaggi finché il repository Preview non pubblica la versione firmata `1.0.0~rc7` e la verifica online non passa.
+**Stato:** **OTA RC7 pubblicato e verificato il 21 dicembre 2026**. Il repository Preview firmato offre i sei pacchetti `1.0.0~rc7`. La ISO scaricabile separatamente rimane la RC6 finché una ISO RC7 non supera propri test di installazione.
 
 ## Aggiornamento dalla RC6
 
@@ -26,6 +26,6 @@ Le animazioni di decorazione Breeze possono rimanere limitate dalla mitigazione 
 
 ## Disponibilità
 
-La release RC7 **non è pubblicata** soltanto perché i collaudi grafici e i pacchetti hanno passato la CI: servono anche il gate del bundle esatto, la firma ufficiale, il deploy e la verifica online.
+Il gate del bundle esatto, la firma ufficiale, il deploy GitHub Pages e la verifica online sono passati nel [run 50755011989](https://github.com/VitoWolf/AetherOS/actions/runs/50755011989), tentativo 2. Il risultato pubblico è: `PUBLIC OTA PASS: signed InRelease, index, and six exact package downloads verified.` Non è stata pubblicata una nuova ISO RC7.
 
 Dettagli e limiti: [qualificazione RC7](releases/RC7-QUALIFICATION.it.md).
