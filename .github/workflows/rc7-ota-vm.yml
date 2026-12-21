@@ -38,8 +38,8 @@ jobs:
           set -Eeuo pipefail
           curl --fail --location --retry 3 --silent --show-error https://github.com/VitoWolf/AetherOS/releases/download/v1.0.0-rc.6/Aether-OS-1.0.0-rc.6-amd64.iso -o qa/rc6.iso
           for i in $(seq 1 120); do
-            info=$(gh api repos/VitoWolf/AetherOS/actions/runs/50750637798)
-            test "$(jq -r .head_sha <<< "$info")" = '1f25dde702a3e4e1ee58d6a5a962ea270e9de33f'
+            info=$(gh api repos/VitoWolf/AetherOS/actions/runs/50753547020)
+            test "$(jq -r .head_sha <<< "$info")" = '33fa6f4d03116b33204192182daac50f2b8febde'
             if test "$(jq -r .status <<< "$info")" = completed; then
               test "$(jq -r .conclusion <<< "$info")" = success
               break
@@ -47,9 +47,9 @@ jobs:
             sleep 5
           done
           test "$(jq -r .conclusion <<< "$info")" = success
-          meta=$(gh api 'repos/VitoWolf/AetherOS/actions/runs/50750637798/artifacts?per_page=100' | jq -ce '[.artifacts[] | select(.name=="aether-upgrade-packages" and .expired==false)] | if length==1 then .[0] else error("Expected one artifact") end')
-          test "$(jq -er .id <<< "$meta")" = '17415498705'
-          test "$(jq -er .digest <<< "$meta")" = 'sha256:cae1783795bba9023918cb246c474f8069a9f4844b3fb146e0b16fcf9bdc9054'
+          meta=$(gh api 'repos/VitoWolf/AetherOS/actions/runs/50753547020/artifacts?per_page=100' | jq -ce '[.artifacts[] | select(.name=="aether-upgrade-packages" and .expired==false)] | if length==1 then .[0] else error("Expected one artifact") end')
+          test "$(jq -er .id <<< "$meta")" = '17417995969'
+          test "$(jq -er .digest <<< "$meta")" = 'sha256:be67700971ea596182de324072f5978708180dced8efaf97906bb0fdcd31293b'
           id=$(jq -er .id <<< "$meta")
           digest=$(jq -er '.digest | sub("^sha256:";"")' <<< "$meta")
           [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
