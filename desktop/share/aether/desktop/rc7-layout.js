@@ -60,7 +60,7 @@ function menu(screen) {
     var panel = new Panel;
     panel.screen = screen; panel.location = "top"; panel.height = 30;
     panel.floating = false; panel.lengthMode = "fill"; panel.hiding = "none"; panel.opacity = "translucent";
-    panel.currentConfigGroup = ["Aether"]; panel.writeConfig("role", "menu"); panel.writeConfig("layoutVersion", 6);
+    panel.currentConfigGroup = ["Aether"]; panel.writeConfig("role", "menu"); panel.writeConfig("layoutVersion", 7);
     add(panel, "org.aetheros.launchpad"); add(panel, "org.aetheros.activeapp"); add(panel, "org.kde.plasma.appmenu");
     var spacer = add(panel, "org.kde.plasma.panelspacer"); spacer.currentConfigGroup = ["General"]; spacer.writeConfig("expanding", true);
     add(panel, "org.aetheros.island"); add(panel, "org.kde.plasma.systemtray"); add(panel, "org.aetheros.quickcenter");
@@ -129,7 +129,7 @@ inventory.forEach(function(entry) {
             var before = dock.readConfig("launchers", defaultPins); var after = pins(before);
             if (String(before) !== String(after)) { dock.writeConfig("launchers", after); changed(panel); }
         }
-        if (version < 7 && [68,78,84].indexOf(panel.height) >= 0 || (version === 6 && panel.height === 100) && (function() { panel.currentConfigGroup = ["Aether"]; return String(panel.readConfig("selectedLayout", "mac")) === "mac"; })()) { panel.floating = true; panel.lengthMode = "fit"; panel.alignment = "center"; changed(panel); }
+        if (version < 7 && ([68,78,84].indexOf(panel.height) >= 0 || (version === 6 && panel.height === 100)) && (function() { panel.currentConfigGroup = ["Aether"]; return String(panel.readConfig("selectedLayout", "mac")) === "mac"; })()) { panel.floating = true; panel.lengthMode = "fit"; panel.alignment = "center"; changed(panel); }
         if ([68,78].indexOf(panel.height) >= 0 || (version === 6 && panel.height === 100)) { panel.height = 84; changed(panel); }
         if (options.layout === "mac" || options.layout === "windows") {
             var windows = options.layout === "windows";
