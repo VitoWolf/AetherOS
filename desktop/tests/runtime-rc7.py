@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise actual RC5 widgets, Plasma layout and KWin Stage in an isolated X11.
+"""Exercise actual RC7 widgets, Plasma layout and KWin Stage in an isolated X11.
 
 Run under xvfb-run + dbus-run-session on the Debian13 SDK. The fixture uses a
 private HOME and no machine devices; it does not claim physical GPU/battery QA.
@@ -20,14 +20,14 @@ import time
 
 project = Path(__file__).resolve().parents[2]
 p = argparse.ArgumentParser(description=__doc__)
-p.add_argument('--output', type=Path, default=project / '.build/desktop-runtime-rc5')
+p.add_argument('--output', type=Path, default=project / '.build/desktop-runtime-rc7')
 p.add_argument('--fixtures', type=Path, default=project / '.build/desktop-qa')
 p.add_argument('--keep', action='store_true')
 p.add_argument('--tcp-session', action='store_true', help='Use loopback TCP when the sandbox blocks AF_UNIX')
 p.add_argument('--opengl', action='store_true', help='Exercise real compositor thumbnails through OpenGL instead of the icon fallback')
 args = p.parse_args()
 out = args.output.resolve(); out.mkdir(parents=True, exist_ok=True)
-home = Path(tempfile.mkdtemp(prefix='rc5-desktop-home-'))
+home = Path(tempfile.mkdtemp(prefix='rc7-desktop-home-'))
 stage = Path('/etc/skel')
 if not (stage / '.config/aether/appearance.json').is_file():
     stage = Path('/tmp/aether-desktop-stage/etc/skel')
@@ -140,11 +140,13 @@ try:
     if bad: raise RuntimeError('Widget errors: '+'\n'.join(bad))
     # Exercise exact production migration idempotency before changing layout.
     first=layout(True); second=layout(True)
-    if second['changed']: raise RuntimeError('RC5 migration was not idempotent')
+    if second['changed']: raise RuntimeError('RC7 migration was not idempotent')
     time.sleep(2)
     screenshot('desktop-after-migration.png')
-    if (out/'desktop-before-migration.png').read_bytes() == (out/'desktop-after-migration.png').read_bytes():
-        raise RuntimeError('No visible migration difference: inspect live panel geometry')
+    # A Plasma panel configuration change need not redraw in the same X11 session.
+    # Assert the real script's resulting state, then compare visibly distinct layouts below.
+    if not first['changed']:
+        raise RuntimeError('RC7 migration did not report changing the downgraded panels')
     migrated=layout()
     assert all(p['layoutVersion']==6 for p in migrated['recognized'])
     # Software compositing still receives finite hover magnification.
@@ -161,9 +163,17 @@ try:
     time.sleep(1);screenshot('quickcenter.png')
     command(['xdotool','key','Escape'])
     # Explicit layouts preserve personal launcher content and round-trip.
-    layout(True,layout='windows');time.sleep(1);windows=inventory();screenshot('desktop-windows.png')
+    layout(True,layout='windows');time.sleep(2);windows=inventory();screenshot('desktop-windows.png')
+    if (out/'desktop-windows.png').read_bytes() == (out/'desktop-after-migration.png').read_bytes():
+        raise RuntimeError('Mac/Windows layouts rendered identically')
+    windows_dock=next(x for x in windows if x['role']=='dock')
+    if int(windows_dock['height']) != 56:
+        raise RuntimeError('Windows dock does not have taskbar height: '+json.dumps(windows_dock))
     if any(x['role']=='menu' for x in windows): raise RuntimeError('Stock Windows layout left the menu bar')
     layout(True,layout='mac');time.sleep(1)
+    mac_dock=next(x for x in inventory() if x['role']=='dock')
+    if int(mac_dock['height']) != 84:
+        raise RuntimeError('Mac dock does not have floating-dock height: '+json.dumps(mac_dock))
     if not any(x['role']=='menu' for x in inventory()): raise RuntimeError('Mac menu was not restored')
     # Two real native application groups, plus a pre-minimized window.
     ids=[]
