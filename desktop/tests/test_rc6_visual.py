@@ -19,6 +19,20 @@ class RC6VisualTests(unittest.TestCase):
         self.assertIn("root.activate(task.index, task.model", dock)
         self.assertIn("Flickable.HorizontalFlick", dock)
 
+    def test_stock_pins_have_shipped_aether_icon_fallbacks(self):
+        dock = self.read("org.aetheros.dock")
+        self.assertIn("source: root.iconForTask(task.model)", dock)
+        self.assertIn("if (!data.IsLauncher) return data.decoration", dock)
+        for launcher, icon in (
+            ("org.aetheros.files.desktop", "aether-files"),
+            ("org.aetheros.terminal.desktop", "aether-terminal"),
+            ("org.kde.gwenview.desktop", "aether-gallery"),
+            ("org.kde.discover.desktop", "aether-store"),
+            ("org.aetheros.control.desktop", "aether-control")
+        ):
+            self.assertIn('url.includes("' + launcher + '") return "' + icon + '"', dock)
+            self.assertTrue((ROOT / "share/icons/hicolor/scalable/apps" / (icon + ".svg")).is_file())
+
     def test_active_app_top_bar_unboxed(self):
         active = self.read("org.aetheros.activeapp")
         self.assertIn("id: activeLabel", active)
