@@ -30,7 +30,7 @@ class RC6VisualTests(unittest.TestCase):
             ("org.kde.discover.desktop", "aether-store"),
             ("org.aetheros.control.desktop", "aether-control")
         ):
-            self.assertIn('url.includes("' + launcher + '") return "' + icon + '"', dock)
+            self.assertIn('url.includes("' + launcher + '")) return "' + icon + '"', dock)
             self.assertTrue((ROOT / "share/icons/hicolor/scalable/apps" / (icon + ".svg")).is_file())
 
     def test_active_app_top_bar_unboxed(self):
