@@ -1,0 +1,23 @@
+name: RC7 signed OTA promotion safety
+on:
+  push:
+    branches: ['development/rc6-migration-fix']
+    paths:
+      - '.github/scripts/promote_packages_rc7.py'
+      - '.github/scripts/test_promote_packages_rc7.py'
+      - '.github/workflows/ota-release.yml'
+      - '.github/workflows/rc7-promotion-guards.yml'
+      - 'docs/releases/rc7-packages.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate fail-closed RC7 promotion
+        run: |
+          python3 -m py_compile .github/scripts/promote_packages_rc7.py
+          python3 -B -m unittest discover -s .github/scripts -p test_promote_packages_rc7.py -v
