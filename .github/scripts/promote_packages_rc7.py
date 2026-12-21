@@ -19,7 +19,7 @@ import sys
 import tempfile
 import zipfile
 
-SPEC = importlib.util.spec_from_file_location("aether_image_guards", Path(__file__).with_name("publish_image_rc7.py"))
+SPEC = importlib.util.spec_from_file_location("aether_image_guards", Path(__file__).with_name("publish_image_rc6.py"))
 guards = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(guards)
 guards.VERSION = "1.0.0-rc.7"
