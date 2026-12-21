@@ -71,6 +71,22 @@ PlasmoidItem {
         function onRowsMoved() { invalidateSelection(); }
         function onLayoutChanged() { invalidateSelection(); }
     }
+    // The pinned stock launchers must keep branded icons even when the SDK
+    // lacks their .desktop packages (for example Firefox and Aether Control).
+    // Only recognized Aether stock pins are overridden; user apps retain the
+    // actual TaskManager decoration and launcher preferences remain untouched.
+    function iconForTask(data) {
+        if (!data.IsLauncher) return data.decoration;
+        const url = String(data.LauncherUrlWithoutIcon || data.LauncherUrl || "").toLowerCase();
+        if (url.includes("org.aetheros.files.desktop")) return "aether-files";
+        if (url.includes("firefox-esr.desktop")) return "internet-web-browser";
+        if (url.includes("org.aetheros.terminal.desktop")) return "aether-terminal";
+        if (url.includes("org.kde.gwenview.desktop")) return "aether-gallery";
+        if (url.includes("org.kde.discover.desktop")) return "aether-store";
+        if (url.includes("org.aetheros.control.desktop")) return "aether-control";
+        return data.decoration;
+    }
+
     function activate(index, data, forceNew) {
         if (index < 0) return;
         const item = tasks.makeModelIndex(index);
@@ -193,7 +209,7 @@ PlasmoidItem {
                                 anchors.bottomMargin: root.windowsLayout ? 8 : 14 + task.influence * 8 + task.lift
                                 width: root.baseIconSize + task.influence * 22
                                 height: width
-                                source: task.model.decoration
+                                source: root.iconForTask(task.model)
                                 active: false
                                 smooth: true
                                 roundToIconSize: false
