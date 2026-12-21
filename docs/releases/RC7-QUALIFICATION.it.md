@@ -1,6 +1,6 @@
 # AetherOS RC7 — qualificazione OTA (21 dicembre 2026)
 
-> Stato: **candidato di rilascio, non ancora pubblicato**. RC6 rimane la release pubblica finché non termina il collaudo esatto di questa build, non viene registrato il manifesto e non passa la firma ufficiale.
+ > Stato: **candidato qualificato per la promozione OTA, non ancora pubblicato**. RC6 rimane la release pubblica finché non termina il collaudo esatto di questa build, non viene registrato il manifesto e non passa la firma ufficiale.
 
 ## Artefatto sorgente immutabile
 
@@ -19,7 +19,8 @@
 ## Aggiornamento protetto da RC6
 
 - Prima prova esatta RC6 → RC7: [run 50752784271](https://github.com/VitoWolf/AetherOS/actions/runs/50752784271), **success**, ma riferita ai pacchetti precedenti all'ultima correzione delle icone.
-- **Qualificazione finale della build con icone corrette:** [run 50753942547](https://github.com/VitoWolf/AetherOS/actions/runs/50753942547), **IN CORSO**.
+- **Qualificazione finale della build con icone corrette:** [run 50753942547](https://github.com/VitoWolf/AetherOS/actions/runs/50753942547), **success**. Artefatto `rc7-ota-vm-evidence`, ID `17417863054`, ZIP SHA-256 `bd59c10f74b6350f855ae62996f1f0994d4e6f639df9e10ca09b2c3c23e672f9`.
+- Log seriale finale scaricato e ispezionato: `AETHER_QA_BASELINE_PASS`, `AETHER_QA_UPGRADE_PASS`, `AETHER_QA_ROLLBACK_PASS`, `AETHER_QA_AUTOMATIC_RECOVERY_PASS` e `AETHER_QA_FINAL_PASS`. Il manifesto della VM identifica esattamente il bundle RC7 `17417995969` e il commit `33fa6f4d03116b33204192182daac50f2b8febde`.
 - Il test usa una ISO RC6 autenticata, un filesystem installato isolato, APT protetto, rollback, recupero dopo guasto e confronto SHA dei file personali. Non equivale a una nuova prova di installazione Calamares.
 
 ## Vincoli di pubblicazione
