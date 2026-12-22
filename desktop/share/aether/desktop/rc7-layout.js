@@ -67,6 +67,27 @@ function menu(screen) {
     setClock(add(panel, "org.kde.plasma.digitalclock"));
     changed(panel); return panel;
 }
+// Repair an Aether-managed desktop whose stock Dock containment disappeared.
+// Never add a panel beside an unrecognized/custom panel: ownership is ambiguous.
+function restoreMissingDock(screen) {
+    var panel = new Panel;
+    panel.screen = screen; panel.location = "bottom"; panel.height = 84;
+    panel.floating = true; panel.lengthMode = "fit"; panel.alignment = "center";
+    panel.hiding = "dodgewindows"; panel.opacity = "translucent";
+    panel.currentConfigGroup = ["Aether"];
+    panel.writeConfig("role", "dock"); panel.writeConfig("layoutVersion", 7);
+    add(panel, "org.aetheros.launchpad");
+    var tasks = add(panel, "org.aetheros.dock");
+    tasks.currentConfigGroup = ["General"];
+    tasks.writeConfig("launchers", defaultPins);
+    tasks.writeConfig("showOnlyCurrentScreen", true);
+    tasks.writeConfig("showOnlyCurrentDesktop", false);
+    tasks.writeConfig("magnification", true);
+    tasks.writeConfig("interactionDuration", 150);
+    tasks.writeConfig("layout", "mac");
+    changed(panel);
+    return panel;
+}
 function roleOf(panel) {
     panel.currentConfigGroup = ["Aether"];
     var role = String(panel.readConfig("role", ""));
@@ -170,6 +191,16 @@ inventory.forEach(function(entry) {
     panel.currentConfigGroup = ["Aether"]; panel.writeConfig("role",role); panel.writeConfig("layoutVersion",7);
 });
 if (AETHER_APPLY) {
+    // Restore only the known single-menu Aether layout, never a custom desktop.
+    // The existing menu is retained, and all launchers/other panels are untouched.
+    if (result.otherPanels === 0 && options.layout !== "windows") {
+        inventory.filter(function(entry) { return entry.role === "menu"; }).forEach(function(entry) {
+            var hasDock = inventory.some(function(other) {
+                return other.role === "dock" && other.panel.screen === entry.panel.screen;
+            });
+            if (!hasDock) restoreMissingDock(entry.panel.screen);
+        });
+    }
     if (options.layout === "windows") {
         inventory.forEach(function(entry) {
             if (entry.role !== "menu") return;
