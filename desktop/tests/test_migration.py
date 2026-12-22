@@ -113,6 +113,29 @@ class MigrationTests(unittest.TestCase):
         self.assertTrue((self.state / 'desktop-v6.json').exists())
         self.assertEqual((self.config / 'aether/appearance.json').read_bytes(), self.preferences)
 
+    def test_missing_stock_dock_requires_repair(self):
+        layout = {'recognized': [dict(self.after['recognized'][0])],
+                  'changed': [], 'otherPanels': 0}
+        migration.write_json(self.state / 'desktop-v7.json', {'version': migration.VERSION})
+        self.assertTrue(migration.missing_stock_dock(layout))
+        self.assertTrue(migration.pending(layout, self.state))
+
+    def test_unknown_bottom_panel_is_preserved(self):
+        layout = {'recognized': [dict(self.after['recognized'][0])],
+                  'changed': [], 'otherPanels': 1}
+        migration.write_json(self.state / 'desktop-v7.json', {'version': migration.VERSION})
+        self.assertFalse(migration.missing_stock_dock(layout))
+        self.assertFalse(migration.pending(layout, self.state))
+
+    def test_repair_must_verify_dock_before_success(self):
+        before = {'recognized': [dict(self.after['recognized'][0])],
+                  'changed': [], 'otherPanels': 0}
+        migration.write_json(self.state / 'desktop-v7.json', {'version': migration.VERSION})
+        result = self.migrate(layouts=[before, before, before])
+        self.assertFalse(result['ok'])
+        self.assertTrue(Path(result['backup']).is_dir())
+        self.assertTrue(migration.missing_stock_dock(before))
+
     def test_repeat_apply_is_a_noop(self):
         migration.write_json(self.state / 'desktop-v7.json', {'version': migration.VERSION})
         commands = []
