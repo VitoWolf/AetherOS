@@ -203,13 +203,17 @@ class MigrationTests(unittest.TestCase):
         self.assertTrue(migration.read_state(self.state)['preservedCustomLayout'])
         self.assertFalse((self.state / 'desktop-backups').exists())
 
-    def test_completed_login_does_not_contact_plasma_again(self):
+    def test_completed_login_rechecks_live_layout_without_writing(self):
         migration.write_json(self.state / 'aether/desktop-v7.json', {'version': migration.VERSION})
+        current = {'recognized': [self.after['recognized'][0]], 'changed': [], 'otherPanels': 2}
         with mock.patch.object(migration, 'xdg_path', return_value=self.state), \
-             mock.patch.object(migration, 'dbus_tool', side_effect=AssertionError('unexpected D-Bus work')), \
+             mock.patch.object(migration, 'dbus_tool', return_value='/usr/bin/qdbus6'), \
+             mock.patch.object(migration, 'inspect_layout', return_value=current), \
+             mock.patch.object(migration, 'refresh_native_activation'), \
              mock.patch('sys.stdout', new_callable=io.StringIO) as output:
             self.assertEqual(migration.main(['--login']), 0)
         self.assertTrue(json.loads(output.getvalue())['ok'])
+        self.assertFalse((self.state / 'aether/desktop-backups').exists())
 
     def test_native_defaults_use_priority_service_and_preserve_custom_handlers(self):
         source = self.root / 'share'
