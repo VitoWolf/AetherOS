@@ -1,0 +1,39 @@
+name: RC7 qualified ISO release
+on:
+  push:
+    branches: ['development/rc6-migration-fix']
+    paths: ['.github/workflows/rc7-image-release.yml', 'docs/releases/rc7-image.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: rc7-iso-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'VitoWolf/AetherOS' && github.ref == 'refs/heads/development/rc6-migration-fix'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Verify successful qualification and generate exact manifest
+        run: |
+          set -Eeuo pipefail
+          python3 .github/scripts/rc7_image_manifest.py
+          git config user.name 'Aether release automation'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/releases/rc7-image.json docs/releases/RC7-ISO-QUALIFICATION.it.md
+          if ! git diff --cached --quiet; then
+            git commit -m 'Record exact RC7 ISO qualification and asset hashes'
+            git push origin HEAD:development/rc6-migration-fix
+          fi
+      - name: Publish only verified immutable assets
+        run: |
+          set -Eeuo pipefail
+          export GITHUB_SHA=$(git rev-parse HEAD)
+          python3 .github/scripts/publish_image_rc7.py publish --release-sha "$GITHUB_SHA"
