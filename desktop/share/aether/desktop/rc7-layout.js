@@ -77,6 +77,9 @@ function roleOf(panel) {
         widget.currentConfigGroup = ["General"];
         return String(widget.readConfig("url", "")) === "file:///usr/share/applications/org.aetheros.Control.desktop";
     });
+    // Older KDE migrations can lose the Aether role metadata while retaining the dock.
+    // Recognize only our own plasmoid; do not adopt a user's unrelated taskbar.
+    if (panel.location === "bottom" && types.indexOf("org.aetheros.dock") >= 0) return "dock";
     if (panel.location === "top" && types.indexOf("org.kde.plasma.appmenu") >= 0
         && types.indexOf("org.kde.plasma.systemtray") >= 0 && types.indexOf("org.kde.plasma.digitalclock") >= 0
         && (types.indexOf("org.aetheros.island") >= 0 || control)
@@ -170,6 +173,29 @@ inventory.forEach(function(entry) {
     panel.currentConfigGroup = ["Aether"]; panel.writeConfig("role",role); panel.writeConfig("layoutVersion",7);
 });
 if (AETHER_APPLY) {
+    // Restore the missing stock dock only if no other bottom panel exists.
+    // An unfamiliar bottom panel may be a personalized dock: never replace it
+    // or create a competing bar over it. The Python migrator makes a backup
+    // before evaluating this script with AETHER_APPLY.
+    var menus = inventory.filter(function(entry) { return entry.role === "menu"; });
+    menus.forEach(function(entry) {
+        var screen = entry.panel.screen;
+        var hasDock = inventory.some(function(other) { return other.role === "dock" && other.panel.screen === screen; });
+        var occupiedBottom = all.some(function(other) { return other.screen === screen && other.location === "bottom"; });
+        if (hasDock || occupiedBottom) return;
+        var restored = new Panel;
+        restored.screen = screen; restored.location = "bottom"; restored.height = 84;
+        restored.floating = true; restored.lengthMode = "fit"; restored.alignment = "center";
+        restored.hiding = "dodgewindows"; restored.opacity = "translucent";
+        restored.currentConfigGroup = ["Aether"];
+        restored.writeConfig("role", "dock"); restored.writeConfig("layoutVersion", 7);
+        restored.writeConfig("selectedLayout", "mac");
+        add(restored, "org.aetheros.launchpad");
+        var dockWidget = add(restored, "org.aetheros.dock");
+        dockWidget.currentConfigGroup = ["General"];
+        dockWidget.writeConfig("launchers", defaultPins);
+        changed(restored);
+    });
     if (options.layout === "windows") {
         inventory.forEach(function(entry) {
             if (entry.role !== "menu") return;
