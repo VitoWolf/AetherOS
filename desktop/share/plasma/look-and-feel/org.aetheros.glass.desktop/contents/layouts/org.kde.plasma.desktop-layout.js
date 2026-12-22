@@ -21,14 +21,14 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     var menuBar = new Panel;
     menuBar.screen = screenIndex;
     menuBar.location = "top";
-    menuBar.height = 38;
+    menuBar.height = 30;
     menuBar.floating = false;
     menuBar.lengthMode = "fill";
     menuBar.hiding = "none";
     menuBar.opacity = "translucent";
     menuBar.currentConfigGroup = ["Aether"];
     menuBar.writeConfig("role", "menu");
-    menuBar.writeConfig("layoutVersion", 6);
+    menuBar.writeConfig("layoutVersion", 7);
 
     var menu = menuBar.addWidget("org.aetheros.launchpad");
     menu.currentConfigGroup = ["General"];
@@ -89,7 +89,7 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     var dock = new Panel;
     dock.screen = screenIndex;
     dock.location = "bottom";
-    dock.height = 100;
+    dock.height = 84;
     dock.floating = true;
     dock.lengthMode = "fit";
     dock.alignment = "center";
@@ -97,7 +97,7 @@ for (var screenIndex = 0; screenIndex < aetherScreens; screenIndex++) {
     dock.opacity = "translucent";
     dock.currentConfigGroup = ["Aether"];
     dock.writeConfig("role", "dock");
-    dock.writeConfig("layoutVersion", 6);
+    dock.writeConfig("layoutVersion", 7);
 
     dock.addWidget("org.aetheros.launchpad");
 
