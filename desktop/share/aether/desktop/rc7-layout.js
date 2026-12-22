@@ -93,6 +93,8 @@ function roleOf(panel) {
     var role = String(panel.readConfig("role", ""));
     if (["menu", "dock", "stage"].indexOf(role) >= 0) return role;
     var types = widgets(panel).map(function(widget) { return widget.type; });
+    // Recover an Aether Dock whose metadata was lost, without claiming an ordinary KDE panel.
+    if (panel.location === "bottom" && types.indexOf("org.aetheros.dock") >= 0) return "dock";
     var control = widgets(panel).some(function(widget) {
         if (widget.type !== "org.kde.plasma.icon") return false;
         widget.currentConfigGroup = ["General"];
