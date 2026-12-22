@@ -113,6 +113,37 @@ class MigrationTests(unittest.TestCase):
         self.assertTrue((self.state / 'desktop-v6.json').exists())
         self.assertEqual((self.config / 'aether/appearance.json').read_bytes(), self.preferences)
 
+    def test_missing_stock_dock_is_pending_even_with_current_marker(self):
+        menu = dict(self.after['recognized'][0], screen=0)
+        damaged = {'recognized': [menu], 'changed': [], 'otherPanels': 0}
+        migration.write_json(self.state / 'desktop-v7.json', {'version': migration.VERSION})
+        self.assertTrue(migration.missing_managed_dock(damaged))
+        self.assertTrue(migration.pending(damaged, self.state))
+        self.assertFalse(migration.missing_managed_dock({**damaged, 'otherPanels': 1}))
+
+    def test_missing_dock_repair_requires_live_dock_verification(self):
+        menu = dict(self.after['recognized'][0], screen=0)
+        damaged = {'recognized': [menu], 'changed': [], 'otherPanels': 0}
+        repaired = {'recognized': [menu, {
+            'id': 3, 'screen': 0, 'role': 'dock', 'layoutVersion': 7,
+            'hasLaunchpad': True, 'hasDock': True
+        }], 'changed': [3], 'otherPanels': 0}
+        migration.write_json(self.state / 'desktop-v7.json', {'version': migration.VERSION})
+        result = self.migrate(layouts=[damaged, repaired, repaired])
+        self.assertTrue(result['ok'])
+        self.assertTrue(result['changed'])
+        self.assertEqual(len(migration.read_state(self.state)['panels']), 2)
+        self.assertIsNotNone(result['backup'])
+
+    def test_dock_repair_rejects_false_success_when_dock_still_missing(self):
+        menu = dict(self.after['recognized'][0], screen=0)
+        damaged = {'recognized': [menu], 'changed': [], 'otherPanels': 0}
+        migration.write_json(self.state / 'desktop-v7.json', {'version': migration.VERSION})
+        result = self.migrate(layouts=[damaged, damaged, damaged])
+        self.assertFalse(result['ok'])
+        self.assertIsNotNone(result['backup'])
+        self.assertNotIn('backup', migration.read_state(self.state))
+
     def test_repeat_apply_is_a_noop(self):
         migration.write_json(self.state / 'desktop-v7.json', {'version': migration.VERSION})
         commands = []
