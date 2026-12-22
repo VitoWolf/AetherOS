@@ -1,0 +1,38 @@
+{
+  "architecture": "amd64",
+  "artifact_digest": "sha256:3aacf8c226fc7141fc2c8f6f89d03eb6bc9783e99d54cb02ea13eafa5161842c",
+  "artifact_id": 17419416513,
+  "artifact_name": "Aether-OS-1.0.0-rc.7-amd64",
+  "assets": {
+    "Aether-OS-1.0.0-rc.7-amd64-packages.tsv": {
+      "sha256": "d6f98bf516b80483840d2941a8df7d67d64ad5c1665bfe30e1e45376fd100150",
+      "size": 71130
+    },
+    "Aether-OS-1.0.0-rc.7-amd64-provenance.json": {
+      "sha256": "8a7bbeb80fcc43c4604607f81df4e8359181b31d8037e802c3e209369bc42626",
+      "size": 2059
+    },
+    "Aether-OS-1.0.0-rc.7-amd64.iso.sha256": {
+      "sha256": "7a2c734641d0e4ac9128d50f5b7571f7fb712224f5550a43c2f7e1c99a65a033",
+      "size": 97
+    }
+  },
+  "iso": {
+    "name": "Aether-OS-1.0.0-rc.7-amd64.iso",
+    "sha256": "f2feff7df8af5308f2f01ebae4431e6298d3ddcf1e0060f7d10d84d0d5bdaa4b",
+    "size": 1619150848
+  },
+  "qualification": {
+    "boot_verified": true,
+    "installation_verified": true,
+    "report": "docs/releases/RC7-ISO-QUALIFICATION.it.md",
+    "report_sha256": "85501e08d4cadaae4078d82254ee7f1b6b9132b42b3a75ae1c851b0aca0f0842"
+  },
+  "repository": "VitoWolf/AetherOS",
+  "run_attempt": 1,
+  "run_id": 50756294939,
+  "schema_version": 1,
+  "source_commit": "2f8ea05b7488e054f6f105ee3796d3b43e3522c3",
+  "tag": "v1.0.0-rc.7",
+  "version": "1.0.0-rc.7"
+}
