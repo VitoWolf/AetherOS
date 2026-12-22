@@ -414,22 +414,19 @@ def main(argv: list[str] | None = None) -> int:
     state_dir = xdg_path("XDG_STATE_HOME", ".local/state") / "aether"
     data_dir = xdg_path("XDG_DATA_HOME", ".local/share")
     try:
-        if args.login and read_state(state_dir).get("version") == VERSION:
-            refresh_native_activation(data_dir)
-            result = {"ok": True, "changed": False, "panels": 0, "backup": None,
-                      "message": "Migrazione RC6 già completata per questo utente."}
+        # A success marker is not a substitute for checking the live desktop:
+        # a later Plasma crash or user-facing failure can remove the managed Dock.
+        tool = dbus_tool()
+        if args.apply or args.login or args.layout is not None or args.stage is not None:
+            result = migrate(config_dir, state_dir, tool, login=args.login, layout=args.layout,
+                             stage=None if args.stage is None else args.stage == "on",
+                             data_dir=data_dir)
         else:
-            tool = dbus_tool()
-            if args.apply or args.login or args.layout is not None or args.stage is not None:
-                result = migrate(config_dir, state_dir, tool, login=args.login, layout=args.layout,
-                                 stage=None if args.stage is None else args.stage == "on",
-                                 data_dir=data_dir)
-            else:
-                layout = inspect_layout(tool)
-                count = len(layout["recognized"])
-                result = {"ok": True, "changed": False, "panels": count, "backup": None,
-                          "available": count > 0, "pending": pending(layout, state_dir),
-                          "message": "Pannelli Aether rilevati." if count else "Layout personale preservato."}
+            layout = inspect_layout(tool)
+            count = len(layout["recognized"])
+            result = {"ok": True, "changed": False, "panels": count, "backup": None,
+                      "available": count > 0, "pending": pending(layout, state_dir),
+                      "message": "Pannelli Aether rilevati." if count else "Layout personale preservato."}
     except (OSError, RuntimeError, ValueError) as error:
         result = {"ok": False, "changed": False, "panels": 0, "backup": None, "message": str(error)}
     result["version"] = VERSION
