@@ -149,6 +149,23 @@ try:
         raise RuntimeError('RC7 migration did not report changing the downgraded panels')
     migrated=layout()
     assert all(p['layoutVersion']==7 for p in migrated['recognized'])
+    # Reproduce the user's observed RC7 state: only the managed top menu survives.
+    # The next migration must recreate exactly one functional Aether Dock.
+    script('panels().forEach(function(p){p.currentConfigGroup=["Aether"];if(p.readConfig("role","")==="dock")p.remove();});print(JSON.stringify({ok:true}));')
+    time.sleep(2)
+    damaged=layout()
+    if [p['role'] for p in damaged['recognized']] != ['menu']:
+        raise RuntimeError('Could not reproduce the single-menu missing-Dock state: '+json.dumps(damaged))
+    fixed=layout(True)
+    time.sleep(2)
+    verified_dock=layout()
+    roles=[p['role'] for p in verified_dock['recognized']]
+    if roles.count('menu') != 1 or roles.count('dock') != 1 or not fixed['changed']:
+        raise RuntimeError('Missing Dock was not repaired exactly once: '+json.dumps(verified_dock))
+    if layout(True)['changed']:
+        raise RuntimeError('Missing-Dock repair is not idempotent')
+    screenshot('dock-after-repair.png')
+    (out/'panels-after-dock-repair.json').write_text(json.dumps(inventory(),indent=2))
     # Software compositing still receives finite hover magnification.
     panels=inventory();dock=next(x for x in panels if x['role']=='dock')
     dock_widget=next(x for x in dock['widgets'] if x['type']=='org.aetheros.dock')
@@ -247,7 +264,7 @@ try:
     errors=[line for line in kwinlog.splitlines() if 'aether-stage' in line and any(word in line for word in ('TypeError','ReferenceError','is not a type','Cannot assign','Expected token','Cannot read','Component failed'))]
     if errors: raise RuntimeError('Stage QML errors: '+'\n'.join(errors))
     result={'runtime':'Debian13 Qt6.8 Plasma6.3 KWin/X11, '+('OpenGL llvmpipe' if args.opengl else 'Qt Quick software fallback'),
-            'macWindowsRoundTrip':'PASS','migrationIdempotency':'PASS','nativeWidgets':'PASS',
+            'macWindowsRoundTrip':'PASS','migrationIdempotency':'PASS','missingDockRepair':'PASS','nativeWidgets':'PASS',
             'controlCenterModules':'UNAVAILABLE in SDK' if missing_modules else 'PASS', 'missingModules':missing_modules,
             'stageFocusGroups':'PASS','stagePreviewClick':'PASS','stageJoinGesture':'PASS','stageEdgeReveal':'PASS','stageRestoration':'PASS','stageBefore':stage_before,
             'stageOn':stage_on,'stageSwitched':switched,'stageJoined':joined,'stageOff':stage_off,
