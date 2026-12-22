@@ -1,0 +1,25 @@
+name: RC8 desktop recovery regressions
+on:
+  push:
+    branches:
+      - development/rc8-desktop-recovery
+    paths:
+      - desktop/bin/aether-desktop-migrate
+      - desktop/share/aether/desktop/rc7-layout.js
+      - desktop/tests/test_migration.py
+      - .github/workflows/rc8-desktop-regression.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate Python and JavaScript syntax
+        run: |
+          python3 -m py_compile desktop/bin/aether-desktop-migrate desktop/tests/test_migration.py
+          node --check desktop/share/aether/desktop/rc7-layout.js
+      - name: Run migration regression suite
+        run: python3 -m unittest discover -s desktop/tests -p test_migration.py -v
