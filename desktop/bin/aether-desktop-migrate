@@ -303,8 +303,18 @@ def current_decoration(config_dir: Path) -> tuple[str, str]:
         return "", ""
 
 
+def missing_managed_dock(layout: dict) -> bool:
+    """A missing stock Dock is actionable only with no unknown/custom panels."""
+    recognized = layout.get("recognized", [])
+    if layout.get("otherPanels", 0):
+        return False
+    menus = {panel.get("screen") for panel in recognized if panel.get("role") == "menu"}
+    docks = {panel.get("screen") for panel in recognized if panel.get("role") == "dock"}
+    return bool(menus - docks)
+
+
 def pending(layout: dict, state_dir: Path) -> bool:
-    return bool(layout["recognized"]) and (read_state(state_dir).get("version") != VERSION
+    return bool(layout["recognized"]) and (missing_managed_dock(layout) or read_state(state_dir).get("version") != VERSION
         or any(not current_panel(panel) for panel in layout["recognized"]))
 
 
@@ -331,7 +341,7 @@ def migrate(config_dir: Path, state_dir: Path, tool: str, *, script_path: Path =
                         "message": "Layout personale preservato: nessun pannello Aether da migrare."}
             return {"ok": False, "changed": False, "panels": 0, "backup": None,
                     "message": "Nessun pannello Aether riconosciuto: il layout personale è stato preservato. Puoi aggiungere Centro rapido dal menu Widget di Plasma."}
-        if login and all(current_panel(panel) for panel in before["recognized"]):
+        if login and not missing_managed_dock(before) and all(current_panel(panel) for panel in before["recognized"]):
             # A newly created RC7 session already uses current assets. Record
             # completion without a redundant backup or preference rewrite.
             refresh_native_activation(data_dir, tool)
@@ -380,7 +390,7 @@ def migrate(config_dir: Path, state_dir: Path, tool: str, *, script_path: Path =
             # Re-read the live shell before recording success. A stale marker
             # must never hide a missing widget after a failed D-Bus operation.
             verified = inspect_layout(tool, script_path=script_path)
-            if not verified["recognized"] or any(not current_panel(panel) for panel in verified["recognized"]):
+            if not verified["recognized"] or missing_managed_dock(verified) or any(not current_panel(panel) for panel in verified["recognized"]):
                 raise RuntimeError("Il nuovo layout non risulta completo in tutti i pannelli Aether.")
             write_json(state_dir / "desktop-v7.json", {"version": VERSION, "backup": str(backup),
                                                        "panels": verified["recognized"]})
