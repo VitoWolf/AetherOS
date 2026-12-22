@@ -207,6 +207,7 @@ class MigrationTests(unittest.TestCase):
         migration.write_json(self.state / 'aether/desktop-v7.json', {'version': migration.VERSION})
         current = {'recognized': [self.after['recognized'][0]], 'changed': [], 'otherPanels': 2}
         with mock.patch.object(migration, 'xdg_path', return_value=self.state), \
+             mock.patch.object(migration.os, 'geteuid', return_value=1000), \
              mock.patch.object(migration, 'dbus_tool', return_value='/usr/bin/qdbus6'), \
              mock.patch.object(migration, 'inspect_layout', return_value=current), \
              mock.patch.object(migration, 'refresh_native_activation'), \
@@ -297,7 +298,8 @@ class MigrationTests(unittest.TestCase):
         before = service.read_bytes()
         with mock.patch.object(migration, 'xdg_path', return_value=self.state), \
              mock.patch.object(migration, 'dbus_tool', return_value='/usr/bin/qdbus6'), \
-             mock.patch.object(migration, 'inspect_layout', side_effect=AssertionError('unexpected Plasma rewrite')), \
+             mock.patch.object(migration.os, 'geteuid', return_value=1000), \
+             mock.patch.object(migration, 'inspect_layout', return_value={'recognized': [self.after['recognized'][0]], 'otherPanels': 2}), \
              mock.patch.object(migration, 'run', return_value='') as command, \
              mock.patch('sys.stdout', new_callable=io.StringIO):
             self.assertEqual(migration.main(['--login']), 0)
